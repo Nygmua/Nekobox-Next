@@ -23,6 +23,8 @@ import io.nekohasekai.sagernet.databinding.LayoutBackupBinding
 import io.nekohasekai.sagernet.databinding.LayoutImportBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillButton
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import kotlinx.coroutines.delay
@@ -65,6 +67,12 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
 
         view.polishLiquidInteractiveTree()
         val binding = LayoutBackupBinding.bind(view)
+        binding.backupExportCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
+        binding.backupRestoreCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
+        binding.actionExport.applyLiquidPillButton(primary = true)
+        binding.actionShare.applyLiquidPillButton(primary = false)
+        binding.actionImportFile.applyLiquidPillButton(primary = true)
+        binding.resetSettings.applyLiquidPillButton(primary = false)
 
         binding.resetSettings.setOnClickListener { btn ->
             MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)

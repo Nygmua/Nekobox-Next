@@ -12,4 +12,6 @@
     <item name="liquid_tag_dialog_polished" type="id" />
     <item name="liquid_tag_header_inset" type="id" />
     <item name="liquid_tag_pref_styled" type="id" />
+    <item name="liquid_tag_spring_rot" type="id" />
+    <item name="liquid_tag_left_icon_target" type="id" />
 </resources>

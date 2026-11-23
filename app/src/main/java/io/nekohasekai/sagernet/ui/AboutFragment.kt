@@ -3,15 +3,18 @@ package io.nekohasekai.sagernet.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -33,10 +36,13 @@ import io.nekohasekai.sagernet.databinding.LayoutAboutBinding
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager.loadString
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.bindLiquidLeftIcon
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playIconSpring
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.motion.LiquidOrigin
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidIconBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.utils.PackageCache
@@ -79,11 +85,27 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         val ctx = view.context
         val accent = LiquidGlass.accentColor(ctx)
 
+        val iconRadius = LiquidGlass.dp(ctx, 15f)
+        binding.aboutAppIcon.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                outline.setRoundRect(0, 0, v.width, v.height, iconRadius)
+            }
+        }
+        binding.aboutAppIcon.clipToOutline = true
+
         binding.titleCard.applyLiquidGlassCard(selected = false)
-        binding.titleCard.attachJellyTouch(squashX = 0.94f, squashY = 0.91f)
+        binding.titleCard.bindLiquidLeftIcon(binding.aboutAppIcon)
+        binding.titleCard.attachJellyTouch(
+            squashX = 0.95f,
+            squashY = 0.92f,
+            leftIcon = binding.aboutAppIcon
+        )
         binding.titleCard.setOnClickListener {
-            it.playJellyPop(0.85f)
-            ctx.launchCustomTab(REPO_URL)
+            binding.aboutAppIcon.playIconSpring(1.1f)
+            val fullVersion = Libcore.versionBox()
+            if (SagerNet.trySetPrimaryClip(fullVersion)) {
+                snackbar(getString(R.string.about_versions_copied)).show()
+            }
         }
 
         binding.actionsCard.applyLiquidGlassCard(selected = false)
@@ -97,11 +119,12 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         binding.aboutVersionPill.text = SagerNet.appVersionNameForDisplay
         binding.aboutVersionPill.setTextColor(accent)
         binding.aboutVersionPill.applyLiquidPillBadge(accent)
-        binding.aboutCoreVersions.text = Libcore.versionBox()
+
+        populateCorePills(binding, accent)
+
         binding.license.text = buildString {
-            appendLine("NekoBox-Next · GNU General Public License v3.0")
-            appendLine()
-            appendLine("Repository & Source Code:")
+            appendLine("Nekobox-Next · GNU General Public License v3.0")
+            append("GitHub: ")
             append(REPO_URL)
         }
 
@@ -113,59 +136,128 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         super.onDestroyView()
     }
 
+    private fun populateCorePills(binding: LayoutAboutBinding, accent: Int) {
+        val ctx = binding.root.context
+        val container = binding.aboutCorePills
+        container.removeAllViews()
+
+        val rawLines = Libcore.versionBox()
+            .lineSequence()
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .toList()
+
+        // Display clean structured core pills (omit long raw build-tag dump line)
+        val badges = rawLines.filter { !it.startsWith("with_") && !it.contains(",with_") }
+        val rowGap = LiquidGlass.dpPx(ctx, 6f)
+        val colGap = LiquidGlass.dpPx(ctx, 6f)
+
+        badges.chunked(2).forEachIndexed { rowIdx, pair ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rowIdx > 0) topMargin = rowGap
+                }
+            }
+            pair.forEachIndexed { colIdx, text ->
+                val badge = TextView(ctx).apply {
+                    this.text = text
+                    textSize = 11.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(LiquidGlass.inkPrimary(ctx))
+                    gravity = Gravity.CENTER
+                    setSingleLine(true)
+                    val hPad = LiquidGlass.dpPx(ctx, 10f)
+                    val vPad = LiquidGlass.dpPx(ctx, 5f)
+                    setPadding(hPad, vPad, hPad, vPad)
+                    applyLiquidPillBadge(accent)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (colIdx > 0) marginStart = colGap
+                    }
+                }
+                row.addView(badge)
+            }
+            container.addView(row)
+        }
+    }
+
     private fun populateActions(binding: LayoutAboutBinding) {
         val ctx = binding.root.context
         val container = binding.aboutActionsContainer
         container.removeAllViews()
 
+        val rippleAttr = TypedValue()
+        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, rippleAttr, true)
+        val dividerColor = ContextCompat.getColor(ctx, R.color.liquid_divider)
+        val chevronTint = LiquidGlass.inkSecondary(ctx)
+        var rowCount = 0
+
         fun addActionRow(
             @DrawableRes iconRes: Int,
             titleText: CharSequence,
             subtitleText: CharSequence? = null,
+            badgeTint: Int = LiquidGlass.accentColor(ctx),
             onClick: (View) -> Unit
         ) {
+            if (rowCount > 0) {
+                val divider = View(ctx).apply {
+                    setBackgroundColor(dividerColor)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        LiquidGlass.dpPx(ctx, 0.75f).coerceAtLeast(1)
+                    ).apply {
+                        marginStart = LiquidGlass.dpPx(ctx, 64f)
+                        marginEnd = LiquidGlass.dpPx(ctx, 16f)
+                    }
+                }
+                container.addView(divider)
+            }
+            rowCount++
+
+            val iconView = ImageView(ctx).apply {
+                setImageResource(iconRes)
+                applyLiquidIconBadge(tintColor = badgeTint, sizeDp = 36f, paddingDp = 7.5f, cornerRadiusDp = 11f)
+                layoutParams = LinearLayout.LayoutParams(
+                    LiquidGlass.dpPx(ctx, 36f),
+                    LiquidGlass.dpPx(ctx, 36f)
+                ).apply {
+                    marginEnd = LiquidGlass.dpPx(ctx, 14f)
+                }
+            }
+
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                val hPad = LiquidGlass.dpPx(ctx, 14f)
-                val vPad = LiquidGlass.dpPx(ctx, 13f)
+                val hPad = LiquidGlass.dpPx(ctx, 16f)
+                val vPad = LiquidGlass.dpPx(ctx, 12f)
                 setPadding(hPad, vPad, hPad, vPad)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    val m = LiquidGlass.dpPx(ctx, 2f)
-                    setMargins(m, m, m, m)
-                }
-                background = ContextCompat.getDrawable(ctx, R.drawable.bg_liquid_squircle_btn)
+                )
+                setBackgroundResource(rippleAttr.resourceId)
+                bindLiquidLeftIcon(iconView)
                 attachJellyTouch(
-                    squashX = 0.93f,
-                    squashY = 0.89f,
-                    popVelocityX = 3.2f,
-                    popVelocityY = 3.8f,
-                    cornerRadiusDp = 16f
+                    squashX = 0.96f,
+                    squashY = 0.93f,
+                    popVelocityX = 2.6f,
+                    popVelocityY = 3.2f,
+                    tiltDegrees = 1.4f,
+                    cornerRadiusDp = 16f,
+                    leftIcon = iconView
                 )
                 setOnClickListener { v ->
                     LiquidOrigin.capture(v)
-                    v.playJellyPop(0.85f)
+                    iconView.playIconSpring(1.05f)
                     onClick(v)
                 }
             }
 
-            val accent = LiquidGlass.accentColor(ctx)
-            val iconSize = LiquidGlass.dpPx(ctx, 22f)
-            val iconView = ImageView(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
-                    marginEnd = LiquidGlass.dpPx(ctx, 14f)
-                }
-                ContextCompat.getDrawable(ctx, iconRes)?.let { d ->
-                    val wrapped = DrawableCompat.wrap(d).mutate()
-                    DrawableCompat.setTint(wrapped, accent)
-                    setImageDrawable(wrapped)
-                }
-            }
             row.addView(iconView)
 
             val textBox = LinearLayout(ctx).apply {
@@ -186,29 +278,38 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 })
             }
             row.addView(textBox)
+
+            val chevronSize = LiquidGlass.dpPx(ctx, 18f)
+            row.addView(ImageView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(chevronSize, chevronSize).apply {
+                    marginStart = LiquidGlass.dpPx(ctx, 8f)
+                }
+                ContextCompat.getDrawable(ctx, R.drawable.ic_liquid_chevron_right_24)?.let { d ->
+                    val wrapped = DrawableCompat.wrap(d).mutate()
+                    DrawableCompat.setTint(wrapped, chevronTint)
+                    setImageDrawable(wrapped)
+                }
+                alpha = 0.65f
+            })
+
             container.addView(row)
         }
 
+        val accent = LiquidGlass.accentColor(ctx)
         addActionRow(
-            R.drawable.ic_baseline_sanitizer_24,
-            getString(R.string.github),
-            "github.com/shixiaoheia/Nekobox-Next"
+            R.drawable.ic_liquid_code_24,
+            getString(R.string.about_repo_title),
+            "github.com/shixiaoheia/Nekobox-Next",
+            accent
         ) {
             ctx.launchCustomTab(REPO_URL)
         }
 
         addActionRow(
-            R.drawable.ic_action_description,
-            "Source Code",
-            "github.com/shixiaoheia/Nekobox-Next/tree/main"
-        ) {
-            ctx.launchCustomTab(SOURCE_URL)
-        }
-
-        addActionRow(
             R.drawable.ic_baseline_layers_24,
-            "Releases",
-            "github.com/shixiaoheia/Nekobox-Next/releases"
+            getString(R.string.about_releases_title),
+            "github.com/shixiaoheia/Nekobox-Next/releases",
+            accent
         ) {
             ctx.launchCustomTab(RELEASES_URL)
         }
@@ -216,7 +317,8 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_release),
-            "shixiaoheia/Nekobox-Next"
+            "shixiaoheia/Nekobox-Next",
+            accent
         ) { anchor ->
             checkUpdate(false, anchor)
         }
@@ -224,7 +326,8 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_preview),
-            "shixiaoheia/Nekobox-Next"
+            "shixiaoheia/Nekobox-Next",
+            accent
         ) { anchor ->
             checkUpdate(true, anchor)
         }
@@ -235,7 +338,8 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 addActionRow(
                     R.drawable.ic_baseline_running_with_errors_24,
                     getString(R.string.ignore_battery_optimizations),
-                    getString(R.string.ignore_battery_optimizations_sum)
+                    getString(R.string.ignore_battery_optimizations_sum),
+                    accent
                 ) {
                     requestIgnoreBatteryOptimizations.launch(
                         Intent(
@@ -255,7 +359,8 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 addActionRow(
                     R.drawable.ic_baseline_nfc_24,
                     getString(R.string.version_x, pluginId) + " (${Plugins.displayExeProvider(pkg.packageName)})",
-                    "v" + pkg.versionName
+                    "v" + pkg.versionName,
+                    accent
                 ) {
                     startActivity(Intent().apply {
                         action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
@@ -280,21 +385,34 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 }.execute()
                 val body = Util.getStringBox(response.contentString).trim()
                 val release = if (body.startsWith("[")) {
-                    JSONArray(body).getJSONObject(0)
+                    val arr = JSONArray(body)
+                    if (arr.length() == 0) {
+                        runOnMainDispatcher {
+                            Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
+                        }
+                        return@runOnIoDispatcher
+                    }
+                    arr.getJSONObject(0)
                 } else {
                     JSONObject(body)
                 }
-                val releaseName = release.optString("name").ifBlank { release.optString("tag_name") }
-                val releaseUrl = release.getString("html_url")
-                var haveUpdate = releaseName.isNotBlank()
-                haveUpdate = if (isPreview) {
-                    if (checkPreview) {
-                        haveUpdate && releaseName != BuildConfig.PRE_VERSION_NAME
-                    } else {
-                        haveUpdate && releaseName != BuildConfig.VERSION_NAME
+                val releaseTag = release.optString("tag_name")
+                val releaseName = release.optString("name").ifBlank { releaseTag }
+                val releaseUrl = release.optString("html_url")
+                if (releaseUrl.isBlank()) {
+                    runOnMainDispatcher {
+                        Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
                     }
-                } else {
-                    haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
+                    return@runOnIoDispatcher
+                }
+                var haveUpdate = releaseName.isNotBlank()
+                haveUpdate = when {
+                    checkPreview -> {
+                        val currentRef = BuildConfig.PRE_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME }
+                        haveUpdate && releaseName != currentRef && releaseTag != currentRef
+                    }
+                    isPreview -> haveUpdate && releaseName != BuildConfig.VERSION_NAME
+                    else -> haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
                 }
                 runOnMainDispatcher {
                     val context = context ?: return@runOnMainDispatcher
@@ -319,8 +437,21 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 }
             } catch (e: Exception) {
                 Logs.w(e)
+                val msg = e.readableMessage
                 runOnMainDispatcher {
-                    Toast.makeText(app, e.readableMessage, Toast.LENGTH_SHORT).show()
+                    val context = context
+                    if (!checkPreview && (msg.contains("404") || msg.contains("Not Found", ignoreCase = true)) && context != null) {
+                        MaterialAlertDialogBuilder(context)
+                            .setTitle(R.string.about_no_stable_release_title)
+                            .setMessage(R.string.about_no_stable_release_message)
+                            .setPositiveButton(R.string.about_check_preview_action) { _, _ ->
+                                checkUpdate(true, anchor)
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .showLiquid(anchor)
+                    } else {
+                        Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }

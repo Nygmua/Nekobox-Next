@@ -8,9 +8,10 @@ import io.nekohasekai.sagernet.databinding.LayoutStunBinding
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillButton
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import libcore.Libcore
 
@@ -29,8 +30,10 @@ class StunActivity : ThemedActivity() {
             setDisplayHomeAsUpEnabled(true)
             setHomeAsUpIndicator(R.drawable.baseline_arrow_back_24)
         }
-        binding.mainLayout.polishLiquidInteractiveTree()
-        binding.stunTest.attachJellyTouch(squashX = 0.89f, squashY = 0.85f, cornerRadiusDp = 999f)
+        binding.stunServerCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
+        binding.stunResultCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
+        binding.natStunServer.background = LiquidGlass.createLiquidInputDrawable(this, cornerRadiusDp = 14f)
+        binding.stunTest.applyLiquidPillButton(primary = true)
         binding.stunTest.setOnClickListener {
             it.playJellyPop(0.85f)
             doTest()

@@ -53,9 +53,11 @@ object LiquidMotion {
     private val TAG_SPRING_TY = R.id.liquid_tag_spring_ty
     private val TAG_SPRING_RX = R.id.liquid_tag_spring_rx
     private val TAG_SPRING_RY = R.id.liquid_tag_spring_ry
+    private val TAG_SPRING_ROT = R.id.liquid_tag_spring_rot
     private val TAG_TOUCH_GLOW = R.id.liquid_tag_touch_glow
     private val TAG_JELLY_ATTACHED = R.id.liquid_tag_jelly_attached
     private val TAG_SCROLL_ATTACHED = R.id.liquid_tag_scroll_attached
+    private val TAG_LEFT_ICON = R.id.liquid_tag_left_icon_target
 
     private fun jellyMode(): Int = runCatching { DataStore.liquidJellyMode }.getOrDefault(2)
 
@@ -202,6 +204,7 @@ object LiquidMotion {
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(colorFilter: ColorFilter?) = Unit
 
+        @Deprecated("Deprecated in Java")
         @Suppress("DEPRECATION")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
@@ -257,6 +260,7 @@ object LiquidMotion {
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(colorFilter: ColorFilter?) = Unit
 
+        @Deprecated("Deprecated in Java")
         @Suppress("DEPRECATION")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
@@ -291,8 +295,36 @@ object LiquidMotion {
     }
 
     /**
-     * Attaches touch-point-aware 3D micro-tilt, specular liquid glow droplet, and
-     * noticeable volume-preserving multi-axis jelly bounce. Safe alongside click & swipe.
+     * Playful independent spring bounce + damped tilt wiggle for left-side icons & icon badges.
+     * Fires on row tap, switch toggle, and scroll pop-in so every icon feels alive and responsive.
+     */
+    fun View.playIconSpring(intensity: Float = 1f, tiltSign: Float = 1f) {
+        if (!areAnimationsEnabled() || visibility != View.VISIBLE) return
+        val k = (intensity * jellyIntensity()).coerceIn(0.35f, 1.5f)
+        pivotX = width * 0.5f
+        pivotY = height * 0.5f
+        scaleX = (1f - 0.14f * k).coerceAtLeast(0.76f)
+        scaleY = (1f + 0.12f * k).coerceAtMost(1.18f)
+        rotation = -10f * k * tiltSign
+        springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.27f, 410f)
+            .setStartVelocity(4.2f * k)
+            .animateToFinalPosition(1f)
+        springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.25f, 340f)
+            .setStartVelocity(-2.6f * k)
+            .animateToFinalPosition(1f)
+        springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.25f, 320f)
+            .setStartVelocity(165f * k * tiltSign)
+            .animateToFinalPosition(0f)
+    }
+
+    /** Associates a left-side icon view with a row so touch press/release & scroll automatically animate it. */
+    fun View.bindLiquidLeftIcon(iconView: View?) {
+        setTag(TAG_LEFT_ICON, iconView)
+    }
+
+    /**
+     * Attaches touch-point-aware 3D micro-tilt, specular liquid glow droplet, left-icon spring
+     * choreography, and noticeable volume-preserving multi-axis jelly bounce. Safe alongside click & swipe.
      */
     @SuppressLint("ClickableViewAccessibility")
     fun View.attachJellyTouch(
@@ -303,7 +335,9 @@ object LiquidMotion {
         tiltDegrees: Float = 2.6f,
         cornerRadiusDp: Float = 22f,
         enableGlow: Boolean = true,
+        leftIcon: View? = null,
     ) {
+        if (leftIcon != null) setTag(TAG_LEFT_ICON, leftIcon)
         if (getTag(TAG_JELLY_ATTACHED) == true) return
         setTag(TAG_JELLY_ATTACHED, true)
 
@@ -323,6 +357,7 @@ object LiquidMotion {
             val effVelX = popVelocityX * intensity
             val effVelY = popVelocityY * intensity
             val effTilt = tiltDegrees * intensity
+            val boundIcon = v.getTag(TAG_LEFT_ICON) as? View
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     LiquidOrigin.capturePoint(event.rawX, event.rawY)
@@ -344,6 +379,17 @@ object LiquidMotion {
                         .animateToFinalPosition(effSquashX)
                     v.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.58f, 560f)
                         .animateToFinalPosition(effSquashY)
+                    if (boundIcon != null && boundIcon.visibility == View.VISIBLE) {
+                        boundIcon.pivotX = boundIcon.width * 0.5f
+                        boundIcon.pivotY = boundIcon.height * 0.5f
+                        val iconScale = (1f - 0.14f * intensity).coerceIn(0.78f, 0.96f)
+                        boundIcon.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.56f, 620f)
+                            .animateToFinalPosition(iconScale)
+                        boundIcon.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.52f, 560f)
+                            .animateToFinalPosition(iconScale)
+                        boundIcon.springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.55f, 520f)
+                            .animateToFinalPosition(-8f * intensity)
+                    }
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -375,6 +421,7 @@ object LiquidMotion {
                     v.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.25f, 265f)
                         .setStartVelocity(effVelY)
                         .animateToFinalPosition(1f)
+                    boundIcon?.playIconSpring(intensity = 1.05f, tiltSign = 1f)
                 }
 
                 MotionEvent.ACTION_CANCEL -> {
@@ -389,6 +436,14 @@ object LiquidMotion {
                         .animateToFinalPosition(1f)
                     v.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.45f, 380f)
                         .animateToFinalPosition(1f)
+                    if (boundIcon != null && boundIcon.visibility == View.VISIBLE) {
+                        boundIcon.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.48f, 400f)
+                            .animateToFinalPosition(1f)
+                        boundIcon.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.48f, 400f)
+                            .animateToFinalPosition(1f)
+                        boundIcon.springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.48f, 380f)
+                            .animateToFinalPosition(0f)
+                    }
                 }
             }
             false
@@ -534,6 +589,19 @@ object LiquidMotion {
                     .setStartVelocity(1.7f).animateToFinalPosition(1f)
                 view.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.54f, 330f)
                     .animateToFinalPosition(0f)
+                (view.getTag(TAG_LEFT_ICON) as? View)?.let { icon ->
+                    if (icon.visibility == View.VISIBLE) {
+                        icon.scaleX = 0.78f
+                        icon.scaleY = 0.78f
+                        icon.rotation = if (dir > 0f) -7f else 7f
+                        icon.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.36f, 360f)
+                            .setStartVelocity(2.2f).animateToFinalPosition(1f)
+                        icon.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.36f, 360f)
+                            .setStartVelocity(2.2f).animateToFinalPosition(1f)
+                        icon.springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.34f, 310f)
+                            .animateToFinalPosition(0f)
+                    }
+                }
             }
 
             override fun onChildViewDetachedFromWindow(view: View) {
@@ -544,13 +612,23 @@ object LiquidMotion {
                 (view.getTag(TAG_SPRING_TY) as? SpringAnimation)?.cancel()
                 (view.getTag(TAG_SPRING_RX) as? SpringAnimation)?.cancel()
                 (view.getTag(TAG_SPRING_RY) as? SpringAnimation)?.cancel()
+                (view.getTag(TAG_SPRING_ROT) as? SpringAnimation)?.cancel()
                 (view.getTag(TAG_TOUCH_GLOW) as? LiquidTouchGlowDrawable)?.reset()
+                (view.getTag(TAG_LEFT_ICON) as? View)?.let { icon ->
+                    (icon.getTag(TAG_SPRING_X) as? SpringAnimation)?.cancel()
+                    (icon.getTag(TAG_SPRING_Y) as? SpringAnimation)?.cancel()
+                    (icon.getTag(TAG_SPRING_ROT) as? SpringAnimation)?.cancel()
+                    icon.scaleX = 1f
+                    icon.scaleY = 1f
+                    icon.rotation = 0f
+                }
                 view.translationX = 0f
                 view.translationY = 0f
                 view.scaleX = 1f
                 view.scaleY = 1f
                 view.rotationX = 0f
                 view.rotationY = 0f
+                view.rotation = 0f
                 view.alpha = 1f
             }
         })

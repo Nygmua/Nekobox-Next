@@ -16,6 +16,7 @@ import androidx.core.view.doOnLayout
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.databinding.LayoutLogcatBinding
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.widget.ListListener
 import libcore.Libcore
 import moe.matsuri.nb4a.utils.SendLog
@@ -34,6 +35,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         toolbar.setOnMenuItemClickListener(this)
 
         binding = LayoutLogcatBinding.bind(view)
+        binding.logCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
 
         if (Build.VERSION.SDK_INT >= 23) {
             binding.textview.breakStrategy = 0 // simple
@@ -48,15 +50,15 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         var color = ForegroundColorSpan(Color.GRAY)
         when {
             line.contains("INFO[") || line.contains(" [Info]") -> {
-                color = ForegroundColorSpan((0xFF86C166).toInt())
+                color = ForegroundColorSpan((0xFF22A06B).toInt())
             }
 
             line.contains("ERROR[") || line.contains(" [Error]") -> {
-                color = ForegroundColorSpan(Color.RED)
+                color = ForegroundColorSpan((0xFFE53935).toInt())
             }
 
             line.contains("WARN[") || line.contains(" [Warning]") -> {
-                color = ForegroundColorSpan(Color.RED)
+                color = ForegroundColorSpan((0xFFD97706).toInt())
             }
         }
         return color

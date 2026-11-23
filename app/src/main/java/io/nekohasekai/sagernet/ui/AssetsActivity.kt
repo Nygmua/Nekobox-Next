@@ -16,6 +16,14 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutAssetItemBinding
 import io.nekohasekai.sagernet.databinding.LayoutAssetsBinding
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.bindLiquidLeftIcon
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playIconSpring
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidIconBadge
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillButton
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import libcore.Libcore
 import moe.matsuri.nb4a.utils.Util
@@ -48,6 +56,7 @@ class AssetsActivity : ThemedActivity() {
         binding.recyclerView.layoutManager = FixedLinearLayoutManager(binding.recyclerView)
         adapter = AssetAdapter()
         binding.recyclerView.adapter = adapter
+        binding.recyclerView.attachLiquidJellyScroll()
 
         binding.refreshLayout.setOnRefreshListener {
             adapter.reloadAssets()
@@ -203,6 +212,15 @@ class AssetsActivity : ThemedActivity() {
         RecyclerView.ViewHolder(binding.root) {
         lateinit var file: File
 
+        init {
+            val ctx = binding.root.context
+            binding.content.applyLiquidGlassCard(cornerRadiusDp = 22f)
+            binding.assetIcon.applyLiquidIconBadge(LiquidGlass.accentColor(ctx))
+            binding.content.bindLiquidLeftIcon(binding.assetIcon)
+            binding.content.attachJellyTouch(cornerRadiusDp = 22f, leftIcon = binding.assetIcon)
+            binding.rulesUpdate.applyLiquidPillButton(primary = false)
+        }
+
         fun bind(file: File) {
             this.file = file
 
@@ -228,6 +246,7 @@ class AssetsActivity : ThemedActivity() {
 
             binding.rulesUpdate.isInvisible = file.name !in assetNames
             binding.rulesUpdate.setOnClickListener {
+                binding.assetIcon.playIconSpring(1.05f)
                 updating.incrementAndGet()
                 layout.refreshLayout.isEnabled = false
                 binding.subscriptionUpdateProgress.isInvisible = false

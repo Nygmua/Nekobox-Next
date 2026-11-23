@@ -13,6 +13,15 @@
     <string name="connection_test_concurrent">URL test concurrency</string>
     <string name="connection_test_concurrent_summary">%d concurrent probes</string>
     <string name="dashboard_url">MetaCubeXD dashboard URL</string>
+    <string name="about_repo_title">GitHub Repository</string>
+    <string name="about_releases_title">Releases &amp; Downloads</string>
+    <string name="about_no_stable_release_title">No stable release yet</string>
+    <string name="about_no_stable_release_message">Only pre-release builds are currently published in this repository. Would you like to check for the latest preview release instead?</string>
+    <string name="about_check_preview_action">Check preview</string>
+    <string name="about_versions_copied">Core version info copied</string>
+    <string name="selected_apps_count">%d selected</string>
+    <string name="backup_export_section">Backup &amp; Export</string>
+    <string name="backup_restore_section">Restore &amp; Reset</string>
 
     <string-array name="liquid_jelly_mode_entries">
         <item>Off</item>

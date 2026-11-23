@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.ui.theme
 
 import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Rect
@@ -13,11 +14,14 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
 import android.os.Build
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
@@ -35,6 +39,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
@@ -44,6 +49,8 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.animatePopFromOrigin
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.bindLiquidLeftIcon
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playIconSpring
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.motion.LiquidOrigin
 import io.nekohasekai.sagernet.utils.Theme
@@ -93,9 +100,9 @@ object LiquidGlass {
         val dark = isDark(context)
         val accent = accentColor(context)
         val baseColors = if (dark) {
-            intArrayOf(Color.parseColor("#080D18"), Color.parseColor("#0F182B"), Color.parseColor("#070B14"))
+            intArrayOf(Color.parseColor("#070C17"), Color.parseColor("#0E172A"), Color.parseColor("#060A13"))
         } else {
-            intArrayOf(Color.parseColor("#EEF3FC"), Color.parseColor("#F7FAFF"), Color.parseColor("#EAEFFA"))
+            intArrayOf(Color.parseColor("#E6EEFA"), Color.parseColor("#F2F6FE"), Color.parseColor("#E2EBF8"))
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, baseColors)
         if (!isAmbientGlowEnabled()) return base
@@ -168,7 +175,12 @@ object LiquidGlass {
         }
     }
 
-    /** Creates a multi-layer frosted Liquid Glass drawable with specular top refraction & crisp rim. */
+    /**
+     * Creates a 3-layer double-bevel Apple Liquid Glass drawable:
+     * 1. Translucent tinted glass body with a crisp visible outer glass frame (in BOTH Light & Dark)
+     * 2. Inset inner white specular bevel ring for authentic glass-edge refraction
+     * 3. Top-to-mid soft specular glass sheen highlight
+     */
     fun createGlassDrawable(
         context: Context,
         cornerRadiusDp: Float = 24f,
@@ -182,33 +194,55 @@ object LiquidGlass {
         val radius = dp(context, cornerRadiusDp)
 
         val baseFill = when {
-            amoled && strong -> Color.argb(232, 18, 22, 32)
-            amoled -> Color.argb(206, 16, 20, 30)
-            strong && dark -> Color.argb(230, 22, 31, 48)
-            strong -> Color.argb(236, 255, 255, 255)
-            dark -> Color.argb(198, 22, 31, 48)
-            else -> Color.argb(220, 255, 255, 255)
+            amoled && strong -> Color.argb(236, 18, 22, 32)
+            amoled -> Color.argb(212, 16, 20, 30)
+            strong && dark -> Color.argb(234, 22, 32, 50)
+            strong -> Color.argb(246, 255, 255, 255)
+            dark -> Color.argb(206, 20, 30, 48)
+            else -> Color.argb(234, 255, 255, 255)
         }
         val blendedFill = ColorUtils.blendARGB(
             baseFill,
             ColorUtils.setAlphaComponent(accent, Color.alpha(baseFill)),
-            if (selected) (accentTintRatio + 0.10f).coerceAtMost(0.24f) else accentTintRatio
+            if (selected) (accentTintRatio + 0.10f).coerceAtMost(0.22f) else accentTintRatio
         )
 
         val strokeColor = when {
-            selected -> ColorUtils.setAlphaComponent(accent, if (dark) 225 else 195)
-            dark -> Color.argb(78, 255, 255, 255)
-            else -> Color.argb(238, 255, 255, 255)
+            selected -> ColorUtils.setAlphaComponent(accent, if (dark) 235 else 210)
+            dark -> ColorUtils.blendARGB(
+                Color.argb(96, 255, 255, 255),
+                ColorUtils.setAlphaComponent(accent, 118),
+                0.18f
+            )
+            else -> ColorUtils.blendARGB(
+                Color.argb(54, 15, 23, 42),
+                ColorUtils.setAlphaComponent(accent, 78),
+                0.28f
+            )
         }
+        val strokePx = dpPx(context, if (selected) 1.75f else 1.2f).coerceAtLeast(1)
 
         val body = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
             setColor(blendedFill)
-            setStroke(dpPx(context, if (selected) 1.65f else 1.15f).coerceAtLeast(1), strokeColor)
+            setStroke(strokePx, strokeColor)
         }
 
-        val specularTop = if (dark) Color.argb(52, 255, 255, 255) else Color.argb(145, 255, 255, 255)
+        // Inner specular glass bevel ring
+        val innerRimColor = if (dark) Color.argb(44, 255, 255, 255) else Color.argb(220, 255, 255, 255)
+        val innerRadius = (radius - strokePx).coerceAtLeast(0f)
+        val innerRim = InsetDrawable(
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = innerRadius
+                setColor(Color.TRANSPARENT)
+                setStroke(dpPx(context, 0.9f).coerceAtLeast(1), innerRimColor)
+            },
+            strokePx
+        )
+
+        val specularTop = if (dark) Color.argb(52, 255, 255, 255) else Color.argb(148, 255, 255, 255)
         val specularMid = if (dark) Color.argb(12, 255, 255, 255) else Color.argb(28, 255, 255, 255)
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -218,13 +252,178 @@ object LiquidGlass {
             cornerRadius = radius
         }
 
-        return LayerDrawable(arrayOf(body, sheen))
+        return LayerDrawable(arrayOf(body, innerRim, sheen))
+    }
+
+    /** Creates a translucent Apple-style Liquid Glass squircle tile for left-side icons. */
+    fun createGlassIconBadgeDrawable(
+        context: Context,
+        tintColor: Int,
+        cornerRadiusDp: Float = 11f,
+    ): LayerDrawable {
+        val dark = isDark(context)
+        val radius = dp(context, cornerRadiusDp)
+        val fill = ColorUtils.setAlphaComponent(tintColor, if (dark) 62 else 30)
+        val stroke = ColorUtils.setAlphaComponent(tintColor, if (dark) 126 else 74)
+        val body = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(fill)
+            setStroke(dpPx(context, 1f).coerceAtLeast(1), stroke)
+        }
+        val glint = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                if (dark) Color.argb(42, 255, 255, 255) else Color.argb(130, 255, 255, 255),
+                Color.TRANSPARENT
+            )
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+        }
+        return LayerDrawable(arrayOf(body, glint))
+    }
+
+    /** Styles an ImageView into an Apple Liquid Glass squircle icon badge with clean tinting. */
+    fun ImageView.applyLiquidIconBadge(
+        tintColor: Int,
+        sizeDp: Float = 36f,
+        paddingDp: Float = 7.5f,
+        cornerRadiusDp: Float = 11f,
+        tintGlyph: Boolean = true,
+    ) {
+        val sizePx = dpPx(context, sizeDp)
+        val padPx = dpPx(context, paddingDp)
+        layoutParams = (layoutParams ?: ViewGroup.LayoutParams(sizePx, sizePx)).apply {
+            width = sizePx
+            height = sizePx
+        }
+        setPadding(padPx, padPx, padPx, padPx)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        background = createGlassIconBadgeDrawable(context, tintColor, cornerRadiusDp)
+        imageTintList = if (tintGlyph) ColorStateList.valueOf(tintColor) else null
+        val r = dp(context, cornerRadiusDp)
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, r)
+            }
+        }
+        clipToOutline = true
+    }
+
+    /** Creates a clean frosted Liquid Glass input pill / box (replaces heavy Material grey boxes). */
+    fun createLiquidInputDrawable(context: Context, cornerRadiusDp: Float = 999f): GradientDrawable {
+        val dark = isDark(context)
+        val accent = accentColor(context)
+        val fill = if (dark) Color.argb(140, 14, 22, 36) else Color.argb(190, 236, 242, 253)
+        val stroke = if (dark) {
+            ColorUtils.blendARGB(Color.argb(80, 255, 255, 255), ColorUtils.setAlphaComponent(accent, 96), 0.2f)
+        } else {
+            ColorUtils.blendARGB(Color.argb(48, 15, 23, 42), ColorUtils.setAlphaComponent(accent, 72), 0.25f)
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, cornerRadiusDp)
+            setColor(fill)
+            setStroke(dpPx(context, 1.15f).coerceAtLeast(1), stroke)
+        }
+    }
+
+    /** Styles a Material Chip as a crisp bordered Liquid Glass pill with jelly touch. */
+    fun Chip.applyLiquidGlassChip(checked: Boolean = isChecked) {
+        val dark = isDark(context)
+        val accent = accentColor(context)
+        val fill = when {
+            checked -> ColorUtils.setAlphaComponent(accent, if (dark) 78 else 38)
+            dark -> Color.argb(120, 26, 38, 60)
+            else -> Color.argb(225, 255, 255, 255)
+        }
+        val stroke = when {
+            checked -> ColorUtils.setAlphaComponent(accent, if (dark) 210 else 165)
+            dark -> Color.argb(82, 255, 255, 255)
+            else -> Color.argb(52, 15, 23, 42)
+        }
+        chipBackgroundColor = ColorStateList.valueOf(fill)
+        chipStrokeColor = ColorStateList.valueOf(stroke)
+        chipStrokeWidth = dp(context, if (checked) 1.35f else 1.1f)
+        shapeAppearanceModel = shapeAppearanceModel.toBuilder()
+            .setAllCornerSizes(dp(context, 999f))
+            .build()
+        setTextColor(if (checked) (if (dark) Color.WHITE else accent) else inkPrimary(context))
+        checkedIconTint = ColorStateList.valueOf(if (dark) Color.WHITE else accent)
+        attachJellyTouch(
+            squashX = 0.89f,
+            squashY = 0.85f,
+            popVelocityX = 3.4f,
+            popVelocityY = 4.0f,
+            tiltDegrees = 1.6f,
+            cornerRadiusDp = 999f
+        )
+    }
+
+    /** Styles a button as a clean frosted Liquid Glass pill (primary accent or subtle glass). */
+    fun View.applyLiquidPillButton(primary: Boolean = false) {
+        val dark = isDark(context)
+        val accent = accentColor(context)
+        val fill = when {
+            primary -> ColorUtils.setAlphaComponent(accent, if (dark) 215 else 225)
+            dark -> Color.argb(170, 26, 38, 60)
+            else -> Color.argb(236, 255, 255, 255)
+        }
+        val stroke = when {
+            primary -> Color.argb(if (dark) 120 else 90, 255, 255, 255)
+            dark -> Color.argb(90, 255, 255, 255)
+            else -> ColorUtils.blendARGB(Color.argb(56, 15, 23, 42), ColorUtils.setAlphaComponent(accent, 90), 0.3f)
+        }
+        val strokePx = dpPx(context, 1.2f).coerceAtLeast(1)
+        if (this is MaterialButton) {
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dpPx(context, 999f)
+            backgroundTintList = ColorStateList.valueOf(fill)
+            strokeColor = ColorStateList.valueOf(stroke)
+            strokeWidth = strokePx
+            setTextColor(if (primary) Color.WHITE else accent)
+            rippleColor = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(if (primary) Color.WHITE else accent, 48)
+            )
+            isAllCaps = false
+            elevation = 0f
+            stateListAnimator = null
+        } else {
+            val radius = dp(context, 999f)
+            backgroundTintList = null
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(fill)
+                setStroke(strokePx, stroke)
+            }
+            if (this is TextView) {
+                setTextColor(if (primary) Color.WHITE else accent)
+                isAllCaps = false
+            }
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, v.width, v.height, radius)
+                }
+            }
+            clipToOutline = true
+        }
+        attachJellyTouch(
+            squashX = 0.90f,
+            squashY = 0.86f,
+            popVelocityX = 3.5f,
+            popVelocityY = 4.1f,
+            tiltDegrees = 1.8f,
+            cornerRadiusDp = 999f
+        )
     }
 
     /** Styles a MaterialCardView as a continuous-corner Apple Liquid Glass card. */
     fun MaterialCardView.applyLiquidGlassCard(selected: Boolean = false, cornerRadiusDp: Float = 24f) {
         radius = dp(context, cornerRadiusDp)
-        cardElevation = dp(context, if (selected) 7f else 2.5f)
+        cardElevation = dp(context, if (selected) 7f else 3f)
         maxCardElevation = dp(context, 9f)
         strokeWidth = 0
         setCardBackgroundColor(Color.TRANSPARENT)
@@ -256,7 +455,11 @@ object LiquidGlass {
             else -> Color.argb(238, 255, 255, 255)
         }
         val tinted = ColorUtils.blendARGB(base, ColorUtils.setAlphaComponent(accent, Color.alpha(base)), 0.08f)
-        val border = if (dark) Color.argb(92, 255, 255, 255) else Color.argb(245, 255, 255, 255)
+        val border = if (dark) {
+            Color.argb(104, 255, 255, 255)
+        } else {
+            ColorUtils.blendARGB(Color.argb(58, 15, 23, 42), ColorUtils.setAlphaComponent(accent, 84), 0.30f)
+        }
 
         val body = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -294,6 +497,7 @@ object LiquidGlass {
         elevation = 0f
         if (this is AppBarLayout) {
             stateListAnimator = null
+            @Suppress("DEPRECATION")
             targetElevation = 0f
         }
 
@@ -395,6 +599,39 @@ object LiquidGlass {
             insets
         }
         ViewCompat.requestApplyInsets(drawerView)
+
+        // Polish NavigationView drawer items with jelly touch & rounded header icon
+        drawerView.post {
+            val navList = (drawerView as? ViewGroup)?.children?.firstOrNull { it is RecyclerView } as? RecyclerView
+            navList?.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(view: View) {
+                    if (view.isClickable) {
+                        view.attachJellyTouch(
+                            squashX = 0.94f,
+                            squashY = 0.90f,
+                            popVelocityX = 2.8f,
+                            popVelocityY = 3.4f,
+                            tiltDegrees = 1.6f,
+                            cornerRadiusDp = 16f
+                        )
+                    } else if (view is ViewGroup) {
+                        // Drawer header icon rounded squircle clip + playful bounce on tap
+                        view.children.firstOrNull { it is ImageView }?.let { logo ->
+                            val r = dp(context, 12f)
+                            logo.outlineProvider = object : ViewOutlineProvider() {
+                                override fun getOutline(v: View, outline: Outline) {
+                                    outline.setRoundRect(0, 0, v.width, v.height, r)
+                                }
+                            }
+                            logo.clipToOutline = true
+                            logo.setOnClickListener { it.playIconSpring(1.1f) }
+                        }
+                    }
+                }
+
+                override fun onChildViewDetachedFromWindow(view: View) = Unit
+            })
+        }
 
         val maxRadius = dp(context, 28f)
         val outline = object : ViewOutlineProvider() {
@@ -550,56 +787,109 @@ object LiquidGlass {
         val bottomPad = dpPx(context, 96f)
         updatePadding(left = sidePad, top = topPad, right = sidePad, bottom = bottomPad)
 
+        fun isPreferenceCategory(view: View): Boolean =
+            !view.isClickable && !view.isFocusable && view.findViewById<View>(android.R.id.widget_frame) == null
+
         addItemDecoration(object : RecyclerView.ItemDecoration() {
-            val rowGap = dpPx(context, 4f)
-            val catTopGap = dpPx(context, 10f)
+            val rowGap = dpPx(context, 4.5f)
+            val catTopGap = dpPx(context, 12f)
             override fun getItemOffsets(
                 outRect: Rect,
                 view: View,
                 parent: RecyclerView,
                 state: RecyclerView.State
             ) {
-                val isCategory = !view.isClickable && !view.isFocusable
+                val isCategory = isPreferenceCategory(view)
                 outRect.left = 0
                 outRect.right = 0
                 outRect.top = if (isCategory) catTopGap else rowGap
-                outRect.bottom = if (isCategory) dpPx(context, 2f) else rowGap
+                outRect.bottom = if (isCategory) dpPx(context, 3f) else rowGap
             }
         })
 
         addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
-                val isCategory = !view.isClickable && !view.isFocusable
+                val accent = accentColor(context)
+                val isCategory = isPreferenceCategory(view)
                 if (isCategory) {
                     view.setBackgroundColor(Color.TRANSPARENT)
-                    view.findViewById<TextView>(android.R.id.title)?.setTextColor(accentColor(context))
+                    view.setPadding(dpPx(context, 8f), dpPx(context, 6f), dpPx(context, 8f), dpPx(context, 4f))
+                    view.findViewById<TextView>(android.R.id.title)?.apply {
+                        setTextColor(accent)
+                        textSize = 13f
+                        setCompoundDrawablesRelativeWithIntrinsicBounds(
+                            GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = dp(context, 99f)
+                                setColor(accent)
+                                setSize(dpPx(context, 3.5f), dpPx(context, 14f))
+                            },
+                            null, null, null
+                        )
+                        compoundDrawablePadding = dpPx(context, 8f)
+                    }
                     return
                 }
-                val padL = view.paddingLeft.takeIf { it > 0 } ?: dpPx(context, 16f)
-                val padT = view.paddingTop.takeIf { it > 0 } ?: dpPx(context, 12f)
-                val padR = view.paddingRight.takeIf { it > 0 } ?: dpPx(context, 16f)
-                val padB = view.paddingBottom.takeIf { it > 0 } ?: dpPx(context, 12f)
+                val padH = dpPx(context, 14f)
+                val padV = dpPx(context, 10f)
+                view.minimumHeight = dpPx(context, 56f)
                 view.background = createGlassDrawable(
                     context,
-                    cornerRadiusDp = 18f,
-                    accentTintRatio = 0.04f,
+                    cornerRadiusDp = 20f,
+                    accentTintRatio = 0.045f,
                     strong = false
                 )
-                view.setPadding(padL, padT, padR, padB)
-                val r = dp(context, 18f)
+                view.setPadding(padH, padV, padH, padV)
+                view.elevation = dp(context, 2f)
+                val r = dp(context, 20f)
                 view.outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(v: View, outline: Outline) {
                         outline.setRoundRect(0, 0, v.width, v.height, r)
                     }
                 }
                 view.clipToOutline = true
+                (view as? ViewGroup)?.clipChildren = false
+
+                // Style left icon into an Apple Liquid Glass squircle tile + bind independent left-icon animation!
+                val iconView = view.findViewById<ImageView>(android.R.id.icon)
+                val iconFrame = view.findViewById<View>(androidx.preference.R.id.icon_frame)
+                    ?: iconView?.parent as? View
+                var animatedIcon: View? = null
+                if (iconView != null && iconView.visibility == View.VISIBLE && iconView.drawable != null) {
+                    iconFrame?.visibility = View.VISIBLE
+                    iconFrame?.minimumWidth = dpPx(context, 48f)
+                    (iconFrame as? ViewGroup)?.apply {
+                        clipChildren = false
+                        clipToPadding = false
+                        setPadding(0, 0, dpPx(context, 12f), 0)
+                        if (this is LinearLayout) gravity = Gravity.CENTER_VERTICAL
+                    }
+                    iconView.applyLiquidIconBadge(
+                        tintColor = accent,
+                        sizeDp = 36f,
+                        paddingDp = 7.5f,
+                        cornerRadiusDp = 11f,
+                        tintGlyph = true
+                    )
+                    iconView.alpha = if (view.isEnabled) 1f else 0.45f
+                    animatedIcon = iconView
+                } else {
+                    // Never leave an awkward blank left gap if a preference has no icon
+                    iconFrame?.visibility = View.GONE
+                }
+
+                view.findViewById<TextView>(android.R.id.title)?.setTextColor(inkPrimary(context))
+                view.findViewById<TextView>(android.R.id.summary)?.setTextColor(inkSecondary(context))
+
+                view.bindLiquidLeftIcon(animatedIcon)
                 view.attachJellyTouch(
                     squashX = 0.94f,
                     squashY = 0.90f,
                     popVelocityX = 3.0f,
                     popVelocityY = 3.6f,
                     tiltDegrees = 2.0f,
-                    cornerRadiusDp = 18f
+                    cornerRadiusDp = 20f,
+                    leftIcon = animatedIcon
                 )
             }
 
@@ -607,13 +897,16 @@ object LiquidGlass {
         })
     }
 
-    /** Recursively attaches jelly scroll & touch feedback across forms, cards, and lists. */
+    /** Recursively attaches glass framing, jelly scroll & touch feedback across forms, cards, and lists. */
     fun View.polishLiquidInteractiveTree() {
         when (this) {
             is RecyclerView -> {
                 attachLiquidJellyScroll()
                 addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
                     override fun onChildViewAttachedToWindow(view: View) {
+                        if (view is MaterialCardView && view.background !is LayerDrawable) {
+                            view.applyLiquidGlassCard(cornerRadiusDp = 22f)
+                        }
                         if (view.isClickable || view.isFocusable) {
                             view.attachJellyTouch(
                                 squashX = 0.94f,
@@ -621,7 +914,7 @@ object LiquidGlass {
                                 popVelocityX = 2.8f,
                                 popVelocityY = 3.4f,
                                 tiltDegrees = 2.0f,
-                                cornerRadiusDp = 18f
+                                cornerRadiusDp = 20f
                             )
                         }
                     }
@@ -630,7 +923,11 @@ object LiquidGlass {
                 })
             }
 
-            is MaterialCardView -> attachJellyTouch()
+            is MaterialCardView -> {
+                if (background !is LayerDrawable) applyLiquidGlassCard(cornerRadiusDp = 22f)
+                if (isClickable || isFocusable) attachJellyTouch()
+            }
+            is Chip -> applyLiquidGlassChip()
             is MaterialButton -> attachJellyTouch(
                 squashX = 0.89f,
                 squashY = 0.85f,

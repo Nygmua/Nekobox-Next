@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.TextUtils
@@ -13,12 +14,15 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.Filter
 import android.widget.Filterable
 import androidx.annotation.UiThread
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.util.contains
 import androidx.core.util.set
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DefaultItemAnimator
@@ -38,6 +42,14 @@ import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.crossFadeFrom
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.bindLiquidLeftIcon
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playIconSpring
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassChip
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.ListListener
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +86,26 @@ class AppManagerActivity : ThemedActivity() {
     ),
         View.OnClickListener {
         private lateinit var item: ProxiedApp
+        private var lastSelected: Boolean? = null
 
         init {
+            val iconRadius = LiquidGlass.dp(binding.root.context, 10f)
+            binding.itemicon.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, v.width, v.height, iconRadius)
+                }
+            }
+            binding.itemicon.clipToOutline = true
+            binding.content.bindLiquidLeftIcon(binding.itemicon)
+            binding.content.attachJellyTouch(
+                squashX = 0.94f,
+                squashY = 0.90f,
+                popVelocityX = 2.9f,
+                popVelocityY = 3.5f,
+                tiltDegrees = 1.8f,
+                cornerRadiusDp = 20f,
+                leftIcon = binding.itemicon
+            )
             binding.root.setOnClickListener(this)
         }
 
@@ -84,18 +114,27 @@ class AppManagerActivity : ThemedActivity() {
             binding.itemicon.setImageDrawable(app.icon)
             binding.title.text = app.name
             binding.desc.text = "${app.packageName} (${app.uid})"
-            binding.itemcheck.isChecked = isProxiedApp(app)
+            handlePayload(listOf(SWITCH))
         }
 
         fun handlePayload(payloads: List<String>) {
-            if (payloads.contains(SWITCH)) binding.itemcheck.isChecked = isProxiedApp(item)
+            if (payloads.contains(SWITCH)) {
+                val selected = isProxiedApp(item)
+                binding.itemcheck.isChecked = selected
+                if (lastSelected != selected) {
+                    lastSelected = selected
+                    binding.content.applyLiquidGlassCard(selected = selected, cornerRadiusDp = 20f)
+                }
+            }
         }
 
         override fun onClick(v: View?) {
-            if (isProxiedApp(item)) proxiedUids.delete(item.uid) else proxiedUids[item.uid] = true
+            val enabling = !isProxiedApp(item)
+            if (!enabling) proxiedUids.delete(item.uid) else proxiedUids[item.uid] = true
+            binding.itemicon.playIconSpring(1.05f, if (enabling) 1f else -1f)
             DataStore.individual = apps.filter { isProxiedApp(it) }
                 .joinToString("\n") { it.packageName }
-
+            updateSelectedSubtitle()
             appsAdapter.notifyItemRangeChanged(0, appsAdapter.itemCount, SWITCH)
         }
     }
@@ -219,8 +258,26 @@ class AppManagerActivity : ThemedActivity() {
             DataStore.proxyApps = true
         }
 
+        binding.filterCard.applyLiquidGlassCard(cornerRadiusDp = 22f)
+        binding.searchBox.background = LiquidGlass.createLiquidInputDrawable(this, cornerRadiusDp = 999f)
+        val iconTint = LiquidGlass.inkSecondary(this)
+        binding.searchIcon.drawable?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), iconTint) }
+        binding.searchClear.drawable?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), iconTint) }
+        binding.searchClear.setOnClickListener {
+            it.playJellyPop(0.8f)
+            binding.search.setText("")
+        }
+
+        fun refreshModeChips() {
+            binding.appProxyModeDisable.applyLiquidGlassChip(binding.appProxyModeDisable.isChecked)
+            binding.appProxyModeOn.applyLiquidGlassChip(binding.appProxyModeOn.isChecked)
+            binding.appProxyModeBypass.applyLiquidGlassChip(binding.appProxyModeBypass.isChecked)
+        }
+
         binding.bypassGroup.check(if (DataStore.bypass) R.id.appProxyModeBypass else R.id.appProxyModeOn)
+        refreshModeChips()
         binding.bypassGroup.setOnCheckedChangeListener { _, checkedId ->
+            refreshModeChips()
             when (checkedId) {
                 R.id.appProxyModeDisable -> {
                     DataStore.proxyApps = false
@@ -231,27 +288,43 @@ class AppManagerActivity : ThemedActivity() {
                 R.id.appProxyModeBypass -> DataStore.bypass = true
             }
         }
-        binding.autoSelectProxyApps.setOnClickListener { selectProxyApp() }
+        binding.autoSelectProxyApps.applyLiquidGlassChip(false)
+        binding.autoSelectProxyApps.setOnClickListener {
+            it.playJellyPop(0.85f)
+            selectProxyApp()
+        }
 
         initProxiedUids()
         binding.list.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
         binding.list.itemAnimator = DefaultItemAnimator()
         binding.list.adapter = appsAdapter
+        binding.list.attachLiquidJellyScroll()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root, ListListener)
 
         binding.search.addTextChangedListener {
-            appsAdapter.filter.filter(it?.toString() ?: "")
+            val q = it?.toString().orEmpty()
+            binding.searchClear.isVisible = q.isNotEmpty()
+            appsAdapter.filter.filter(q)
         }
 
         binding.showSystemApps.isChecked = sysApps
-        binding.showSystemApps.setOnCheckedChangeListener { _, isChecked ->
+        binding.showSystemApps.applyLiquidGlassChip(sysApps)
+        binding.showSystemApps.setOnCheckedChangeListener { chip, isChecked ->
             sysApps = isChecked
+            (chip as? com.google.android.material.chip.Chip)?.applyLiquidGlassChip(isChecked)
+            chip.playJellyPop(0.8f)
             appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
         }
 
+        updateSelectedSubtitle()
         instance = this
         loadApps()
+    }
+
+    private fun updateSelectedSubtitle() {
+        val count = proxiedUids.size()
+        supportActionBar?.subtitle = if (count > 0) getString(R.string.selected_apps_count, count) else null
     }
 
     private var sysApps = true
@@ -277,6 +350,7 @@ class AppManagerActivity : ThemedActivity() {
                         .joinToString("\n") { it.packageName }
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
                     onMainDispatcher {
+                        updateSelectedSubtitle()
                         appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
                     }
                 }
@@ -290,6 +364,7 @@ class AppManagerActivity : ThemedActivity() {
                     DataStore.individual = ""
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
                     onMainDispatcher {
+                        updateSelectedSubtitle()
                         appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
                     }
                 }
@@ -323,6 +398,7 @@ class AppManagerActivity : ThemedActivity() {
                             binding.list, R.string.action_import_msg, Snackbar.LENGTH_LONG
                         ).show()
                         initProxiedUids(apps)
+                        updateSelectedSubtitle()
                         appsAdapter.notifyItemRangeChanged(0, appsAdapter.itemCount, SWITCH)
                         return true
                     } catch (_: IllegalArgumentException) {
@@ -363,6 +439,7 @@ class AppManagerActivity : ThemedActivity() {
                     DataStore.individual =
                         apps.filter { isProxiedApp(it) }.joinToString("\n") { it.packageName }
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
+                    updateSelectedSubtitle()
                     appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
                 } catch (e: Exception) {
                     Logs.e(e)
