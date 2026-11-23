@@ -7,12 +7,13 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
 
 object Dialogs {
     fun logExceptionAndShow(context: Context, e: Exception, callback: Runnable) {
         Logs.e(e)
         runOnMainDispatcher {
-            MaterialAlertDialogBuilder(context)
+            val dialog = MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.error_title)
                 .setMessage(e.readableMessage)
                 .setCancelable(false)
@@ -20,6 +21,7 @@ object Dialogs {
                     callback.run()
                 }
                 .show()
+            dialog.applyLiquidDialogWindow()
         }
     }
 
@@ -30,6 +32,7 @@ object Dialogs {
                 .setMessage(message)
                 .setCancelable(true)
                 .show()
+            dialog.applyLiquidDialogWindow()
             dialog.findViewById<TextView>(android.R.id.message)?.apply {
                 setTextIsSelectable(true)
             }

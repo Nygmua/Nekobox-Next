@@ -7,6 +7,9 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.databinding.LayoutToolsBinding
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidPageTransformer
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidTabPop
 
 class ToolsFragment : ToolbarFragment(R.layout.layout_tools) {
 
@@ -20,13 +23,16 @@ class ToolsFragment : ToolbarFragment(R.layout.layout_tools) {
 
         val binding = LayoutToolsBinding.bind(view)
         binding.toolsPager.adapter = ToolsAdapter(tools)
+        binding.toolsPager.attachLiquidPageTransformer()
 
         TabLayoutMediator(binding.toolsTab, binding.toolsPager) { tab, position ->
             tab.text = tools[position].name()
+            tab.view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f)
             tab.view.setOnLongClickListener { // clear toast
                 true
             }
         }.attach()
+        binding.toolsTab.attachLiquidTabPop()
     }
 
     inner class ToolsAdapter(val tools: List<Fragment>) : FragmentStateAdapter(this) {

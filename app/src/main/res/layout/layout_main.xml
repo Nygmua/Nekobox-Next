@@ -5,12 +5,14 @@
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_liquid_canvas"
     tools:openDrawer="start">
 
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:id="@+id/coordinator"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@drawable/bg_liquid_canvas"
         android:clipChildren="false">
 
         <androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -36,11 +38,14 @@
             android:id="@+id/fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:elevation="6dp"
+            android:elevation="10dp"
             android:nextFocusDown="@+id/stats"
             app:backgroundTint="?fabColorBackground"
+            app:borderWidth="1dp"
+            app:fabCustomSize="60dp"
             app:layout_anchor="@id/stats"
-            app:pressedTranslationZ="6dp"
+            app:pressedTranslationZ="12dp"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.SagerNet.LiquidFab"
             app:srcCompat="@drawable/ic_service_idle" />
 
         <io.nekohasekai.sagernet.widget.StatsBar
@@ -48,9 +53,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="14dp"
             android:nextFocusUp="@+id/fab"
             app:backgroundTint="?colorMaterial300"
             app:contentInsetStart="0dp"
+            app:fabCradleMargin="8dp"
+            app:fabCradleRoundedCornerRadius="24dp"
             app:hideOnScroll="true"
             app:layout_scrollFlags="enterAlways|scroll">
 
@@ -59,7 +69,10 @@
                 android:layout_height="wrap_content"
                 android:background="?android:attr/selectableItemBackground"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingStart="20dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="14dp">
 
                 <TextView
                     android:id="@+id/tx"
@@ -69,8 +82,8 @@
                     android:layout_gravity="fill_horizontal"
                     android:ellipsize="marquee"
                     android:singleLine="true"
-                    android:textColor="?whiteOrTextPrimary"
-                    android:textSize="14sp" />
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/rx"
@@ -80,18 +93,20 @@
                     android:layout_gravity="fill_horizontal"
                     android:ellipsize="marquee"
                     android:singleLine="true"
-                    android:textColor="?whiteOrTextPrimary"
-                    android:textSize="14sp" />
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/status"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="fill_horizontal"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="?whiteOrTextPrimary"
-                    android:textSize="16sp"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
                     tools:text="@string/connection_test_available" />
 
             </LinearLayout>
@@ -106,7 +121,16 @@
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="start"
+        android:background="@drawable/bg_liquid_drawer"
+        android:paddingTop="12dp"
+        app:itemHorizontalPadding="20dp"
+        app:itemIconPadding="16dp"
         app:itemIconTint="@color/navigation_icon"
+        app:itemShapeAppearanceOverlay="@style/ShapeAppearance.SagerNet.LiquidPill"
+        app:itemShapeInsetBottom="4dp"
+        app:itemShapeInsetEnd="12dp"
+        app:itemShapeInsetStart="12dp"
+        app:itemShapeInsetTop="4dp"
         app:itemTextColor="@color/navigation_icon"
         app:menu="@menu/main_drawer_menu" />
 
@@ -116,9 +140,17 @@
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="start"
+        android:background="@drawable/bg_liquid_drawer"
+        android:paddingTop="12dp"
+        app:itemHorizontalPadding="20dp"
+        app:itemIconPadding="16dp"
         app:itemIconTint="@color/navigation_icon"
-        app:itemShapeAppearance="@style/ShapeAppearance.MaterialComponents.MediumComponent"
+        app:itemShapeAppearanceOverlay="@style/ShapeAppearance.SagerNet.LiquidPill"
         app:itemShapeFillColor="@color/navigation_item"
+        app:itemShapeInsetBottom="4dp"
+        app:itemShapeInsetEnd="12dp"
+        app:itemShapeInsetStart="12dp"
+        app:itemShapeInsetTop="4dp"
         app:itemTextColor="@color/navigation_icon"
         app:menu="@menu/main_drawer_menu" />
 

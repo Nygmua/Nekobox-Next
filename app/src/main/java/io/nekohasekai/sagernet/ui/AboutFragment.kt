@@ -33,6 +33,9 @@ import androidx.core.net.toUri
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import moe.matsuri.nb4a.utils.Util
 import org.json.JSONObject
 
@@ -42,6 +45,10 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         super.onViewCreated(view, savedInstanceState)
 
         val binding = LayoutAboutBinding.bind(view)
+        binding.titleCard.applyLiquidGlassCard()
+        binding.titleCard.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
+        binding.licenseCard.applyLiquidGlassCard()
+        binding.licenseCard.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
 
         ViewCompat.setOnApplyWindowInsetsListener(view, ListListener)
         toolbar.setTitle(R.string.menu_about)
@@ -83,7 +90,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .subText(SagerNet.appVersionNameForDisplay)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases"
+                                        "https://github.com/shixiaoheia/Nekobox-Next/releases"
                                     )
                                 }
                                 .build())
@@ -104,7 +111,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                         .addItem(
                             MaterialAboutActionItem.Builder()
                                 .icon(R.drawable.ic_baseline_layers_24)
-                                .text(getString(R.string.version_x, "sing-box"))
+                                .text(getString(R.string.version_x, "sing-box / Xray / Mihomo"))
                                 .subText(Libcore.versionBox())
                                 .setOnClickAction { }
                                 .build())
@@ -183,7 +190,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid"
+                                        "https://github.com/shixiaoheia/Nekobox-Next"
 
                                     )
                                 }
@@ -208,6 +215,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
             view.findViewById<RecyclerView>(R.id.mal_recyclerview).apply {
                 overScrollMode = RecyclerView.OVER_SCROLL_NEVER
+                polishLiquidInteractiveTree()
             }
         }
 
@@ -220,13 +228,18 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                     }
                     val response = client.newRequest().apply {
                         if (checkPreview) {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/tags/preview")
+                            setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases")
                         } else {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/latest")
+                            setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest")
                         }
                     }.execute()
-                    val release = JSONObject(Util.getStringBox(response.contentString))
-                    val releaseName = release.getString("name")
+                    val body = Util.getStringBox(response.contentString).trim()
+                    val release = if (body.startsWith("[")) {
+                        org.json.JSONArray(body).getJSONObject(0)
+                    } else {
+                        JSONObject(body)
+                    }
+                    val releaseName = release.optString("name").ifBlank { release.optString("tag_name") }
                     val releaseUrl = release.getString("html_url")
                     var haveUpdate = releaseName.isNotBlank()
                     haveUpdate = if (isPreview) {

@@ -15,6 +15,8 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import io.nekohasekai.sagernet.utils.Theme
 import moe.matsuri.nb4a.ui.*
 
@@ -29,6 +31,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         super.onViewCreated(view, savedInstanceState)
 
         listView.layoutManager = FixedLinearLayoutManager(listView)
+        listView.polishLiquidInteractiveTree()
     }
 
     private val reloadListener = Preference.OnPreferenceChangeListener { _, _ ->
@@ -101,12 +104,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             MaterialAlertDialogBuilder(requireContext()).setTitle("Log buffer size (kb)")
                 .setView(view)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    DataStore.logBufSize = view.text.toString().toInt()
+                    DataStore.logBufSize = view.text.toString().toIntOrNull() ?: 50
                     if (DataStore.logBufSize <= 0) DataStore.logBufSize = 50
                     needRestart()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+                .applyLiquidDialogWindow()
             true
         }
 

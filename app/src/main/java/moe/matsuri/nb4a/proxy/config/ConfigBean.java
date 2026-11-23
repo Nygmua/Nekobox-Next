@@ -54,10 +54,45 @@ public class ConfigBean extends InternalBean {
             try {
                 JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);
                 if (json != null && json.has("type")) {
-                    if ("xray".equals(json.get("type").getAsString())) {
-                        return json.getAsJsonObject("outbound").get("protocol").getAsString() + " (Xray)";
+                    String outboundType = json.get("type").getAsString();
+                    if ("xray".equals(outboundType) && json.has("outbound")) {
+                        JsonObject outbound = json.getAsJsonObject("outbound");
+                        if (outbound != null && outbound.has("protocol")) {
+                            return outbound.get("protocol").getAsString() + " (Xray)";
+                        }
                     }
-                    return json.get("type").getAsString() + " (sing-box)";
+                    if ("mihomo".equals(outboundType) && json.has("proxy")) {
+                        JsonObject proxy = json.getAsJsonObject("proxy");
+                        if (proxy != null && proxy.has("type")) {
+                            String proto = proxy.get("type").getAsString();
+                            String label;
+                            switch (proto.toLowerCase()) {
+                                case "trusttunnel":
+                                    label = "TrustTunnel";
+                                    break;
+                                case "sudoku":
+                                    label = "Sudoku";
+                                    break;
+                                case "shadowquic":
+                                    label = "ShadowQUIC";
+                                    break;
+                                case "masque":
+                                    label = "MASQUE";
+                                    break;
+                                case "snell":
+                                    label = "Snell";
+                                    break;
+                                case "mieru":
+                                    label = "Mieru";
+                                    break;
+                                default:
+                                    label = proto;
+                                    break;
+                            }
+                            return label + " (Mihomo)";
+                        }
+                    }
+                    return outboundType + " (sing-box)";
                 }
             } catch (Exception ignored) {
             }

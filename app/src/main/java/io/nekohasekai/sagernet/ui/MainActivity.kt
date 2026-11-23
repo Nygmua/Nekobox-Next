@@ -48,6 +48,10 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.parseProxies
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidFloatingBar
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.attachLiquidDrawerMotion
 import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
@@ -86,12 +90,20 @@ class MainActivity : ThemedActivity(),
             }
         }
 
+        binding.fab.attachJellyTouch(squashX = 0.89f, squashY = 0.87f, popVelocityX = 3.0f, popVelocityY = 3.4f)
         binding.fab.setOnClickListener {
+            it.playJellyPop(1.1f)
             if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(
                 null
             )
         }
-        binding.stats.setOnClickListener { if (DataStore.serviceState.connected) binding.stats.testConnection() }
+        binding.stats.applyLiquidFloatingBar()
+        binding.stats.attachJellyTouch(squashX = 0.96f, squashY = 0.93f)
+        binding.stats.setOnClickListener {
+            it.playJellyPop(0.75f)
+            if (DataStore.serviceState.connected) binding.stats.testConnection()
+        }
+        binding.drawerLayout.attachLiquidDrawerMotion(binding.coordinator, navigation)
 
         setContentView(binding.root)
         changeState(BaseService.State.Idle)
@@ -268,7 +280,7 @@ class MainActivity : ThemedActivity(),
             .setPositiveButton(R.string.action_download) { _, _ ->
                 showDownloadDialog(pluginEntity)
             }
-            .setNeutralButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.action_learn_more) { _, _ ->
                 launchCustomTab("https://matsuridayo.github.io/nb4a-plugin/")
             }
@@ -323,6 +335,12 @@ class MainActivity : ThemedActivity(),
             binding.fab.hide()
         }
         supportFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                R.anim.liquid_page_enter,
+                R.anim.liquid_page_exit,
+                R.anim.liquid_page_enter,
+                R.anim.liquid_page_exit
+            )
             .replace(R.id.fragment_holder, fragment)
             .commitAllowingStateLoss()
         binding.drawerLayout.closeDrawers()
@@ -362,9 +380,10 @@ class MainActivity : ThemedActivity(),
         msg: String? = null,
         animate: Boolean = false,
     ) {
+        val previousState = DataStore.serviceState
         DataStore.serviceState = state
 
-        binding.fab.changeState(state, DataStore.serviceState, animate)
+        binding.fab.changeState(state, previousState, animate)
         binding.stats.changeState(state)
         if (msg != null) snackbar(getString(R.string.vpn_error, msg)).show()
     }

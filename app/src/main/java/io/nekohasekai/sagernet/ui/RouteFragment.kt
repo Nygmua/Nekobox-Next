@@ -9,6 +9,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
@@ -18,6 +19,10 @@ import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutEmptyRouteBinding
 import io.nekohasekai.sagernet.databinding.LayoutRouteItemBinding
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 
@@ -43,6 +48,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         ruleAdapter = RuleAdapter()
         ProfileManager.addListener(ruleAdapter)
         ruleListView.adapter = ruleAdapter
+        ruleListView.attachLiquidJellyScroll()
         undoManager = UndoSnackbarManager(activity, ruleAdapter)
 
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.START) {
@@ -263,7 +269,10 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
         inner class DocumentHolder(binding: LayoutEmptyRouteBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind() {
+                (itemView as? MaterialCardView)?.applyLiquidGlassCard()
+                itemView.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
                 itemView.setOnClickListener {
+                    it.playJellyPop(0.75f)
                     it.context.launchCustomTab("https://matsuridayo.github.io/nb4a-route/")
                 }
             }
@@ -281,14 +290,23 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
             fun bind(ruleEntity: RuleEntity) {
                 rule = ruleEntity
+                val card = itemView as? MaterialCardView
+                card?.applyLiquidGlassCard(selected = rule.enabled)
+                itemView.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
+                editButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
+                enableSwitch.attachJellyTouch(squashX = 0.90f, squashY = 0.86f)
                 profileName.text = rule.displayName()
                 profileType.text = rule.mkSummary()
                 routeOutbound.text = rule.displayOutbound()
                 itemView.setOnClickListener {
+                    it.playJellyPop(0.7f)
                     enableSwitch.performClick()
                 }
+                enableSwitch.setOnCheckedChangeListener(null)
                 enableSwitch.isChecked = rule.enabled
                 enableSwitch.setOnCheckedChangeListener { _, isChecked ->
+                    card?.applyLiquidGlassCard(selected = isChecked)
+                    itemView.playJellyPop(0.65f)
                     runOnDefaultDispatcher {
                         rule.enabled = isChecked
                         SagerDatabase.rulesDao.updateRule(rule)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="liquid_tag_spring_x" type="id" />
+    <item name="liquid_tag_spring_y" type="id" />
+    <item name="liquid_tag_spring_ty" type="id" />
+    <item name="liquid_tag_jelly_attached" type="id" />
+    <item name="liquid_tag_scroll_attached" type="id" />
+    <item name="liquid_tag_dialog_polished" type="id" />
+</resources>

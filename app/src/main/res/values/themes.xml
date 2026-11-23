@@ -34,8 +34,18 @@
 
         <item name="chipStyle">@style/Widget.MaterialComponents.Chip.Choice.SagerNet</item>
 
+        <item name="android:windowBackground">@drawable/bg_liquid_canvas</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.SagerNet.LiquidSmall</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.SagerNet.LiquidMedium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.SagerNet.LiquidLarge</item>
+
+        <item name="popupMenuStyle">@style/Widget.SagerNet.LiquidPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.SagerNet.LiquidOverflowMenu</item>
+        <item name="android:popupMenuStyle">@style/Widget.SagerNet.LiquidPopupMenu</item>
+        <item name="dialogCornerRadius">28dp</item>
+
         <item name="itemShapeAppearance">
-            @style/ShapeAppearance.MaterialComponents.MediumComponent
+            @style/ShapeAppearance.SagerNet.LiquidPill
         </item>
 
         <item name="alertDialogTheme">
@@ -82,8 +92,12 @@
 
         <item name="chipStyle">@style/Widget.MaterialComponents.Chip.Choice.SagerNet</item>
 
+        <item name="android:windowBackground">@drawable/bg_liquid_dialog</item>
+        <item name="android:windowAnimationStyle">@style/Animation.SagerNet.LiquidDialog</item>
+        <item name="dialogCornerRadius">28dp</item>
+
         <item name="itemShapeAppearance">
-            @style/ShapeAppearance.MaterialComponents.MediumComponent
+            @style/ShapeAppearance.SagerNet.LiquidPill
         </item>
 
         <item name="alertDialogTheme">
@@ -104,6 +118,10 @@
     </style>
 
     <style name="ThemeOverlay.MaterialComponents.MaterialAlertDialog.SagerNet">
+        <item name="android:windowAnimationStyle">@style/Animation.SagerNet.LiquidDialog</item>
+        <item name="android:windowBackground">@drawable/bg_liquid_dialog</item>
+        <item name="dialogCornerRadius">28dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.SagerNet.LiquidDialog</item>
         <item name="buttonBarPositiveButtonStyle">
             @style/Widget.MaterialComponents.Button.TextButton.Dialog.Primary
         </item>
@@ -117,10 +135,16 @@
 
     <style name="Widget.MaterialComponents.Button.TextButton.Dialog.Primary">
         <item name="android:textColor">?primaryOrTextPrimary</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.SagerNet.LiquidPill</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
     </style>
 
     <style name="Widget.MaterialComponents.Button.TextButton.Dialog.Flush.Primary">
         <item name="android:textColor">?primaryOrTextPrimary</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.SagerNet.LiquidPill</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
     </style>
 
     <style name="Widget.MaterialComponents.Chip.Choice.SagerNet">

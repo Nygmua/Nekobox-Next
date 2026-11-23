@@ -4,6 +4,14 @@ import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria2
 import io.nekohasekai.sagernet.fmt.hysteria.toUri
+import io.nekohasekai.sagernet.fmt.mieru.buildSingBoxOutboundMieruBean
+import io.nekohasekai.sagernet.fmt.mieru.parseClashMieru
+import io.nekohasekai.sagernet.fmt.mieru.parseMieru
+import io.nekohasekai.sagernet.fmt.mieru.toUri
+import io.nekohasekai.sagernet.fmt.mihomo.MihomoProfileForm
+import io.nekohasekai.sagernet.fmt.mihomo.mihomoShareLink
+import io.nekohasekai.sagernet.fmt.mihomo.parseClashMihomoProxy
+import io.nekohasekai.sagernet.fmt.mihomo.parseMihomoShareLink
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
 import io.nekohasekai.sagernet.fmt.tuic.parseClashTuic
 import io.nekohasekai.sagernet.fmt.tuic.parseTuic
@@ -175,5 +183,129 @@ class ProtocolProfilesTest {
         val extra = JSONObject(fields.getValue("extra"))
         assertTrue(extra.getBoolean("noGRPCHeader"))
         assertEquals(2, extra.getJSONObject("xmux").getInt("maxConnections"))
+    }
+
+    @Test
+    fun trustTunnelShareEditAndStorageRoundTrip() {
+        val link = "trusttunnel://alice:s%3Aecret@tt.example.test:8443?sni=edge.example" +
+            "&quic=1&cc=bbr&cwnd=32&alpn=h3&fp=chrome&insecure=1&health-check=1#TT-Node"
+        val node = checkNotNull(parseMihomoShareLink(link)).clone()
+        assertEquals("TrustTunnel (Mihomo)", node.displayType())
+        assertEquals("TT-Node", node.name)
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        assertEquals("alice", form.fields()["username"])
+        assertEquals("s:ecret", form.fields()["password"])
+        assertEquals("true", form.fields()["quic"])
+        val editedJson = form.update(mapOf("sni" to "updated.example", "port" to "9443"), "TT-Edited")
+        node.config = editedJson
+        node.name = "TT-Edited"
+        val reshared = checkNotNull(node.mihomoShareLink())
+        val reimported = checkNotNull(parseMihomoShareLink(reshared))
+        val reFields = checkNotNull(MihomoProfileForm.open(reimported.config)).fields()
+        assertEquals("TT-Edited", reimported.name)
+        assertEquals("updated.example", reFields["sni"])
+        assertEquals("9443", reFields["port"])
+        assertEquals("bbr", reFields["cc"])
+        assertEquals("true", reFields["quic"])
+    }
+
+    @Test
+    fun sudokuUriShortLinkAndEditorRoundTrip() {
+        val uri = "sudoku://my-secret-key@sudoku.example:443?aead=chacha20-poly1305" +
+            "&table=prefer_entropy&pmin=8&pmax=20&http_mask=1&http_mask_mode=auto" +
+            "&http_mask_tls=1&http_mask_host=cdn.example&path_root=api&mux=on#Sudoku-1"
+        val node = checkNotNull(parseMihomoShareLink(uri)).clone()
+        assertEquals("Sudoku (Mihomo)", node.displayType())
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        assertEquals("my-secret-key", form.fields()["key"])
+        assertEquals("chacha20-poly1305", form.fields()["aeadMethod"])
+        assertEquals("true", form.fields()["httpMask"])
+        val updated = form.update(mapOf("paddingMax" to "25"), "Sudoku-1")
+        node.config = updated
+        val reimported = checkNotNull(parseMihomoShareLink(checkNotNull(node.mihomoShareLink())))
+        val reFields = checkNotNull(MihomoProfileForm.open(reimported.config)).fields()
+        assertEquals("25", reFields["paddingMax"])
+        assertEquals("auto", reFields["httpMaskMode"])
+        assertEquals("on", reFields["multiplex"])
+
+        val shortJson = """{"h":"short.sudoku.test","p":8443,"k":"short-key","a":"aes-128-gcm","t":"prefer_ascii","m":true,"hm":"stream","n":"ShortSudoku"}"""
+        val shortB64 = okio.ByteString.of(*shortJson.toByteArray(Charsets.UTF_8)).base64Url().trimEnd('=')
+        val shortNode = checkNotNull(parseMihomoShareLink("sudoku://$shortB64"))
+        assertEquals("ShortSudoku", shortNode.name)
+        val shortFields = checkNotNull(MihomoProfileForm.open(shortNode.config)).fields()
+        assertEquals("short.sudoku.test", shortFields["server"])
+        assertEquals("8443", shortFields["port"])
+        assertEquals("short-key", shortFields["key"])
+        assertEquals("true", shortFields["httpMask"])
+        assertEquals("stream", shortFields["httpMaskMode"])
+    }
+
+    @Test
+    fun shadowQuicMasqueAndSnellImportEditAndReshare() {
+        val sq = checkNotNull(
+            parseMihomoShareLink(
+                "shadowquic://u1:p1@sq.example:443?sni=sq.example&alpn=h3&cc=bbr&zero_rtt=1&udp_over_stream=1#SQ"
+            )
+        ).clone()
+        assertEquals("ShadowQUIC (Mihomo)", sq.displayType())
+        val sqRoundTrip = checkNotNull(parseMihomoShareLink(checkNotNull(sq.mihomoShareLink())))
+        val sqFields = checkNotNull(MihomoProfileForm.open(sqRoundTrip.config)).fields()
+        assertEquals("true", sqFields["zeroRtt"])
+        assertEquals("true", sqFields["udpOverStream"])
+
+        val masque = checkNotNull(
+            parseMihomoShareLink(
+                "masque://162.159.198.1:443?private_key=PRIVKEY&public_key=PUBKEY&ip=172.16.0.2&mtu=1280&insecure=1#WARP"
+            )
+        ).clone()
+        assertEquals("MASQUE (Mihomo)", masque.displayType())
+        val masqueRoundTrip = checkNotNull(parseMihomoShareLink(checkNotNull(masque.mihomoShareLink())))
+        val masqueFields = checkNotNull(MihomoProfileForm.open(masqueRoundTrip.config)).fields()
+        assertEquals("PRIVKEY", masqueFields["privateKey"])
+        assertEquals("PUBKEY", masqueFields["publicKey"])
+        assertEquals("1280", masqueFields["mtu"])
+
+        val snell = checkNotNull(
+            parseClashMihomoProxy(
+                mapOf(
+                    "name" to "Snell-HK", "type" to "snell", "server" to "snell.example",
+                    "port" to 6160, "psk" to "snell-secret", "version" to 4, "udp" to true,
+                    "obfs-opts" to mapOf("mode" to "http", "host" to "bing.com")
+                )
+            )
+        ).clone()
+        assertEquals("Snell (Mihomo)", snell.displayType())
+        val snellLink = checkNotNull(snell.mihomoShareLink())
+        val snellRoundTrip = checkNotNull(parseMihomoShareLink(snellLink))
+        val snellFields = checkNotNull(MihomoProfileForm.open(snellRoundTrip.config)).fields()
+        assertEquals("snell-secret", snellFields["psk"])
+        assertEquals("4", snellFields["snellVersion"])
+        assertEquals("http", snellFields["snellObfs"])
+        assertEquals("bing.com", snellFields["snellObfsHost"])
+    }
+
+    @Test
+    fun mieruNativeMihomoOutboundAndShareLinkRoundTrip() {
+        val fromLink = parseMieru("mieru://alice:pass123@mieru.example:10000?transport=UDP&mtu=1350#Mieru-UDP").clone()
+        val roundTrip = parseMieru(fromLink.toUri())
+        assertEquals("alice", roundTrip.username)
+        assertEquals("pass123", roundTrip.password)
+        assertEquals("UDP", roundTrip.protocol)
+        assertEquals(1350, roundTrip.mtu)
+        val outbound = JSONObject(buildSingBoxOutboundMieruBean(roundTrip).config)
+        assertEquals("mihomo", outbound.getString("type"))
+        val proxy = outbound.getJSONObject("proxy")
+        assertEquals("mieru", proxy.getString("type"))
+        assertEquals("UDP", proxy.getString("transport"))
+        assertEquals(10000, proxy.getInt("port"))
+
+        val fromClash = parseClashMieru(
+            mapOf(
+                "name" to "Mieru-Clash", "type" to "mieru", "server" to "1.2.3.4",
+                "port" to 20000, "transport" to "TCP", "username" to "u", "password" to "p"
+            )
+        )
+        assertEquals("TCP", fromClash.protocol)
+        assertEquals(20000, fromClash.serverPort)
     }
 }

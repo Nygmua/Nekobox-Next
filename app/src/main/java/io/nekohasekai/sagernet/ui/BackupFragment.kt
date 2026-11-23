@@ -24,6 +24,8 @@ import io.nekohasekai.sagernet.databinding.LayoutBackupBinding
 import io.nekohasekai.sagernet.databinding.LayoutImportBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import kotlinx.coroutines.delay
 import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
@@ -62,6 +64,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        view.polishLiquidInteractiveTree()
         val binding = LayoutBackupBinding.bind(view)
 
         binding.resetSettings.setOnClickListener {
@@ -73,6 +76,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     triggerFullRestart(requireContext())
                 }
                 .show()
+                .applyLiquidDialogWindow()
         }
 
         binding.actionExport.setOnClickListener {

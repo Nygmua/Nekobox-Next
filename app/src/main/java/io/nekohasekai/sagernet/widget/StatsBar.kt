@@ -16,6 +16,7 @@ import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.MainActivity
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -76,6 +77,7 @@ class StatsBar @JvmOverloads constructor(
     }
 
     private fun setStatus(text: CharSequence) {
+        if (!::statusText.isInitialized) return
         statusText.text = text
         TooltipCompat.setTooltipText(this, text)
     }
@@ -88,7 +90,10 @@ class StatsBar @JvmOverloads constructor(
         }
         if ((state == BaseService.State.Connected).also { hideOnScroll = it }) {
             postWhenStarted {
-                if (allowShow) performShow()
+                if (allowShow) {
+                    performShow()
+                    playJellyPop(0.75f)
+                }
                 setStatus(app.getText(R.string.vpn_connected))
             }
         } else {
@@ -110,6 +115,7 @@ class StatsBar @JvmOverloads constructor(
 
     @SuppressLint("SetTextI18n")
     fun updateSpeed(txRate: Long, rxRate: Long) {
+        if (!::txText.isInitialized || !::rxText.isInitialized) return
         txText.text = "▲  ${
             context.getString(
                 R.string.speed, Formatter.formatFileSize(context, txRate)
@@ -146,7 +152,11 @@ class StatsBar @JvmOverloads constructor(
                 Logs.w(e.toString())
                 onMainDispatcher {
                     isEnabled = true
-                    setStatus(app.getText(R.string.connection_test_testing))
+                    setStatus(
+                        app.getText(
+                            if (DataStore.serviceState.connected) R.string.vpn_connected else R.string.not_connected
+                        )
+                    )
 
                     activity.snackbar(
                         app.getString(

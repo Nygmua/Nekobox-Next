@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
@@ -81,6 +82,7 @@ import io.nekohasekai.sagernet.ui.profile.ChainSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.HttpSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.HysteriaSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.MieruSettingsActivity
+import io.nekohasekai.sagernet.ui.profile.MihomoSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.NaiveSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.SSHSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.ShadowsocksSettingsActivity
@@ -91,6 +93,13 @@ import io.nekohasekai.sagernet.ui.profile.TuicSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.VMessSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.WireGuardSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.XraySettingsActivity
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidPageTransformer
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidTabPop
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -207,15 +216,18 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         groupPager.adapter = adapter
         groupPager.offscreenPageLimit = 2
+        groupPager.attachLiquidPageTransformer()
 
         TabLayoutMediator(tabLayout, groupPager) { tab, position ->
             if (adapter.groupList.size > position) {
                 tab.text = adapter.groupList[position].displayName()
             }
+            tab.view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f)
             tab.view.setOnLongClickListener { // clear toast
                 true
             }
         }.attach()
+        tabLayout.attachLiquidTabPop()
 
         toolbar.setOnClickListener {
             val fragment = getCurrentGroupFragment()
@@ -404,6 +416,36 @@ class ConfigurationFragment @JvmOverloads constructor(
 
             R.id.action_new_xray -> {
                 startActivity(Intent(requireActivity(), XraySettingsActivity::class.java))
+            }
+
+            R.id.action_new_trusttunnel -> {
+                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "trusttunnel")
+                })
+            }
+
+            R.id.action_new_sudoku -> {
+                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "sudoku")
+                })
+            }
+
+            R.id.action_new_shadowquic -> {
+                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "shadowquic")
+                })
+            }
+
+            R.id.action_new_masque -> {
+                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "masque")
+                })
+            }
+
+            R.id.action_new_snell -> {
+                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "snell")
+                })
             }
 
             R.id.action_new_trojan_go -> {
@@ -1170,6 +1212,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             GroupManager.addListener(adapter!!)
             configurationListView.adapter = adapter
             configurationListView.setItemViewCacheSize(20)
+            configurationListView.attachLiquidJellyScroll()
 
             if (!select) {
 
@@ -1495,13 +1538,20 @@ class ConfigurationFragment @JvmOverloads constructor(
                 val pf = parentFragment as? ConfigurationFragment ?: return
 
                 entity = proxyEntity
+                val cardView = view as? MaterialCardView
+                view.attachJellyTouch(squashX = 0.96f, squashY = 0.93f)
+                editButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
+                shareLayout.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
+                removeButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
 
                 if (select) {
                     view.setOnClickListener {
+                        it.playJellyPop(0.8f)
                         (requireActivity() as SelectCallback).returnProfile(proxyEntity.id)
                     }
                 } else {
                     view.setOnClickListener {
+                        it.playJellyPop(0.8f)
                         runOnDefaultDispatcher {
                             var update: Boolean
                             var lastSelected: Long
@@ -1511,6 +1561,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 DataStore.selectedProxy = proxyEntity.id
                                 onMainDispatcher {
                                     selectedView.visibility = View.VISIBLE
+                                    selectedView.playJellyPop(1.0f)
+                                    cardView?.applyLiquidGlassCard(selected = true)
                                 }
                             }
 
@@ -1534,7 +1586,9 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 profileName.text = proxyEntity.displayName()
                 profileType.text = proxyEntity.displayType()
-                profileType.setTextColor(requireContext().getProtocolColor(proxyEntity.type))
+                val protocolColor = requireContext().getProtocolColor(proxyEntity.type)
+                profileType.setTextColor(protocolColor)
+                profileType.applyLiquidPillBadge(protocolColor)
 
                 var rx = proxyEntity.rx
                 var tx = proxyEntity.tx
@@ -1607,6 +1661,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 removeButton.setOnClickListener {
                     adapter?.let {
                         val index = it.configurationIdList.indexOf(proxyEntity.id)
+                        if (index < 0) return@setOnClickListener
                         it.remove(index)
                         undoManager.remove(index to proxyEntity)
                     }
@@ -1626,9 +1681,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val started =
                         selected && DataStore.serviceState.started && DataStore.currentProfile == proxyEntity.id
                     onMainDispatcher {
+                        if (entity.id != proxyEntity.id) return@onMainDispatcher
                         editButton.isEnabled = !started
                         removeButton.isEnabled = !started
                         selectedView.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+                        cardView?.applyLiquidGlassCard(selected = selected)
                     }
 
                     fun showShare(anchor: View) {

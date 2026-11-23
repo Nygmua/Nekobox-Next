@@ -46,6 +46,21 @@
                         android:id="@+id/action_new_xray"
                         android:title="@string/protocol_xray" />
                     <item
+                        android:id="@+id/action_new_trusttunnel"
+                        android:title="@string/action_trusttunnel" />
+                    <item
+                        android:id="@+id/action_new_sudoku"
+                        android:title="@string/action_sudoku" />
+                    <item
+                        android:id="@+id/action_new_shadowquic"
+                        android:title="@string/action_shadowquic" />
+                    <item
+                        android:id="@+id/action_new_masque"
+                        android:title="@string/action_masque" />
+                    <item
+                        android:id="@+id/action_new_snell"
+                        android:title="@string/action_snell" />
+                    <item
                         android:id="@+id/action_new_trojan_go"
                         android:title="@string/action_trojan_go" />
                     <item

@@ -3,10 +3,12 @@
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-基于 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 的双内核 Android 代理客户端，支持 Android 7.0 及以上。
+基于 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 的三内核 Android 代理客户端，支持 Android 7.0 及以上，采用 Liquid Glass 液体玻璃与弹性果冻动效界面设计。
 
 - sing-box v1.14.4 提供 VPN TUN、DNS、路由和原生协议出站。[上游版本](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)
 - Xray-core v26.11.9 提供 XHTTP、mKCP、VLESS 加密及 Xray 格式出站。[上游版本](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)
+- Mihomo (Clash.Meta) v1.19.34 提供 TrustTunnel、Sudoku、ShadowQUIC、MASQUE、Snell 及原生 Mieru 出站。[上游版本](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34)
+- Yacd-meta 已更新至最新 `gh-pages`（v0.8.0 / 2026-11-22）。
 
 Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCKS 和 Hysteria 2 链接也可在查询参数中加上 `core=xray` 来选择 Xray。
 
@@ -16,6 +18,8 @@ Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCK
 - **Hysteria 2** 支持多端口 URI、跳端口间隔、Salamander、Gecko、ECH 和 BBR 模式。原生出站支持分享链接导入、导出和手动填写叶证书指纹 `pinSHA256`。常规 TLS 证书校验仍按原有设置执行，SPKI 公钥指纹可单独配置。
 - **WireGuard** 的编辑页支持 AllowedIPs、预共享密钥、保活间隔和本地监听端口。支持 wg-quick 配置和 Clash/Mihomo 节点。
 - **Xray** 的手动添加页可编辑 VLESS、VMess 和 Trojan 的 XHTTP、mKCP、WebSocket、gRPC、HTTPUpgrade、TLS 和 REALITY 设置。Mihomo 的 VLESS XHTTP 节点可以直接导入并编辑。
+- **Mihomo (Meta) 新协议** 支持 **TrustTunnel**（HTTP/2 & HTTP/3 QUIC）、**Sudoku**（含短链接与 HTTP 伪装）、**ShadowQUIC**、**MASQUE**（Cloudflare WARP / HTTP/3）和 **Snell**（v1–v6）的分享链接导入、Clash/Mihomo YAML 导入、手动编辑、保存、重新分享与原生内核直连。
+- **Mieru** 已通过内置 Mihomo 内核原生支持（免外置插件），并支持 `mieru://` 分享链接导入导出和 Clash/Mihomo YAML 导入。
 
 ## 构建 / Build
 
@@ -64,8 +68,12 @@ https://matsuridayo.github.io
 * WireGuard
 * Trojan-Go (trojan-go-plugin)
 * NaïveProxy (HTTPS / QUIC)
-* Snell（sing-box JSON）
-* Mieru (mieru-plugin)
+* Snell（v1–v6，内置 Mihomo）
+* Mieru（内置 Mihomo，免插件）
+* TrustTunnel（HTTP/2 & QUIC）
+* Sudoku
+* ShadowQUIC
+* MASQUE（HTTP/3）
 
 请到[这里](https://matsuridayo.github.io/nb4a-plugin/)下载插件以获得完整的代理支持.
 
@@ -116,6 +124,7 @@ Core
 - [SagerNet/sing-box](https://github.com/SagerNet/sing-box)
 - [XTLS/Xray-core](https://github.com/XTLS/Xray-core)
 - [XTLS/libXray](https://github.com/XTLS/libXray) share-link conversion
+- [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)
 
 Android GUI:
 

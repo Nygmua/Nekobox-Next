@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="liquid_canvas_start">#0A101D</color>
+    <color name="liquid_canvas_center">#10192B</color>
+    <color name="liquid_canvas_end">#090E18</color>
+
+    <color name="liquid_glass_fill">#C8192438</color>
+    <color name="liquid_glass_fill_strong">#E01A253A</color>
+    <color name="liquid_glass_sheen_top">#38FFFFFF</color>
+    <color name="liquid_glass_sheen_mid">#0DFFFFFF</color>
+    <color name="liquid_glass_stroke">#4AFFFFFF</color>
+    <color name="liquid_glass_stroke_subtle">#2EFFFFFF</color>
+
+    <color name="liquid_drawer_fill">#E2141E30</color>
+    <color name="liquid_squircle_fill">#20FFFFFF</color>
+    <color name="liquid_squircle_bg">#1FFFFFFF</color>
+    <color name="liquid_squircle_stroke">#38FFFFFF</color>
+    <color name="liquid_tab_pill">#3AFFFFFF</color>
+    <color name="liquid_tab_pill_stroke">#55FFFFFF</color>
+    <color name="liquid_snackbar_fill">#E81E2B42</color>
+    <color name="liquid_snackbar_stroke">#52FFFFFF</color>
+</resources>

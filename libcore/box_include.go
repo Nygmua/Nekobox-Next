@@ -3,6 +3,7 @@ package libcore
 import (
 	"context"
 	"libcore/internal/hysteriapin"
+	"libcore/internal/mihomobridge"
 	"libcore/internal/xraybridge"
 	"log"
 
@@ -16,6 +17,7 @@ import (
 )
 
 func init() {
+	mihomobridge.Install(boxPlatformInterfaceInstance.AutoDetectInterfaceControl)
 	if err := xraybridge.Install(boxPlatformInterfaceInstance.AutoDetectInterfaceControl); err != nil {
 		log.Printf("initialize Xray socket protection: %v", err)
 	}
@@ -25,6 +27,7 @@ func boxContext(ctx context.Context, localTransport LocalDNSTransport) context.C
 	outbounds := include.OutboundRegistry()
 	hysteriapin.Register(outbounds)
 	xraybridge.Register(outbounds)
+	mihomobridge.Register(outbounds)
 	dnsTransports := include.DNSTransportRegistry()
 	if localTransport != nil {
 		dns.RegisterTransport(dnsTransports, C.DNSTypeLocal, func(ctx context.Context, logger sblog.ContextLogger, tag string, options option.LocalDNSServerOptions) (adapter.DNSTransport, error) {

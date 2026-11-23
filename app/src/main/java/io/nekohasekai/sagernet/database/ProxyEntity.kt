@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.database
 
+import io.nekohasekai.sagernet.fmt.mihomo.MihomoProfileForm
+import io.nekohasekai.sagernet.fmt.mihomo.mihomoShareLink
 import io.nekohasekai.sagernet.fmt.xray.xrayShareLink
 import io.nekohasekai.sagernet.fmt.xray.XrayProfileForm
 import libcore.Libcore
@@ -17,6 +19,7 @@ import io.nekohasekai.sagernet.fmt.hysteria.*
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.mieru.buildMieruConfig
+import io.nekohasekai.sagernet.fmt.mieru.toUri
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.naive.buildNaiveConfig
 import io.nekohasekai.sagernet.fmt.naive.toUri
@@ -244,7 +247,7 @@ data class ProxyEntity(
             is WireGuardBean -> false
             is ShadowTLSBean -> false
             is NekoBean -> false
-            is ConfigBean -> bean.xrayShareLink() != null
+            is ConfigBean -> bean.xrayShareLink() != null || bean.mihomoShareLink() != null
             else -> true
         }
     }
@@ -257,11 +260,12 @@ data class ProxyEntity(
             is VMessBean -> toUriVMessVLESSTrojan(false)
             is TrojanBean -> toUriVMessVLESSTrojan(true)
             is TrojanGoBean -> toUri()
+            is MieruBean -> toUri()
             is NaiveBean -> toUri()
             is HysteriaBean -> toUri()
             is TuicBean -> toUri()
             is AnyTLSBean -> toUri()
-            is ConfigBean -> xrayShareLink() ?: toUniversalLink()
+            is ConfigBean -> xrayShareLink() ?: mihomoShareLink() ?: toUniversalLink()
             is NekoBean -> ""
             else -> toUniversalLink()
         }
@@ -311,7 +315,6 @@ data class ProxyEntity(
     fun needExternal(): Boolean {
         return when (type) {
             TYPE_TROJAN_GO -> true
-            TYPE_MIERU -> true
             TYPE_HYSTERIA -> !hysteriaBean!!.canUseSingBox()
             TYPE_NEKO -> true
             else -> false
@@ -476,10 +479,12 @@ data class ProxyEntity(
                 TYPE_CHAIN -> ChainSettingsActivity::class.java
                 TYPE_CONFIG -> {
                     val bean = configBean
-                    if (bean?.type == 1 && XrayProfileForm.open(bean.config) != null) {
-                        XraySettingsActivity::class.java
-                    } else {
-                        ConfigSettingActivity::class.java
+                    when {
+                        bean?.type == 1 && XrayProfileForm.open(bean.config) != null ->
+                            XraySettingsActivity::class.java
+                        bean?.type == 1 && MihomoProfileForm.open(bean.config) != null ->
+                            MihomoSettingsActivity::class.java
+                        else -> ConfigSettingActivity::class.java
                     }
                 }
                 else -> throw IllegalArgumentException()

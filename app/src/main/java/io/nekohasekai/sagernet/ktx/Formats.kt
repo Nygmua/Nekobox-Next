@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.ktx
 
+import io.nekohasekai.sagernet.fmt.mihomo.parseMihomoShareLink
+import io.nekohasekai.sagernet.fmt.mieru.parseMieru
 import io.nekohasekai.sagernet.fmt.xray.parseXrayShareLink
 
 import com.google.gson.JsonParser
@@ -227,6 +229,23 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
             Logs.d("Try parse anytls link: $this")
             runCatching {
                 entities.add(parseAnytls(this))
+            }.onFailure {
+                Logs.w(it)
+            }
+        } else if (startsWith("mieru://") || startsWith("mierus://")) {
+            Logs.d("Try parse mieru link: $this")
+            runCatching {
+                entities.add(parseMieru(this))
+            }.onFailure {
+                Logs.w(it)
+            }
+        } else if (startsWith("trusttunnel://") || startsWith("tt://") ||
+            startsWith("sudoku://") || startsWith("shadowquic://") ||
+            startsWith("masque://") || startsWith("snell://")
+        ) {
+            Logs.d("Try parse Mihomo protocol link")
+            runCatching {
+                parseMihomoShareLink(this)?.let(entities::add)
             }.onFailure {
                 Logs.w(it)
             }

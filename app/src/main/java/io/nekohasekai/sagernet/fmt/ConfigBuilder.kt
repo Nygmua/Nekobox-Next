@@ -11,6 +11,8 @@ import io.nekohasekai.sagernet.fmt.ConfigBuildResult.IndexEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
+import io.nekohasekai.sagernet.fmt.mieru.MieruBean
+import io.nekohasekai.sagernet.fmt.mieru.buildSingBoxOutboundMieruBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.naive.buildSingBoxOutboundNaiveBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
@@ -352,6 +354,9 @@ fun buildConfig(
                         is TuicBean ->
                             buildSingBoxOutboundTuicBean(bean)
 
+                        is MieruBean ->
+                            buildSingBoxOutboundMieruBean(bean)
+
                         is NaiveBean ->
                             buildSingBoxOutboundNaiveBean(bean)
 
@@ -397,7 +402,7 @@ fun buildConfig(
                     // domain_strategy
                     pastEntity?.requireBean()?.apply {
                         // don't loopback
-                        if (defaultServerDomainStrategy != "" && !serverAddress.isIpAddress()) {
+                        if (defaultServerDomainStrategy != "" && serverAddress.isNotBlank() && !serverAddress.isIpAddress()) {
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
@@ -620,17 +625,31 @@ fun buildConfig(
 
         // Bypass Lookup for the first profile
         bypassDNSBeans.forEach {
-            var serverAddr = it.serverAddress
+            var serverAddr = it.serverAddress.orEmpty().trim()
 
-            if (it is ConfigBean) {
-                var config = mutableMapOf<String, Any>()
-                config = gson.fromJson(it.config, config.javaClass)
-                config["server"]?.apply {
-                    serverAddr = toString()
+            if (it is ConfigBean && it.config.isNotBlank()) {
+                runCatching {
+                    val obj = org.json.JSONObject(it.config)
+                    val extracted = obj.optString("server").ifBlank {
+                        when (obj.optString("type")) {
+                            "mihomo" -> obj.optJSONObject("proxy")?.optString("server").orEmpty()
+                            "xray" -> {
+                                val settings = obj.optJSONObject("outbound")?.optJSONObject("settings")
+                                val node = settings?.optJSONArray("vnext")?.optJSONObject(0)
+                                    ?: settings?.optJSONArray("servers")?.optJSONObject(0)
+                                    ?: settings
+                                node?.optString("address").orEmpty()
+                            }
+                            else -> ""
+                        }
+                    }
+                    if (extracted.isNotBlank()) {
+                        serverAddr = extracted.trim()
+                    }
                 }
             }
 
-            if (!serverAddr.isIpAddress()) {
+            if (serverAddr.isNotBlank() && !serverAddr.isIpAddress()) {
                 domainListDNSDirectForce.add("full:${serverAddr}")
             }
         }

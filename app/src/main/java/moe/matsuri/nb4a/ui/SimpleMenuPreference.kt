@@ -17,16 +17,20 @@
 package moe.matsuri.nb4a.ui
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Spinner
-import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.preference.DropDownPreference
 import androidx.preference.PreferenceViewHolder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.ktx.getColorAttr
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 
 /**
  * Bend [DropDownPreference] to support
@@ -48,6 +52,9 @@ open class SimpleMenuPreference
         super.onBindViewHolder(holder)
         val mSpinner = holder.itemView.findViewById<Spinner>(R.id.spinner)
         mSpinner.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT
+        mSpinner.setPopupBackgroundDrawable(
+            LiquidGlass.createGlassDrawable(context, cornerRadiusDp = 22f, strong = true)
+        )
     }
 
     override fun createAdapter(): ArrayAdapter<CharSequence?> {
@@ -70,15 +77,17 @@ open class SimpleMenuPreference
 
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view: View = super.getDropDownView(position, convertView, parent)
+            view.attachJellyTouch(squashX = 0.95f, squashY = 0.92f)
             if (position == currentPosition) {
-                view.setBackgroundColor(context.getColorAttr(R.attr.colorMaterial100))
+                val accent = context.getColorAttr(R.attr.colorPrimary)
+                view.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = LiquidGlass.dp(context, 16f)
+                    setColor(ColorUtils.setAlphaComponent(accent, if (LiquidGlass.isDark(context)) 72 else 36))
+                    setStroke(LiquidGlass.dpPx(context, 1f).coerceAtLeast(1), ColorUtils.setAlphaComponent(accent, 110))
+                }
             } else {
-                view.setBackgroundColor(
-                    ContextCompat.getColor(
-                        context,
-                        R.color.preference_simple_menu_background
-                    )
-                )
+                view.setBackgroundColor(Color.TRANSPARENT)
             }
             return view
         }

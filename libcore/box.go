@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"libcore/device"
+	"libcore/internal/mihomobridge"
 	"log"
 	"net"
 	"net/http"
@@ -40,6 +41,7 @@ func VersionBox() string {
 	version := []string{
 		"sing-box: " + constant.Version,
 		"Xray: " + xray.Version(),
+		"Mihomo: " + mihomobridge.Version(),
 		runtime.Version() + "@" + runtime.GOOS + "/" + runtime.GOARCH,
 	}
 

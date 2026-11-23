@@ -111,7 +111,11 @@ func upgradeDNSServer(server object, address string, fakeIP object) error {
 		server["path"] = parsed.RequestURI()
 	}
 	if _, err := netip.ParseAddr(parsed.Hostname()); err != nil && resolver != "" {
-		server["domain_resolver"] = object{"server": resolver, "strategy": resolveStrategy}
+		domainResolver := object{"server": resolver}
+		if resolveStrategy != "" {
+			domainResolver["strategy"] = resolveStrategy
+		}
+		server["domain_resolver"] = domainResolver
 	}
 	if server["detour"] == "direct" || server["detour"] == "bypass" {
 		delete(server, "detour")

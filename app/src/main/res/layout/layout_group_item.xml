@@ -5,14 +5,21 @@
     android:id="@+id/content"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
-    app:cardElevation="2dp">
+    android:layout_marginStart="10dp"
+    android:layout_marginTop="6dp"
+    android:layout_marginEnd="10dp"
+    android:layout_marginBottom="6dp"
+    app:cardBackgroundColor="@android:color/transparent"
+    app:cardCornerRadius="22dp"
+    app:cardElevation="2dp"
+    app:strokeWidth="0dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="bottom"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingBottom="4dp">
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/subscription_update_progress"
@@ -20,22 +27,26 @@
             android:layout_height="wrap_content"
             android:indeterminate="true"
             android:visibility="gone"
-            app:indicatorColor="?selectedColorPrimary" />
+            app:indicatorColor="?selectedColorPrimary"
+            app:trackCornerRadius="4dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center_vertical"
-                android:paddingStart="15dp"
-                android:paddingTop="15dp"
+                android:paddingStart="16dp"
+                android:paddingTop="12dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="12dp">
+                android:paddingBottom="10dp">
 
                 <TextView
                     android:id="@+id/group_name"
@@ -58,33 +69,34 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/edit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_liquid_squircle_btn"
                 android:contentDescription="@string/edit"
                 android:focusable="true"
-                android:padding="12dp"
+                android:padding="8dp"
                 app:srcCompat="@drawable/ic_image_edit" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/options"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/bg_liquid_squircle_btn"
                 android:focusable="true"
                 android:nextFocusLeft="@+id/container"
-                android:padding="12dp"
+                android:padding="8dp"
                 app:srcCompat="@drawable/ic_baseline_more_vert_24" />
 
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginLeft="4dp"
-            android:layout_marginRight="4dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:layout_marginBottom="4dp"
             android:gravity="bottom">
 
@@ -95,8 +107,8 @@
                 android:layout_weight="1"
                 android:gravity="bottom"
                 android:orientation="vertical"
-                android:paddingStart="12.5dp"
-                android:paddingTop="8dp">
+                android:paddingStart="12dp"
+                android:paddingTop="4dp">
 
                 <TextView
                     android:id="@+id/group_traffic"
@@ -124,7 +136,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:text="@string/group_update"
-                android:textColor="?accentOrTextSecondary" />
+                android:textColor="?accentOrTextSecondary"
+                app:cornerRadius="999dp" />
         </LinearLayout>
 
     </LinearLayout>
