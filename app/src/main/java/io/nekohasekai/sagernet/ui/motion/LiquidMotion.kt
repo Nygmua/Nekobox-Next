@@ -558,6 +558,7 @@ object LiquidMotion {
      * tighter progressive-wave elastic jelly overscroll to any RecyclerView.
      */
     fun RecyclerView.attachLiquidJellyScroll() {
+        if (LiquidGlass.isClassic()) return
         if (getTag(TAG_SCROLL_ATTACHED) == true) return
         setTag(TAG_SCROLL_ATTACHED, true)
         clipToPadding = false
@@ -570,6 +571,9 @@ object LiquidMotion {
         addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                 isUserScrolling = newState != RecyclerView.SCROLL_STATE_IDLE
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    resetResidualOverscroll(recyclerView)
+                }
             }
 
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -641,18 +645,55 @@ object LiquidMotion {
         edgeEffectFactory = JellyEdgeEffectFactory()
     }
 
+    private fun resetResidualOverscroll(recyclerView: RecyclerView) {
+        val count = recyclerView.childCount
+        for (i in 0 until count) {
+            val child = recyclerView.getChildAt(i)
+            val shifted = abs(child.translationY) > 0.5f ||
+                abs(child.scaleY - 1f) > 0.005f ||
+                abs(child.scaleX - 1f) > 0.005f
+            if (!shifted) continue
+            if (areAnimationsEnabled()) {
+                child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.48f, 320f)
+                    .animateToFinalPosition(0f)
+                child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.42f, 340f)
+                    .animateToFinalPosition(1f)
+                child.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.44f, 350f)
+                    .animateToFinalPosition(1f)
+            } else {
+                child.translationY = 0f
+                child.scaleX = 1f
+                child.scaleY = 1f
+            }
+        }
+    }
+
     /** Controlled half-amplitude progressive-wave elastic jelly overscroll for vertical RecyclerViews. */
     private class JellyEdgeEffectFactory : RecyclerView.EdgeEffectFactory() {
         override fun createEdgeEffect(recyclerView: RecyclerView, direction: Int): EdgeEffect {
             return object : EdgeEffect(recyclerView.context) {
+                // Keep platform EdgeEffect distance at 0 and state idle so Android 12+
+                // RecyclerView.stopGlowAnimations() never intercepts subsequent item clicks
+                // when draw() returns false for our custom spring-based wave overscroll.
+                override fun getDistance(): Float = 0f
+
+                override fun isFinished(): Boolean = true
+
+                override fun finish() {
+                    springBack()
+                }
+
                 override fun onPull(deltaDistance: Float) {
-                    super.onPull(deltaDistance)
                     handlePull(deltaDistance)
                 }
 
                 override fun onPull(deltaDistance: Float, displacement: Float) {
-                    super.onPull(deltaDistance, displacement)
                     handlePull(deltaDistance)
+                }
+
+                override fun onPullDistance(deltaDistance: Float, displacement: Float): Float {
+                    handlePull(deltaDistance)
+                    return 0f
                 }
 
                 private fun handlePull(deltaDistance: Float) {
@@ -681,12 +722,10 @@ object LiquidMotion {
                 }
 
                 override fun onRelease() {
-                    super.onRelease()
                     springBack()
                 }
 
                 override fun onAbsorb(velocity: Int) {
-                    super.onAbsorb(velocity)
                     if (!areAnimationsEnabled() || !isScrollEffectEnabled()) return
                     if (direction != DIRECTION_TOP && direction != DIRECTION_BOTTOM) return
                     val sign = if (direction == DIRECTION_BOTTOM) -1f else 1f
