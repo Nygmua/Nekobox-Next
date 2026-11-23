@@ -43,6 +43,9 @@
                         android:id="@+id/action_new_trojan"
                         android:title="@string/action_trojan" />
                     <item
+                        android:id="@+id/action_new_xray"
+                        android:title="@string/protocol_xray" />
+                    <item
                         android:id="@+id/action_new_trojan_go"
                         android:title="@string/action_trojan_go" />
                     <item

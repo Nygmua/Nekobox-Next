@@ -39,7 +39,7 @@
             app:title="@string/certificates"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="https"
+            app:defaultValue="native"
             app:entries="@array/tuic_udp_relay_mode_value"
             app:entryValues="@array/tuic_udp_relay_mode_value"
             app:icon="@drawable/ic_baseline_add_road_24"
@@ -47,7 +47,7 @@
             app:title="@string/tuic_udp_relay_mode"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="https"
+            app:defaultValue="cubic"
             app:entries="@array/tuic_congestion_controller_value"
             app:entryValues="@array/tuic_congestion_controller_value"
             app:icon="@drawable/ic_baseline_compare_arrows_24"
@@ -71,6 +71,34 @@
             app:icon="@drawable/ic_notification_enhanced_encryption"
             app:key="serverAllowInsecure"
             app:title="@string/allow_insecure" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/protocol_advanced">
+        <EditTextPreference
+            app:key="heartbeat"
+            app:title="@string/protocol_tuic_heartbeat"
+            app:summary="@string/protocol_duration_hint" />
+        <SwitchPreference
+            app:key="udpOverStream"
+            app:title="@string/protocol_udp_over_stream"
+            app:summary="@string/protocol_udp_over_stream_hint" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="network"
+            app:title="@string/protocol_network"
+            app:entries="@array/protocol_network_entries"
+            app:entryValues="@array/protocol_network_values"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="initialPacketSize"
+            app:title="@string/protocol_quic_packet_size"
+            app:summary="@string/protocol_quic_packet_size_hint" />
+        <SwitchPreference
+            app:key="disablePathMtuDiscovery"
+            app:title="@string/protocol_disable_path_mtu" />
+        <EditTextPreference
+            app:key="certificatePublicKeySha256"
+            app:title="@string/protocol_spki_pins"
+            app:summary="@string/protocol_spki_pins_hint" />
     </PreferenceCategory>
 
 </PreferenceScreen>

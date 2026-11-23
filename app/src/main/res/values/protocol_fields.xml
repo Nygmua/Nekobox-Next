@@ -1,0 +1,84 @@
+<resources>
+    <string name="protocol_advanced">Advanced protocol settings</string>
+    <string name="protocol_tuic_heartbeat">TUIC heartbeat interval</string>
+    <string name="protocol_duration_hint">Enter a duration such as 3s or 800ms. Leave empty to use the core default.</string>
+    <string name="protocol_udp_over_stream">UDP over Stream</string>
+    <string name="protocol_udp_over_stream_hint">Use sing-box UDP-over-TCP framing. The server must support it.</string>
+    <string name="protocol_network">Allowed traffic</string>
+    <string name="protocol_quic_packet_size">QUIC initial packet size</string>
+    <string name="protocol_quic_packet_size_hint">1200–65527 bytes. Use 0 for the core default.</string>
+    <string name="protocol_disable_path_mtu">Disable QUIC path MTU discovery</string>
+    <string name="protocol_spki_pins">TLS public key SHA-256 pins</string>
+    <string name="protocol_spki_pins_hint">SPKI hashes in Base64 or hexadecimal. Separate multiple pins with commas and leave CA certificates empty.</string>
+    <string name="protocol_ech_hint">Enter the ECH config list in Base64 or ECH CONFIGS PEM format.</string>
+    <string name="protocol_hysteria_ports">Server ports</string>
+    <string name="protocol_hysteria_ports_hint">Enter one port or a list such as 443,20000-21000.</string>
+    <string name="protocol_hysteria2_advanced">Hysteria 2 settings</string>
+    <string name="protocol_obfs_type">Obfuscation type</string>
+    <string name="protocol_gecko_min">Gecko minimum packet size</string>
+    <string name="protocol_gecko_max">Gecko maximum packet size</string>
+    <string name="protocol_hop_max">Maximum port-hop interval (seconds)</string>
+    <string name="protocol_hop_max_hint">Use 0 for a fixed interval.</string>
+    <string name="protocol_bbr_profile">BBR congestion profile</string>
+    <string name="protocol_wg_allowed_ips">Peer allowed IPs</string>
+    <string name="protocol_wg_allowed_ips_hint">Enter CIDR ranges separated by commas. Use 0.0.0.0/0 and ::/0 for all IPs.</string>
+    <string name="protocol_wg_keepalive">Persistent keepalive (seconds)</string>
+    <string name="protocol_wg_listen">Local UDP listen port</string>
+    <string name="protocol_wg_zero_port">Use 0 to select a local port automatically.</string>
+    <string name="protocol_wg_reserved">WireGuard reserved bytes</string>
+    <string name="protocol_xray">Xray (VLESS, VMess, Trojan)</string>
+    <string name="protocol_xray_invalid">Xray rejected this profile. Check the server, credentials, transport and TLS settings.</string>
+    <string name="protocol_xray_flow">VLESS flow</string>
+    <string name="protocol_xray_encryption">VLESS encryption</string>
+    <string name="protocol_xray_cipher">VMess cipher</string>
+    <string name="protocol_xray_transport">Xray transport</string>
+    <string name="protocol_xray_host">HTTP host</string>
+    <string name="protocol_xray_path">Transport path</string>
+    <string name="protocol_xray_service_name">gRPC service name</string>
+    <string name="protocol_xray_authority">gRPC authority</string>
+    <string name="protocol_xray_mode">XHTTP mode</string>
+    <string name="protocol_xray_extra">XHTTP extra settings (JSON)</string>
+    <string name="protocol_xray_kcp_tti">mKCP packet interval (ms)</string>
+    <string name="protocol_xray_finalmask">FinalMask settings (JSON)</string>
+    <string name="protocol_xray_security">Transport security</string>
+    <string name="protocol_xray_fingerprint">TLS fingerprint</string>
+    <string name="protocol_xray_cert_pin">TLS certificate SHA-256 pins</string>
+    <string name="protocol_xray_verify_names">Certificate verification names</string>
+    <string name="protocol_xray_ech">ECH configuration</string>
+    <string name="protocol_xray_reality_key">REALITY public key</string>
+    <string name="protocol_xray_reality_short_id">REALITY short ID</string>
+    <string name="protocol_xray_spiderx">REALITY SpiderX</string>
+    <string name="protocol_xray_mldsa">REALITY ML-DSA-65 verification key</string>
+    <string-array name="protocol_network_entries">
+        <item>TCP and UDP</item>
+        <item>TCP only</item>
+        <item>UDP only</item>
+    </string-array>
+    <string-array name="hysteria2_obfs_entries">
+        <item>None</item>
+        <item>Salamander</item>
+        <item>Gecko</item>
+    </string-array>
+    <string-array name="hysteria2_obfs_values" translatable="false">
+        <item></item>
+        <item>salamander</item>
+        <item>gecko</item>
+    </string-array>
+    <string-array name="hysteria2_bbr_entries">
+        <item>Core default</item>
+        <item>Standard</item>
+        <item>Conservative</item>
+        <item>Aggressive</item>
+    </string-array>
+    <string-array name="hysteria2_bbr_values" translatable="false">
+        <item></item>
+        <item>standard</item>
+        <item>conservative</item>
+        <item>aggressive</item>
+    </string-array>
+    <string-array name="protocol_network_values" translatable="false">
+        <item></item>
+        <item>tcp</item>
+        <item>udp</item>
+    </string-array>
+</resources>

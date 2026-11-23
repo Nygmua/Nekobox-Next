@@ -10,6 +10,13 @@
 
 Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCKS 和 Hysteria 2 链接也可在查询参数中加上 `core=xray` 来选择 Xray。
 
+## 协议设置
+
+- **TUIC v5** 的编辑页支持 UDP 转发模式、0-RTT、心跳、数据包大小、路径 MTU 探测、TLS 公钥指纹和 TCP/UDP 选择。支持 URI、Clash/Mihomo YAML 和常用 sing-box 出站 JSON 的节点导入。
+- **Hysteria 2** 支持多端口 URI、跳端口间隔、Salamander、Gecko、ECH 和 BBR 模式。证书公钥指纹使用 SPKI SHA-256。官方 URI 的叶证书 `pinSHA256` 目前会明确拒绝导入。
+- **WireGuard** 的编辑页支持 AllowedIPs、预共享密钥、保活间隔和本地监听端口。支持 wg-quick 配置和 Clash/Mihomo 节点。
+- **Xray** 的手动添加页可编辑 VLESS、VMess 和 Trojan 的 XHTTP、mKCP、WebSocket、gRPC、HTTPUpgrade、TLS 和 REALITY 设置。Mihomo 的 VLESS XHTTP 节点可以直接导入并编辑。
+
 ## 构建 / Build
 
 构建工具为 Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1 和 NDK r28b。设置 `ANDROID_HOME`，如有需要可通过 `ANDROID_NDK_HOME` 指定 NDK。

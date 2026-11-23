@@ -2,17 +2,29 @@ package io.nekohasekai.sagernet.ui.profile
 
 import android.os.Bundle
 import androidx.preference.EditTextPreference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.SwitchPreference
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
+import moe.matsuri.nb4a.proxy.PreferenceBinding
+import moe.matsuri.nb4a.proxy.PreferenceBindingManager
+import moe.matsuri.nb4a.proxy.Type
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
+
+    private val advanced = PreferenceBindingManager().apply {
+        for (field in listOf("hopIntervalMax", "geckoMinPacketSize", "geckoMaxPacketSize")) {
+            add(PreferenceBinding(Type.TextToInt, field))
+        }
+        for (field in listOf("obfsType", "bbrProfile", "network", "certificatePublicKeySha256", "echConfig")) {
+            add(PreferenceBinding(Type.Text, field))
+        }
+    }
 
     override fun createEntity() = HysteriaBean().applyDefaultValues()
 
@@ -35,6 +47,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         DataStore.serverConnectionReceiveWindow = connectionReceiveWindow
         DataStore.serverDisableMtuDiscovery = disableMtuDiscovery
         DataStore.serverHopInterval = hopInterval
+        advanced.writeToCacheAll(this)
     }
 
     override fun HysteriaBean.serialize() {
@@ -56,6 +69,8 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         connectionReceiveWindow = DataStore.serverConnectionReceiveWindow
         disableMtuDiscovery = DataStore.serverDisableMtuDiscovery
         hopInterval = DataStore.serverHopInterval
+        advanced.fromCacheAll(this)
+        if (protocolVersion == 2) protocol = HysteriaBean.PROTOCOL_UDP
     }
 
     override fun PreferenceFragmentCompat.createPreferences(
@@ -63,49 +78,42 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         rootKey: String?,
     ) {
         addPreferencesFromResource(R.xml.hysteria_preferences)
+        advanced.setPreferenceFragment(this)
 
         val authType = findPreference<SimpleMenuPreference>(Key.SERVER_AUTH_TYPE)!!
         val authPayload = findPreference<EditTextPreference>(Key.SERVER_PASSWORD)!!
-        authPayload.isVisible = authType.value != "${HysteriaBean.TYPE_NONE}"
         authType.setOnPreferenceChangeListener { _, newValue ->
             authPayload.isVisible = newValue != "${HysteriaBean.TYPE_NONE}"
             true
         }
 
         val protocol = findPreference<SimpleMenuPreference>(Key.SERVER_PROTOCOL)!!
-        val alpn = findPreference<EditTextPreference>(Key.SERVER_ALPN)!!
-
-        fun updateVersion(v: Int) {
-            if (v == 2) {
-                authPayload.isVisible = true
-                //
-                authType.isVisible = false
-                protocol.isVisible = false
-                alpn.isVisible = false
-                //
-                findPreference<EditTextPreference>(Key.SERVER_STREAM_RECEIVE_WINDOW)!!.isVisible =
-                    false
-                findPreference<EditTextPreference>(Key.SERVER_CONNECTION_RECEIVE_WINDOW)!!.isVisible =
-                    false
-                findPreference<SwitchPreference>(Key.SERVER_DISABLE_MTU_DISCOVERY)!!.isVisible =
-                    false
-                //
-                authPayload.title = resources.getString(R.string.password)
-            } else {
-                authType.isVisible = true
-                authPayload.isVisible = true
-                protocol.isVisible = true
-                alpn.isVisible = true
-                //
-                findPreference<EditTextPreference>(Key.SERVER_STREAM_RECEIVE_WINDOW)!!.isVisible =
-                    true
-                findPreference<EditTextPreference>(Key.SERVER_CONNECTION_RECEIVE_WINDOW)!!.isVisible =
-                    true
-                findPreference<SwitchPreference>(Key.SERVER_DISABLE_MTU_DISCOVERY)!!.isVisible =
-                    true
-                //
-                authPayload.title = resources.getString(R.string.hysteria_auth_payload)
+        val obfsType = findPreference<SimpleMenuPreference>("obfsType")!!
+        val obfsPassword = findPreference<EditTextPreference>(Key.SERVER_OBFS)!!
+        val hy2 = findPreference<PreferenceCategory>("hysteria2Advanced")!!
+        val geckoOptions = listOf("geckoMinPacketSize", "geckoMaxPacketSize").map {
+            findPreference<EditTextPreference>(it)!!.apply {
+                setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
             }
+        }
+        var currentVersion = DataStore.protocolVersion
+        fun updateObfuscation(type: String) {
+            obfsPassword.isVisible = currentVersion == 1 || type.isNotEmpty()
+            geckoOptions.forEach { it.isVisible = type == "gecko" }
+        }
+        obfsType.setOnPreferenceChangeListener { _, value ->
+            updateObfuscation(value.toString())
+            true
+        }
+        fun updateVersion(version: Int) {
+            currentVersion = version
+            val isHysteria2 = version == 2
+            authType.isVisible = !isHysteria2
+            authPayload.isVisible = isHysteria2 || authType.value != "${HysteriaBean.TYPE_NONE}"
+            protocol.isVisible = !isHysteria2
+            hy2.isVisible = isHysteria2
+            authPayload.setTitle(if (isHysteria2) R.string.password else R.string.hysteria_auth_payload)
+            updateObfuscation(obfsType.value.orEmpty())
         }
         findPreference<SimpleMenuPreference>(Key.PROTOCOL_VERSION)!!.setOnPreferenceChangeListener { _, newValue ->
             updateVersion(newValue.toString().toIntOrNull() ?: 1)
@@ -136,6 +144,8 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         findPreference<EditTextPreference>(Key.SERVER_HOP_INTERVAL)!!.apply {
             setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
         }
+        findPreference<EditTextPreference>("hopIntervalMax")!!
+            .setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
     }
 
 }

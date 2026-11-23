@@ -31,6 +31,14 @@ public class HysteriaBean extends AbstractBean {
     public Integer connectionReceiveWindow;
     public Boolean disableMtuDiscovery;
     public Integer hopInterval;
+    public Integer hopIntervalMax;
+    public String obfsType;
+    public Integer geckoMinPacketSize;
+    public Integer geckoMaxPacketSize;
+    public String bbrProfile;
+    public String network;
+    public String certificatePublicKeySha256;
+    public String echConfig;
 
     // HY1
 
@@ -48,7 +56,7 @@ public class HysteriaBean extends AbstractBean {
 
     @Override
     public boolean canMapping() {
-        return protocol != PROTOCOL_FAKETCP;
+        return protocolVersion == 2 || protocol != PROTOCOL_FAKETCP;
     }
 
     @Override
@@ -78,11 +86,19 @@ public class HysteriaBean extends AbstractBean {
         if (disableMtuDiscovery == null) disableMtuDiscovery = false;
         if (hopInterval == null) hopInterval = 10;
         if (serverPorts == null) serverPorts = "443";
+        if (hopIntervalMax == null) hopIntervalMax = 0;
+        if (obfsType == null) obfsType = obfuscation.isEmpty() ? "" : "salamander";
+        if (geckoMinPacketSize == null) geckoMinPacketSize = 0;
+        if (geckoMaxPacketSize == null) geckoMaxPacketSize = 0;
+        if (bbrProfile == null) bbrProfile = "";
+        if (network == null) network = "";
+        if (certificatePublicKeySha256 == null) certificatePublicKeySha256 = "";
+        if (echConfig == null) echConfig = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(7);
+        output.writeInt(8);
         super.serialize(output);
 
         output.writeInt(protocolVersion);
@@ -104,6 +120,14 @@ public class HysteriaBean extends AbstractBean {
         output.writeBoolean(disableMtuDiscovery);
         output.writeInt(hopInterval);
         output.writeString(serverPorts);
+        output.writeInt(hopIntervalMax);
+        output.writeString(obfsType);
+        output.writeInt(geckoMinPacketSize);
+        output.writeInt(geckoMaxPacketSize);
+        output.writeString(bbrProfile);
+        output.writeString(network);
+        output.writeString(certificatePublicKeySha256);
+        output.writeString(echConfig);
     }
 
     @Override
@@ -147,6 +171,16 @@ public class HysteriaBean extends AbstractBean {
             } else {
                 serverPorts = serverPort.toString();
             }
+        }
+        if (version >= 8) {
+            hopIntervalMax = input.readInt();
+            obfsType = input.readString();
+            geckoMinPacketSize = input.readInt();
+            geckoMaxPacketSize = input.readInt();
+            bbrProfile = input.readString();
+            network = input.readString();
+            certificatePublicKeySha256 = input.readString();
+            echConfig = input.readString();
         }
     }
 

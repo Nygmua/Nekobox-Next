@@ -2,6 +2,8 @@ package io.nekohasekai.sagernet.fmt.hysteria
 
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
+import io.nekohasekai.sagernet.fmt.echConfigBase64
+import io.nekohasekai.sagernet.fmt.spkiPins
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.utils.listByLineOrComma
@@ -13,7 +15,7 @@ import java.io.File
 // hysteria://host:port?auth=123456&peer=sni.domain&insecure=1|0&upmbps=100&downmbps=100&alpn=hysteria&obfs=xplus&obfsParam=123456#remarks
 fun parseHysteria1(url: String): HysteriaBean {
     val link = url.replace("hysteria://", "https://").toHttpUrlOrNull() ?: error(
-        "invalid hysteria link $url"
+        "Invalid Hysteria link"
     )
     return HysteriaBean().apply {
         protocolVersion = 1
@@ -60,47 +62,6 @@ fun parseHysteria1(url: String): HysteriaBean {
     }
 }
 
-// hysteria2://[auth@]hostname[:port]/?[key=value]&[key=value]...
-fun parseHysteria2(url: String): HysteriaBean {
-    val link = url
-        .replace("hysteria2://", "https://")
-        .replace("hy2://", "https://")
-        .toHttpUrlOrNull() ?: error("invalid hysteria link $url")
-    return HysteriaBean().apply {
-        protocolVersion = 2
-        serverAddress = link.host
-        serverPorts = link.port.toString()
-        authPayload = if (link.password.isNotBlank()) {
-            link.username + ":" + link.password
-        } else {
-            link.username
-        }
-        name = link.fragment
-
-        link.queryParameter("mport")?.also {
-            serverPorts = it
-        }
-        link.queryParameter("sni")?.also {
-            sni = it
-        }
-        link.queryParameter("insecure")?.also {
-            allowInsecure = it == "1" || it == "true"
-        }
-//        link.queryParameter("upmbps")?.also {
-//            uploadMbps = it.toIntOrNull() ?: uploadMbps
-//        }
-//        link.queryParameter("downmbps")?.also {
-//            downloadMbps = it.toIntOrNull() ?: downloadMbps
-//        }
-        link.queryParameter("obfs-password")?.also {
-            obfuscation = it
-        }
-//        link.queryParameter("pinSHA256")?.also {
-//            // TODO your box do not support it
-//        }
-    }
-}
-
 fun HysteriaBean.toUri(): String {
     var un = ""
     var pw = ""
@@ -118,11 +79,11 @@ fun HysteriaBean.toUri(): String {
         .port(getFirstPort(serverPorts))
         .username(un)
         .password(pw)
-    if (isMultiPort(displayAddress())) {
+    if (serverPorts.trim().toIntOrNull() == null) {
         builder.addQueryParameter("mport", serverPorts)
     }
     if (name.isNotBlank()) {
-        builder.encodedFragment(name.urlSafe())
+        builder.fragment(name)
     }
     if (allowInsecure) {
         builder.addQueryParameter("insecure", "1")
@@ -156,10 +117,31 @@ fun HysteriaBean.toUri(): String {
         if (sni.isNotBlank()) {
             builder.addQueryParameter("sni", sni)
         }
-        if (obfuscation.isNotBlank()) {
-            builder.addQueryParameter("obfs", "salamander")
+        if (obfsType.isNotBlank() && obfuscation.isNotBlank()) {
+            builder.addQueryParameter("obfs", obfsType)
             builder.addQueryParameter("obfs-password", obfuscation)
+            if (obfsType == "gecko") {
+                if (geckoMinPacketSize > 0) builder.addQueryParameter("obfs-gecko-min-packet-size", "$geckoMinPacketSize")
+                if (geckoMaxPacketSize > 0) builder.addQueryParameter("obfs-gecko-max-packet-size", "$geckoMaxPacketSize")
+            }
         }
+        if (alpn.isNotBlank()) builder.addQueryParameter("alpn", alpn)
+        if (caText.isNotBlank()) builder.addQueryParameter("cert", caText)
+        if (uploadMbps > 0) builder.addQueryParameter("upmbps", "$uploadMbps")
+        if (downloadMbps > 0) builder.addQueryParameter("downmbps", "$downloadMbps")
+        if (hopInterval > 0 && serverPorts.trim().toIntOrNull() == null) {
+            builder.addQueryParameter("hop-interval", "${hopInterval}s")
+        }
+        if (hopIntervalMax > 0) builder.addQueryParameter("hop-interval-max", "${hopIntervalMax}s")
+        if (bbrProfile.isNotBlank()) builder.addQueryParameter("bbr-profile", bbrProfile)
+        if (network.isNotBlank()) builder.addQueryParameter("network", network)
+        if (certificatePublicKeySha256.isNotBlank()) {
+            builder.addQueryParameter("spki-sha256", certificatePublicKeySha256.spkiPins().joinToString(","))
+        }
+        if (echConfig.isNotBlank()) builder.addQueryParameter("ech", echConfig.echConfigBase64())
+        if (disableMtuDiscovery) builder.addQueryParameter("disable-path-mtu-discovery", "1")
+        if (streamReceiveWindow > 0) builder.addQueryParameter("stream-receive-window", "$streamReceiveWindow")
+        if (connectionReceiveWindow > 0) builder.addQueryParameter("connection-receive-window", "$connectionReceiveWindow")
     }
     return builder.toLink(if (protocolVersion == 2) "hy2" else "hysteria")
 }
@@ -264,24 +246,26 @@ fun isMultiPort(hyAddr: String): Boolean {
 }
 
 fun getFirstPort(portStr: String): Int {
-    return portStr.substringBefore(":").substringBefore(",").toIntOrNull() ?: 443
+    return portStr.substringBefore(',').substringBefore(':').substringBefore('-')
+        .trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: 443
 }
 
 fun HysteriaBean.canUseSingBox(): Boolean {
-    if (protocol != HysteriaBean.PROTOCOL_UDP) return false
-    return true
+    return protocolVersion == 2 || protocol == HysteriaBean.PROTOCOL_UDP
 }
 
-fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBoxOption {
+fun buildSingBoxOutboundHysteriaBean(
+    bean: HysteriaBean, globalAllowInsecure: Boolean = DataStore.globalAllowInsecure
+): SingBoxOptions.SingBoxOption {
     return when (bean.protocolVersion) {
         1 -> SingBoxOptions.Outbound_HysteriaOptions().apply {
             type = "hysteria"
             server = bean.serverAddress
-            val port = bean.serverPorts.toIntOrNull()
+            val port = bean.serverPorts.trim().toIntOrNull()
             if (port != null) {
                 server_port = port
             } else {
-                server_ports = hopPortsToSingboxList(bean.serverPorts)
+                server_ports = normalizedHysteriaPortRanges(bean.serverPorts)
             }
             hop_interval = "${bean.hopInterval}s"
             up_mbps = bean.uploadMbps
@@ -293,7 +277,7 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 HysteriaBean.TYPE_STRING -> auth_str = bean.authPayload
             }
             if (bean.streamReceiveWindow > 0) {
-                recv_window_conn = bean.streamReceiveWindow.toLong()
+                recv_window = bean.streamReceiveWindow.toLong()
             }
             if (bean.connectionReceiveWindow > 0) {
                 recv_window_conn = bean.connectionReceiveWindow.toLong()
@@ -308,7 +292,7 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 if (bean.caText.isNotBlank()) {
                     certificate = bean.caText
                 }
-                insecure = bean.allowInsecure || DataStore.globalAllowInsecure
+                insecure = bean.allowInsecure || globalAllowInsecure
                 enabled = true
             }
         }
@@ -316,53 +300,58 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
         2 -> SingBoxOptions.Outbound_Hysteria2Options().apply {
             type = "hysteria2"
             server = bean.serverAddress
-            val port = bean.serverPorts.toIntOrNull()
+            val port = bean.serverPorts.trim().toIntOrNull()
             if (port != null) {
+                require(port in 1..65535) { "Invalid Hysteria 2 port" }
                 server_port = port
             } else {
-                server_ports = hopPortsToSingboxList(bean.serverPorts)
-            }
-            hop_interval = "${bean.hopInterval}s"
-            up_mbps = bean.uploadMbps
-            down_mbps = bean.downloadMbps
-            if (bean.obfuscation.isNotBlank()) {
-                obfs = SingBoxOptions.Hysteria2Obfs().apply {
-                    type = "salamander"
-                    password = bean.obfuscation
+                server_ports = normalizedHysteriaPortRanges(bean.serverPorts)
+                hop_interval = "${bean.hopInterval}s"
+                if (bean.hopIntervalMax > 0) {
+                    require(bean.hopIntervalMax >= bean.hopInterval) { "Maximum hop interval is below the minimum" }
+                    hop_interval_max = "${bean.hopIntervalMax}s"
                 }
             }
-//            disable_mtu_discovery = bean.disableMtuDiscovery
+            up_mbps = bean.uploadMbps
+            down_mbps = bean.downloadMbps
+            network = bean.network.takeIf(String::isNotBlank)
+            bbr_profile = bean.bbrProfile.takeIf(String::isNotBlank)
+            if (bean.obfsType.isNotBlank()) {
+                require(bean.obfuscation.isNotBlank()) { "Hysteria 2 obfuscation needs a password" }
+                obfs = SingBoxOptions.Hysteria2Obfs().apply {
+                    type = bean.obfsType
+                    password = bean.obfuscation
+                    if (type == "gecko") {
+                        min_packet_size = bean.geckoMinPacketSize.takeIf { it > 0 }
+                        max_packet_size = bean.geckoMaxPacketSize.takeIf { it > 0 }
+                    }
+                }
+            }
             password = bean.authPayload
-//            if (bean.streamReceiveWindow > 0) {
-//                recv_window_conn = bean.streamReceiveWindow.toLong()
-//            }
-//            if (bean.connectionReceiveWindow > 0) {
-//                recv_window_conn = bean.connectionReceiveWindow.toLong()
-//            }
+            disable_path_mtu_discovery = bean.disableMtuDiscovery.takeIf { it }
+            stream_receive_window = bean.streamReceiveWindow.takeIf { it > 0 }?.toLong()
+            connection_receive_window = bean.connectionReceiveWindow.takeIf { it > 0 }?.toLong()
             tls = SingBoxOptions.OutboundTLSOptions().apply {
                 if (bean.sni.isNotBlank()) {
                     server_name = bean.sni
                 }
-                alpn = listOf("h3")
+                alpn = bean.alpn.listByLineOrComma().ifEmpty { listOf("h3") }
                 if (bean.caText.isNotBlank()) {
                     certificate = bean.caText
                 }
-                insecure = bean.allowInsecure || DataStore.globalAllowInsecure
+                certificate_public_key_sha256 = bean.certificatePublicKeySha256.spkiPins().takeIf(List<String>::isNotEmpty)
+                if (bean.echConfig.isNotBlank()) {
+                    val configBase64 = bean.echConfig.echConfigBase64()
+                    ech = SingBoxOptions.OutboundECHOptions().apply {
+                        enabled = true
+                        config = listOf("-----BEGIN ECH CONFIGS-----\n$configBase64\n-----END ECH CONFIGS-----\n")
+                    }
+                }
+                insecure = bean.allowInsecure || globalAllowInsecure
                 enabled = true
             }
         }
 
         else -> error("error_version $bean.protocolVersion")
-    }
-}
-
-fun hopPortsToSingboxList(s: String): List<String> {
-    return s.split(",").mapNotNull {
-        val pRange = it.replace("-", ":")
-        if (pRange.split(":").size == 2) {
-            pRange
-        } else {
-            null
-        }
     }
 }

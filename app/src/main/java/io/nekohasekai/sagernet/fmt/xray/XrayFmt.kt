@@ -19,7 +19,7 @@ fun parseXrayOutbound(outbound: JSONObject): ConfigBean? {
     return config?.let(::xrayProfile)
 }
 
-private fun xrayProfile(json: String): ConfigBean {
+internal fun xrayProfile(json: String): ConfigBean {
     val outbound = JSONObject(json).getJSONObject("outbound")
     val settings = outbound.optJSONObject("settings")
     val server = settings?.optJSONArray("vnext")?.optJSONObject(0)

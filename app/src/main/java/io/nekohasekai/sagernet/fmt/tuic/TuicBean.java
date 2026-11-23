@@ -32,6 +32,12 @@ public class TuicBean extends AbstractBean {
     public String customJSON;
     public Integer protocolVersion;
     public String uuid;
+    public String heartbeat;
+    public Boolean udpOverStream;
+    public String network;
+    public Integer initialPacketSize;
+    public Boolean disablePathMtuDiscovery;
+    public String certificatePublicKeySha256;
 
     @Override
     public void initializeDefaultValues() {
@@ -50,11 +56,17 @@ public class TuicBean extends AbstractBean {
         if (customJSON == null) customJSON = "";
         if (protocolVersion == null) protocolVersion = 5;
         if (uuid == null) uuid = "";
+        if (heartbeat == null) heartbeat = "";
+        if (udpOverStream == null) udpOverStream = false;
+        if (network == null) network = "";
+        if (initialPacketSize == null) initialPacketSize = 0;
+        if (disablePathMtuDiscovery == null) disablePathMtuDiscovery = false;
+        if (certificatePublicKeySha256 == null) certificatePublicKeySha256 = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(2);
+        output.writeInt(3);
         super.serialize(output);
         output.writeString(token);
         output.writeString(caText);
@@ -70,6 +82,12 @@ public class TuicBean extends AbstractBean {
         output.writeString(customJSON);
         output.writeInt(protocolVersion);
         output.writeString(uuid);
+        output.writeString(heartbeat);
+        output.writeBoolean(udpOverStream);
+        output.writeString(network);
+        output.writeInt(initialPacketSize);
+        output.writeBoolean(disablePathMtuDiscovery);
+        output.writeString(certificatePublicKeySha256);
     }
 
     @Override
@@ -95,6 +113,14 @@ public class TuicBean extends AbstractBean {
             uuid = input.readString();
         } else {
             protocolVersion = 4;
+        }
+        if (version >= 3) {
+            heartbeat = input.readString();
+            udpOverStream = input.readBoolean();
+            network = input.readString();
+            initialPacketSize = input.readInt();
+            disablePathMtuDiscovery = input.readBoolean();
+            certificatePublicKeySha256 = input.readString();
         }
     }
 

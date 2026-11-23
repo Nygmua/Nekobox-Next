@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.database
 
 import io.nekohasekai.sagernet.fmt.xray.xrayShareLink
+import io.nekohasekai.sagernet.fmt.xray.XrayProfileForm
 import libcore.Libcore
 
 import android.content.Context
@@ -473,7 +474,14 @@ data class ProxyEntity(
                 TYPE_SHADOWTLS -> ShadowTLSSettingsActivity::class.java
                 TYPE_ANYTLS -> AnyTLSSettingsActivity::class.java
                 TYPE_CHAIN -> ChainSettingsActivity::class.java
-                TYPE_CONFIG -> ConfigSettingActivity::class.java
+                TYPE_CONFIG -> {
+                    val bean = configBean
+                    if (bean?.type == 1 && XrayProfileForm.open(bean.config) != null) {
+                        XraySettingsActivity::class.java
+                    } else {
+                        ConfigSettingActivity::class.java
+                    }
+                }
                 else -> throw IllegalArgumentException()
             }
         ).apply {

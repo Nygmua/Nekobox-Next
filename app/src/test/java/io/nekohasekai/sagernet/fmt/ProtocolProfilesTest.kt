@@ -1,0 +1,140 @@
+package io.nekohasekai.sagernet.fmt
+
+import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
+import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria2
+import io.nekohasekai.sagernet.fmt.hysteria.toUri
+import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
+import io.nekohasekai.sagernet.fmt.tuic.parseClashTuic
+import io.nekohasekai.sagernet.fmt.tuic.parseTuic
+import io.nekohasekai.sagernet.fmt.tuic.toUri
+import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxOutboundWireguardBean
+import io.nekohasekai.sagernet.fmt.wireguard.parseClashWireGuard
+import io.nekohasekai.sagernet.fmt.xray.XrayProfileForm
+import io.nekohasekai.sagernet.fmt.xray.parseMihomoXrayProfile
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProtocolProfilesTest {
+    private val uuid = "02d42cc5-abe3-4f76-b826-41e1663ddc8e"
+
+    @Test
+    fun tuicShareAndStoragePreserveOptions() {
+        val link = "tuic://$uuid:p%3A%40ss@tuic.example:8443?udp_over_stream=1" +
+            "&congestion_control=bbr&reduce-rtt=true&heartbeat=3s&network=udp" +
+            "&initial_packet_size=1280&disable_path_mtu_discovery=1&sni=peer.example"
+        val node = parseTuic(link).clone()
+        val imported = parseTuic(node.toUri())
+        val outbound = buildSingBoxOutboundTuicBean(imported, globalAllowInsecure = false)
+        assertEquals("p:@ss", outbound.password)
+        assertEquals("3s", outbound.heartbeat)
+        assertEquals("udp", outbound.network)
+        assertEquals(1280, outbound.initial_packet_size)
+        assertEquals(true, outbound.zero_rtt_handshake)
+        assertEquals(true, outbound.udp_over_stream)
+        assertEquals(true, outbound.disable_path_mtu_discovery)
+        assertNull(outbound.udp_relay_mode)
+        assertEquals("peer.example", outbound.tls.server_name)
+    }
+
+    @Test
+    fun tuicClashIpOverrideKeepsTlsServerName() {
+        val node = parseClashTuic(mapOf(
+            "name" to "test", "server" to "example.test", "ip" to "192.0.2.4",
+            "port" to 443, "uuid" to uuid, "password" to "password",
+            "congestion-controller" to "new_reno", "udp-relay-mode" to "quic",
+            "heartbeat-interval" to 1800
+        ))
+        assertEquals("192.0.2.4", node.serverAddress)
+        assertEquals("example.test", node.sni)
+        assertEquals("1800ms", node.heartbeat)
+        assertEquals("quic", node.udpRelayMode)
+    }
+
+    @Test
+    fun hysteria2RetainsIpv6AndBothSingleAndRangePorts() {
+        val original = parseHysteria2(
+            "hy2://user:pass@[2001:db8::1]:443,20000-20032/?obfs=gecko&obfs-password=test" +
+                "&hop-interval=15s&hop-interval-max=20s&obfs-gecko-min-packet-size=256" +
+                "&obfs-gecko-max-packet-size=1024&bbr-profile=conservative#Fixture"
+        )
+        val roundTrip = parseHysteria2(original.clone().toUri())
+        assertEquals("2001:db8::1", roundTrip.serverAddress)
+        assertEquals("user:pass", roundTrip.authPayload)
+        val outbound = buildSingBoxOutboundHysteriaBean(roundTrip, false).asMap()
+        assertEquals(listOf("443:443", "20000:20032"), outbound["server_ports"])
+        assertEquals("15s", outbound["hop_interval"])
+        assertEquals("20s", outbound["hop_interval_max"])
+        assertEquals("conservative", outbound["bbr_profile"])
+        assertEquals("gecko", (outbound["obfs"] as Map<*, *>)["type"])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun leafCertificatePinIsNotTreatedAsSpki() {
+        parseHysteria2("hy2://pass@example.test/?insecure=1&pinSHA256=0123456789abcdef")
+    }
+
+    @Test
+    fun wireGuardAllowedIpsAndKeepaliveReachEndpoint() {
+        val node = parseClashWireGuard(mapOf(
+            "type" to "wireguard", "name" to "test", "server" to "192.0.2.1",
+            "port" to 51820, "ip" to "172.16.0.2", "ipv6" to "2001:db8::2",
+            "private-key" to "fixture-key", "public-key" to "fixture-peer-key",
+            "allowed-ips" to listOf("10.20.0.0/16", "2001:db8::/64"),
+            "reserved" to listOf(1, 2, 255), "persistent-keepalive" to 25
+        )) as WireGuardBean
+        val endpoint = JSONObject(moe.matsuri.nb4a.utils.JavaUtil.gson.toJson(
+            buildSingBoxOutboundWireguardBean(node.clone()).asMap()
+        ))
+        assertEquals("172.16.0.2/32", endpoint.getJSONArray("address").getString(0))
+        val peer = endpoint.getJSONArray("peers").getJSONObject(0)
+        assertEquals("10.20.0.0/16", peer.getJSONArray("allowed_ips").getString(0))
+        assertEquals(25, peer.getInt("persistent_keepalive_interval"))
+        assertEquals(255, peer.getJSONArray("reserved").getInt(2))
+    }
+
+    @Test
+    fun xrayEditorRetainsNestedAndUnexposedSettings() {
+        val original = """{"type":"xray","outbound":{"protocol":"vless","settings":{
+            "vnext":[{"address":"example.test","port":443,"users":[{"id":"$uuid","encryption":"none","level":8}]}]},
+            "streamSettings":{"network":"xhttp","security":"tls",
+            "tlsSettings":{"serverName":"peer.example","fingerprint":"chrome"},
+            "xhttpSettings":{"path":"/a","extra":{"futureOption":9007199254740993}}},
+            "mux":{"enabled":false}}}"""
+        val form = checkNotNull(XrayProfileForm.open(original))
+        assertEquals(uuid, form.fields()["credential"])
+        val json = JSONObject(form.update(mapOf("path" to "/b", "address" to "new.example.test")))
+        val outbound = json.getJSONObject("outbound")
+        val server = outbound.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+        assertEquals("new.example.test", server.getString("address"))
+        assertEquals(8, server.getJSONArray("users").getJSONObject(0).getInt("level"))
+        val transport = outbound.getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+        assertEquals("/b", transport.getString("path"))
+        assertEquals(9007199254740993L, transport.getJSONObject("extra").getLong("futureOption"))
+        assertTrue(outbound.has("mux"))
+        assertNotNull(XrayProfileForm.open(XrayProfileForm.newConfig()))
+    }
+
+    @Test
+    fun mihomoXhttpImportsToEditableXrayProfile() {
+        val node = checkNotNull(parseMihomoXrayProfile(mapOf(
+            "type" to "vless", "network" to "xhttp", "server" to "example.test",
+            "port" to 443, "uuid" to uuid, "tls" to true, "servername" to "peer.example",
+            "xhttp-opts" to mapOf(
+                "host" to "cdn.example", "path" to "/x", "mode" to "packet-up",
+                "no-grpc-header" to true, "reuse-settings" to mapOf("max-connections" to 2)
+            )
+        ), "chrome"))
+        val fields = checkNotNull(XrayProfileForm.open(node.config)).fields()
+        assertEquals("peer.example", fields["sni"])
+        assertEquals("/x", fields["path"])
+        assertEquals("packet-up", fields["mode"])
+        val extra = JSONObject(fields.getValue("extra"))
+        assertTrue(extra.getBoolean("noGRPCHeader"))
+        assertEquals(2, extra.getJSONObject("xmux").getInt("maxConnections"))
+    }
+}

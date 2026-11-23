@@ -18,6 +18,10 @@ func XrayShareLink(config, name string) (string, error) {
 	return xraybridge.ShareLink(config, name)
 }
 
+func ValidateXrayConfig(config string) error {
+	return xraybridge.ValidateConfig(config)
+}
+
 func NormalizeSingBoxConfig(config string) (string, error) {
 	return boxconfig.Normalize(config, externalAssetsPath)
 }

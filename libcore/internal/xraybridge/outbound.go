@@ -67,24 +67,9 @@ type xrayOutbound struct {
 }
 
 func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options Options) (adapter.Outbound, error) {
-	var outboundConfig conf.OutboundDetourConfig
-	if len(options.Outbound) == 0 {
-		return nil, errors.New("Xray outbound is required")
-	}
-	if err := json.Unmarshal(options.Outbound, &outboundConfig); err != nil {
-		return nil, fmt.Errorf("decode Xray outbound: %w", err)
-	}
-	if !supportsProtocol(outboundConfig.Protocol) {
-		return nil, fmt.Errorf("unsupported Xray outbound protocol %q", outboundConfig.Protocol)
-	}
-	if stream := outboundConfig.StreamSetting; stream != nil && stream.SocketSettings != nil &&
-		stream.SocketSettings.DialerProxy != "" {
-		return nil, errors.New("use the sing-box detour field for an Xray outbound chain")
-	}
-	outboundConfig.Tag = fmt.Sprintf("nekobox-%d", nextHandlerID.Add(1))
-	config, err := outboundConfig.Build()
+	config, err := buildOutbound(options.Outbound, fmt.Sprintf("nekobox-%d", nextHandlerID.Add(1)))
 	if err != nil {
-		return nil, fmt.Errorf("build Xray outbound: %w", err)
+		return nil, err
 	}
 	ipDialer, err := dialer.New(ctx, options.DialerOptions, false)
 	if err != nil {
@@ -99,6 +84,38 @@ func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		config:  config,
 		dialers: profileDialers{ip: ipDialer, domain: domainDialer},
 	}, nil
+}
+
+func ValidateConfig(config string) error {
+	var options Options
+	if json.Unmarshal([]byte(config), &options) != nil {
+		return errors.New("invalid Xray configuration")
+	}
+	_, err := buildOutbound(options.Outbound, "validate")
+	return err
+}
+
+func buildOutbound(raw json.RawMessage, tag string) (*core.OutboundHandlerConfig, error) {
+	var outboundConfig conf.OutboundDetourConfig
+	if len(raw) == 0 {
+		return nil, errors.New("Xray outbound is required")
+	}
+	if err := json.Unmarshal(raw, &outboundConfig); err != nil {
+		return nil, fmt.Errorf("decode Xray outbound: %w", err)
+	}
+	if !supportsProtocol(outboundConfig.Protocol) {
+		return nil, fmt.Errorf("unsupported Xray outbound protocol %q", outboundConfig.Protocol)
+	}
+	if stream := outboundConfig.StreamSetting; stream != nil && stream.SocketSettings != nil &&
+		stream.SocketSettings.DialerProxy != "" {
+		return nil, errors.New("use the sing-box detour field for an Xray outbound chain")
+	}
+	outboundConfig.Tag = tag
+	config, err := outboundConfig.Build()
+	if err != nil {
+		return nil, fmt.Errorf("build Xray outbound: %w", err)
+	}
+	return config, nil
 }
 
 func supportsProtocol(protocol string) bool {

@@ -1,0 +1,68 @@
+<resources>
+    <string name="protocol_advanced">协议高级设置</string>
+    <string name="protocol_tuic_heartbeat">TUIC 心跳间隔</string>
+    <string name="protocol_duration_hint">例如 3s 或 800ms。留空使用内核默认值。</string>
+    <string name="protocol_udp_over_stream">UDP over Stream</string>
+    <string name="protocol_udp_over_stream_hint">使用 sing-box 的 UDP-over-TCP 封装，服务端也需支持。</string>
+    <string name="protocol_network">允许转发的流量</string>
+    <string name="protocol_quic_packet_size">QUIC 初始数据包大小</string>
+    <string name="protocol_quic_packet_size_hint">1200–65527 字节，填 0 使用内核默认值。</string>
+    <string name="protocol_disable_path_mtu">禁用 QUIC 路径 MTU 探测</string>
+    <string name="protocol_spki_pins">TLS 公钥 SHA-256 指纹</string>
+    <string name="protocol_spki_pins_hint">填写 Base64 或十六进制 SPKI 哈希，多个指纹用逗号分隔。使用指纹时请将 CA 证书留空。</string>
+    <string name="protocol_ech_hint">填写 Base64 或 ECH CONFIGS PEM 格式的配置列表。</string>
+    <string name="protocol_hysteria_ports">服务器端口</string>
+    <string name="protocol_hysteria_ports_hint">可填写单个端口，或填写 443,20000-21000 这样的端口列表。</string>
+    <string name="protocol_hysteria2_advanced">Hysteria 2 设置</string>
+    <string name="protocol_obfs_type">混淆类型</string>
+    <string name="protocol_gecko_min">Gecko 最小数据包大小</string>
+    <string name="protocol_gecko_max">Gecko 最大数据包大小</string>
+    <string name="protocol_hop_max">最大跳端口间隔（秒）</string>
+    <string name="protocol_hop_max_hint">填 0 使用固定间隔。</string>
+    <string name="protocol_bbr_profile">BBR 拥塞控制模式</string>
+    <string name="protocol_wg_allowed_ips">对端允许的 IP 网段</string>
+    <string name="protocol_wg_allowed_ips_hint">用逗号分隔 CIDR 网段。全量地址填 0.0.0.0/0 和 ::/0。</string>
+    <string name="protocol_wg_keepalive">保活间隔（秒）</string>
+    <string name="protocol_wg_listen">本地 UDP 监听端口</string>
+    <string name="protocol_wg_zero_port">填 0 时自动选择本地端口。</string>
+    <string name="protocol_wg_reserved">WireGuard 保留字节</string>
+    <string name="protocol_xray">Xray（VLESS、VMess、Trojan）</string>
+    <string name="protocol_xray_invalid">Xray 无法加载此节点。请检查服务器、凭据、传输方式和 TLS 设置。</string>
+    <string name="protocol_xray_flow">VLESS 流控</string>
+    <string name="protocol_xray_encryption">VLESS 加密</string>
+    <string name="protocol_xray_cipher">VMess 加密算法</string>
+    <string name="protocol_xray_transport">Xray 传输方式</string>
+    <string name="protocol_xray_host">HTTP 主机名</string>
+    <string name="protocol_xray_path">传输路径</string>
+    <string name="protocol_xray_service_name">gRPC 服务名</string>
+    <string name="protocol_xray_authority">gRPC Authority</string>
+    <string name="protocol_xray_mode">XHTTP 模式</string>
+    <string name="protocol_xray_extra">XHTTP 扩展设置（JSON）</string>
+    <string name="protocol_xray_kcp_tti">mKCP 发包间隔（毫秒）</string>
+    <string name="protocol_xray_finalmask">FinalMask 设置（JSON）</string>
+    <string name="protocol_xray_security">传输加密</string>
+    <string name="protocol_xray_fingerprint">TLS 指纹</string>
+    <string name="protocol_xray_cert_pin">TLS 证书 SHA-256 指纹</string>
+    <string name="protocol_xray_verify_names">证书校验域名</string>
+    <string name="protocol_xray_ech">ECH 配置</string>
+    <string name="protocol_xray_reality_key">REALITY 公钥</string>
+    <string name="protocol_xray_reality_short_id">REALITY 短 ID</string>
+    <string name="protocol_xray_spiderx">REALITY SpiderX</string>
+    <string name="protocol_xray_mldsa">REALITY ML-DSA-65 验证密钥</string>
+    <string-array name="protocol_network_entries">
+        <item>TCP 和 UDP</item>
+        <item>仅 TCP</item>
+        <item>仅 UDP</item>
+    </string-array>
+    <string-array name="hysteria2_obfs_entries">
+        <item>无</item>
+        <item>Salamander</item>
+        <item>Gecko</item>
+    </string-array>
+    <string-array name="hysteria2_bbr_entries">
+        <item>内核默认</item>
+        <item>标准</item>
+        <item>保守</item>
+        <item>积极</item>
+    </string-array>
+</resources>

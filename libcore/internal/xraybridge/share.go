@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/xtls/libxray/share"
@@ -23,8 +25,23 @@ func ParseShareLink(link string) (string, error) {
 	default:
 		return "", nil
 	}
-	if !wantsXray(scheme, link) {
+	qr := readVMessQRCode(link)
+	if !wantsXray(scheme, link, qr) {
 		return "", nil
+	}
+	if qr != nil {
+		var err error
+		link, err = qr.shareLink()
+		if err != nil {
+			return "", err
+		}
+	} else if parsed, err := url.Parse(link); err == nil {
+		query := parsed.Query()
+		if mask := query.Get("finalmask"); mask != "" && !query.Has("fm") {
+			query.Set("fm", mask)
+			parsed.RawQuery = query.Encode()
+			link = parsed.String()
+		}
 	}
 	data, err := share.ConvertShareLinksToXrayJson(link, "")
 	if err != nil {
@@ -39,7 +56,7 @@ func ParseShareLink(link string) (string, error) {
 	return WrapOutbound(string(document.Outbounds[0]))
 }
 
-func wantsXray(scheme, link string) bool {
+func wantsXray(scheme, link string, qr *vmessQRCode) bool {
 	withoutFragment, _, _ := strings.Cut(link, "#")
 	_, rawQuery, _ := strings.Cut(withoutFragment, "?")
 	query, _ := url.ParseQuery(rawQuery)
@@ -47,8 +64,8 @@ func wantsXray(scheme, link string) bool {
 		return true
 	}
 	transport := query.Get("type")
-	if transport == "" && scheme == "vmess" && !strings.Contains(withoutFragment, "@") {
-		transport = vmessQRCodeTransport(strings.TrimPrefix(withoutFragment, "vmess://"))
+	if qr != nil {
+		transport = qr.Network
 	}
 	switch strings.ToLower(transport) {
 	case "xhttp", "splithttp", "kcp", "mkcp":
@@ -60,7 +77,7 @@ func wantsXray(scheme, link string) bool {
 			return true
 		}
 	}
-	for _, field := range []string{"pqv", "spx", "finalmask", "pcs", "vcn"} {
+	for _, field := range []string{"pqv", "spx", "fm", "finalmask", "pcs", "vcn"} {
 		if query.Get(field) != "" {
 			return true
 		}
@@ -68,19 +85,81 @@ func wantsXray(scheme, link string) bool {
 	return false
 }
 
-func vmessQRCodeTransport(encoded string) string {
+type vmessQRCode struct {
+	Name        string          `json:"ps"`
+	Address     string          `json:"add"`
+	Port        json.RawMessage `json:"port"`
+	ID          string          `json:"id"`
+	AlterID     json.RawMessage `json:"aid"`
+	Network     string          `json:"net"`
+	Header      string          `json:"type"`
+	Host        string          `json:"host"`
+	Path        string          `json:"path"`
+	Cipher      string          `json:"scy"`
+	TLS         string          `json:"tls"`
+	SNI         string          `json:"sni"`
+	ALPN        string          `json:"alpn"`
+	Fingerprint string          `json:"fp"`
+	Mode        string          `json:"mode"`
+	Extra       json.RawMessage `json:"extra"`
+}
+
+func readVMessQRCode(link string) *vmessQRCode {
+	encoded, found := strings.CutPrefix(link, "vmess://")
+	if !found {
+		return nil
+	}
+	encoded = strings.SplitN(encoded, "#", 2)[0]
+	encoded = strings.SplitN(encoded, "?", 2)[0]
+	if strings.Contains(encoded, "@") {
+		return nil
+	}
 	encoded = strings.NewReplacer("-", "+", "_", "/").Replace(strings.TrimRight(encoded, "="))
 	decoded, err := base64.RawStdEncoding.DecodeString(encoded)
 	if err != nil {
-		return ""
+		return nil
 	}
-	var node struct {
-		Network string `json:"net"`
-	}
+	var node vmessQRCode
 	if json.Unmarshal(decoded, &node) != nil {
-		return ""
+		return nil
 	}
-	return node.Network
+	return &node
+}
+
+func (q vmessQRCode) shareLink() (string, error) {
+	port, err := strconv.ParseUint(strings.Trim(string(q.Port), `"`), 10, 16)
+	if err != nil || port == 0 || q.Address == "" || q.ID == "" {
+		return "", errors.New("VMess QR code needs a host, port and UUID")
+	}
+	if aid := strings.Trim(string(q.AlterID), `"`); aid != "" && aid != "0" {
+		return "", errors.New("Xray requires a VMess AEAD profile")
+	}
+	query := make(url.Values)
+	for key, value := range map[string]string{
+		"type": q.Network, "host": q.Host, "path": q.Path, "headerType": q.Header,
+		"encryption": q.Cipher, "security": q.TLS, "sni": q.SNI, "alpn": q.ALPN,
+		"fp": q.Fingerprint, "mode": q.Mode,
+	} {
+		if value != "" {
+			query.Set(key, value)
+		}
+	}
+	if q.Network == "grpc" {
+		query.Set("serviceName", q.Path)
+	}
+	if len(q.Extra) != 0 && string(q.Extra) != "null" {
+		var extra string
+		if json.Unmarshal(q.Extra, &extra) != nil {
+			extra = string(q.Extra)
+		}
+		query.Set("extra", extra)
+	}
+	link := url.URL{
+		Scheme: "vmess", User: url.User(q.ID),
+		Host:     net.JoinHostPort(strings.Trim(q.Address, "[]"), strconv.FormatUint(port, 10)),
+		RawQuery: query.Encode(), Fragment: q.Name,
+	}
+	return link.String(), nil
 }
 
 func WrapOutbound(raw string) (string, error) {

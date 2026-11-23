@@ -591,6 +591,10 @@ public class SingBoxOptions {
 
         public String password;
 
+        public Integer min_packet_size;
+
+        public Integer max_packet_size;
+
     }
 
     public static class Hysteria2User extends SingBoxOption {
@@ -1887,6 +1891,8 @@ public class SingBoxOptions {
         public String certificate;
 
         public String certificate_path;
+
+        public List<String> certificate_public_key_sha256;
 
         public OutboundECHOptions ech;
 
@@ -4295,7 +4301,11 @@ public class SingBoxOptions {
 
         public Boolean zero_rtt_handshake;
 
-        public Long heartbeat;
+        public String heartbeat;
+
+        public Integer initial_packet_size;
+
+        public Boolean disable_path_mtu_discovery;
 
         public String network;
 
@@ -4357,6 +4367,16 @@ public class SingBoxOptions {
         public List<String> server_ports;
 
         public String hop_interval;
+
+        public String hop_interval_max;
+
+        public String bbr_profile;
+
+        public Boolean disable_path_mtu_discovery;
+
+        public Long stream_receive_window;
+
+        public Long connection_receive_window;
 
     }
 

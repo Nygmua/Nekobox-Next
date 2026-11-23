@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.group
 
 import io.nekohasekai.sagernet.fmt.xray.parseXrayOutbound
+import io.nekohasekai.sagernet.fmt.xray.parseMihomoXrayProfile
 
 import android.annotation.SuppressLint
 import io.nekohasekai.sagernet.R
@@ -8,13 +9,16 @@ import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
+import io.nekohasekai.sagernet.fmt.hysteria.parseClashHysteria2
 import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria1Json
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.parseShadowsocks
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.trojan_go.parseTrojanGo
-import io.nekohasekai.sagernet.fmt.tuic.TuicBean
+import io.nekohasekai.sagernet.fmt.tuic.parseClashTuic
+import io.nekohasekai.sagernet.fmt.tuic.parseSingBoxTuic
+import io.nekohasekai.sagernet.fmt.wireguard.parseClashWireGuard
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.isTLS
@@ -246,7 +250,16 @@ object RawUpdater : GroupUpdater() {
                     app.getString(R.string.no_proxies_found_in_file)
                 ))) {
                     // Note: YAML numbers parsed as "Long"
-
+                    val xray = try {
+                        parseMihomoXrayProfile(proxy, globalClientFingerprint)
+                    } catch (_: Exception) {
+                        Logs.w("Invalid Xray-compatible VLESS entry in subscription")
+                        continue
+                    }
+                    if (xray != null) {
+                        proxies.add(xray)
+                        continue
+                    }
                     when (proxy["type"] as String) {
                         "socks5" -> {
                             proxies.add(SOCKSBean().apply {
@@ -572,89 +585,18 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "hysteria2" -> {
-                            val bean = HysteriaBean()
-                            bean.protocolVersion = 2
-                            var hopPorts = ""
-                            for (opt in proxy) {
-                                if (opt.value == null) continue
-                                when (opt.key.replace("_", "-")) {
-                                    "name" -> bean.name = opt.value.toString()
-                                    "server" -> bean.serverAddress = opt.value as String
-                                    "port" -> bean.serverPorts = opt.value.toString()
-                                    "ports" -> hopPorts = opt.value.toString()
-
-                                    "obfs-password" -> bean.obfuscation = opt.value.toString()
-
-                                    "password" -> bean.authPayload = opt.value.toString()
-
-                                    "sni" -> bean.sni = opt.value.toString()
-
-                                    "skip-cert-verify" -> bean.allowInsecure =
-                                        opt.value.toString() == "true"
-
-                                    "up" -> bean.uploadMbps =
-                                        opt.value.toString().substringBefore(" ").toIntOrNull() ?: 0
-
-                                    "down" -> bean.downloadMbps =
-                                        opt.value.toString().substringBefore(" ").toIntOrNull() ?: 0
-                                }
-                            }
-                            if (hopPorts.isNotBlank()) {
-                                bean.serverPorts = hopPorts
-                            }
-                            proxies.add(bean)
+                            runCatching { parseClashHysteria2(proxy) }.onSuccess(proxies::add)
+                                .onFailure { Logs.w("Invalid Hysteria 2 entry in subscription") }
                         }
 
                         "tuic" -> {
-                            val bean = TuicBean()
-                            var ip = ""
-                            for (opt in proxy) {
-                                if (opt.value == null) continue
-                                when (opt.key.replace("_", "-")) {
-                                    "name" -> bean.name = opt.value.toString()
-                                    "server" -> bean.serverAddress = opt.value.toString()
-                                    "ip" -> ip = opt.value.toString()
-                                    "port" -> bean.serverPort = opt.value.toString().toInt()
+                            runCatching { parseClashTuic(proxy) }.onSuccess(proxies::add)
+                                .onFailure { Logs.w("Invalid TUIC entry in subscription") }
+                        }
 
-                                    "token" -> {
-                                        bean.protocolVersion = 4
-                                        bean.token = opt.value.toString()
-                                    }
-
-                                    "uuid" -> bean.uuid = opt.value.toString()
-
-                                    "password" -> bean.token = opt.value.toString()
-
-                                    "skip-cert-verify" -> bean.allowInsecure =
-                                        opt.value.toString() == "true"
-
-                                    "disable-sni" -> bean.disableSNI =
-                                        opt.value.toString() == "true"
-
-                                    "reduce-rtt" -> bean.reduceRTT =
-                                        opt.value.toString() == "true"
-
-                                    "sni" -> bean.sni = opt.value.toString()
-
-                                    "alpn" -> {
-                                        val alpn = (opt.value as? (List<String>))
-                                        bean.alpn = alpn?.joinToString("\n")
-                                    }
-
-                                    "congestion-controller" -> bean.congestionController =
-                                        opt.value.toString()
-
-                                    "udp-relay-mode" -> bean.udpRelayMode = opt.value.toString()
-
-                                }
-                            }
-                            if (ip.isNotBlank()) {
-                                bean.serverAddress = ip
-                                if (bean.sni.isNullOrBlank() && !bean.serverAddress.isNullOrBlank() && !bean.serverAddress.isIpAddress()) {
-                                    bean.sni = bean.serverAddress
-                                }
-                            }
-                            proxies.add(bean)
+                        "wireguard" -> {
+                            runCatching { parseClashWireGuard(proxy) }.onSuccess(proxies::add)
+                                .onFailure { Logs.w("Invalid WireGuard entry in subscription") }
                         }
                     }
                 }
@@ -730,6 +672,8 @@ object RawUpdater : GroupUpdater() {
         bean.localAddress = localAddresses.flatMap { it.split(",") }.joinToString("\n")
         bean.privateKey = iface["PrivateKey"]
         bean.mtu = iface["MTU"]?.toIntOrNull()
+        bean.listenPort = iface["ListenPort"]?.toIntOrNull()
+        bean.applyDefaultValues()
         val peers = ini.getAll("Peer")
         if (peers.isNullOrEmpty()) error("Missing 'Peer' selections")
         val beans = mutableListOf<WireGuardBean>()
@@ -744,6 +688,9 @@ object RawUpdater : GroupUpdater() {
             peerBean.serverPort = endpoint.substringAfterLast(":").toIntOrNull() ?: continue
             peerBean.peerPublicKey = peer["PublicKey"] ?: continue
             peerBean.peerPreSharedKey = peer["PresharedKey"]
+            peerBean.allowedIPs = peer.getAll("AllowedIPs")?.joinToString(",")
+            peerBean.persistentKeepalive = peer["PersistentKeepalive"]?.toIntOrNull()
+            peerBean.reserved = peer["Reserved"]
             beans.add(peerBean.applyDefaultValues())
         }
         if (beans.isEmpty()) error("Empty available peer list")
@@ -755,6 +702,17 @@ object RawUpdater : GroupUpdater() {
 
         if (json is JSONObject) {
             when {
+                json.has("outbounds") || json.has("endpoints") -> {
+                    val entries = listOfNotNull(json.optJSONArray("outbounds"), json.optJSONArray("endpoints"))
+                        .flatMap { it.filterIsInstance<JSONObject>() }
+                    return entries.mapNotNull(::parseOutboundProfile)
+                }
+
+                json.has("type") && (json.has("server_port") || json.has("server_ports") ||
+                    json.has("peers") || json.has("outbound")) -> {
+                    return listOfNotNull(parseOutboundProfile(json))
+                }
+
                 json.has("server") && (json.has("up") || json.has("up_mbps")) -> {
                     return listOf(json.parseHysteria1Json())
                 }
@@ -767,27 +725,8 @@ object RawUpdater : GroupUpdater() {
                     return listOf(json.parseTrojanGo())
                 }
 
-                json.has("outbounds") || json.has("endpoints") -> {
-                    val entries = listOfNotNull(json.optJSONArray("outbounds"), json.optJSONArray("endpoints"))
-                        .flatMap { it.filterIsInstance<JSONObject>() }
-                    return entries.mapNotNull { entry ->
-                        if (entry.has("protocol")) {
-                            parseXrayOutbound(entry)
-                        } else if (entry.getStr("type") !in listOf(null, "", "dns", "block", "direct", "selector", "urltest")) {
-                            ConfigBean().apply {
-                                applyDefaultValues()
-                                type = 1
-                                config = entry.toStringPretty()
-                                name = entry.getStr("tag")
-                            }
-                        } else {
-                            null
-                        }
-                    }
-                }
-
                 json.has("protocol") -> {
-                    return listOfNotNull(parseXrayOutbound(json))
+                    return listOfNotNull(parseOutboundProfile(json))
                 }
 
                 json.has("server") && json.has("server_port") -> {
@@ -808,6 +747,24 @@ object RawUpdater : GroupUpdater() {
 
         proxies.forEach { it.initializeDefaultValues() }
         return proxies
+    }
+
+    private fun parseOutboundProfile(entry: JSONObject): AbstractBean? {
+        if (entry.has("protocol")) return parseXrayOutbound(entry)
+        when (entry.optString("type")) {
+            "", "dns", "block", "direct", "selector", "urltest" -> return null
+            "tuic" -> parseSingBoxTuic(entry)?.let { return it }
+        }
+        val peer = entry.optJSONArray("peers")?.optJSONObject(0)
+        return ConfigBean().apply {
+            type = 1
+            config = entry.toStringPretty()
+            name = entry.getStr("tag")
+            serverAddress = entry.getStr("server") ?: peer?.getStr("address")
+            serverPort = entry.optInt("server_port").takeIf { it in 1..65535 }
+                ?: peer?.optInt("port")?.takeIf { it in 1..65535 }
+            initializeDefaultValues()
+        }
     }
 
 }

@@ -25,7 +25,8 @@
         <EditTextPreference
             app:icon="@drawable/ic_maps_directions_boat"
             app:key="serverPorts"
-            app:title="@string/server_port"
+            app:title="@string/protocol_hysteria_ports"
+            app:dialogMessage="@string/protocol_hysteria_ports_hint"
             app:useSimpleSummaryProvider="true" />
         <EditTextPreference
             app:dialogLayout="@layout/layout_password_dialog"
@@ -101,6 +102,47 @@
             app:key="hopInterval"
             app:title="@string/hop_interval"
             app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:key="hysteria2Advanced" app:title="@string/protocol_hysteria2_advanced">
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="obfsType"
+            app:title="@string/protocol_obfs_type"
+            app:entries="@array/hysteria2_obfs_entries"
+            app:entryValues="@array/hysteria2_obfs_values"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="geckoMinPacketSize"
+            app:title="@string/protocol_gecko_min"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="geckoMaxPacketSize"
+            app:title="@string/protocol_gecko_max"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="hopIntervalMax"
+            app:title="@string/protocol_hop_max"
+            app:summary="@string/protocol_hop_max_hint" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="bbrProfile"
+            app:title="@string/protocol_bbr_profile"
+            app:entries="@array/hysteria2_bbr_entries"
+            app:entryValues="@array/hysteria2_bbr_values"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="network"
+            app:title="@string/protocol_network"
+            app:entries="@array/protocol_network_entries"
+            app:entryValues="@array/protocol_network_values"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="certificatePublicKeySha256"
+            app:title="@string/protocol_spki_pins"
+            app:summary="@string/protocol_spki_pins_hint" />
+        <EditTextPreference
+            app:key="echConfig"
+            app:title="@string/protocol_xray_ech"
+            app:summary="@string/protocol_ech_hint" />
     </PreferenceCategory>
 
 </PreferenceScreen> 
