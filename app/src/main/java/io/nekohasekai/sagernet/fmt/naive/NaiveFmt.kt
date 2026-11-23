@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.fmt.naive
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.ktx.*
+import moe.matsuri.nb4a.SingBoxOptions.CustomSingBoxOption
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 
@@ -24,6 +25,28 @@ fun parseNaive(link: String): NaiveBean {
         name = url.fragment
         initializeDefaultValues()
     }
+}
+
+fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): CustomSingBoxOption {
+    val headers = JSONObject()
+    bean.extraHeaders.lineSequence().filter(String::isNotBlank).forEach { header ->
+        require(':' in header) { "Invalid NaiveProxy header" }
+        headers.put(header.substringBefore(':').trim(), header.substringAfter(':').trim())
+    }
+    val tls = JSONObject().put("enabled", true)
+    if (bean.sni.isNotBlank()) tls.put("server_name", bean.sni)
+    if (bean.certificates.isNotBlank()) tls.put("certificate", bean.certificates)
+    return CustomSingBoxOption(JSONObject().apply {
+        put("type", "naive")
+        put("server", bean.serverAddress)
+        put("server_port", bean.serverPort)
+        put("username", bean.username)
+        put("password", bean.password)
+        put("quic", bean.proto == "quic")
+        put("extra_headers", headers)
+        put("insecure_concurrency", bean.insecureConcurrency)
+        put("tls", tls)
+    }.toString())
 }
 
 fun NaiveBean.toUri(proxyOnly: Boolean = false): String {

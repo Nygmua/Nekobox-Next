@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.ktx
 
+import io.nekohasekai.sagernet.fmt.xray.parseXrayShareLink
+
 import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.Serializable
@@ -113,6 +115,17 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
     fun String.parseLink(entities: ArrayList<AbstractBean>) {
         if (startsWith("clash://install-config?") || startsWith("sn://subscription?")) {
             throw SubscriptionFoundException(this)
+        }
+
+        val xrayProfile = try {
+            parseXrayShareLink(this)
+        } catch (e: Exception) {
+            Logs.w("Invalid Xray share link")
+            return
+        }
+        if (xrayProfile != null) {
+            entities.add(xrayProfile)
+            return
         }
 
         if (startsWith("sn://")) {

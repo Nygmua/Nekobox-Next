@@ -1,5 +1,8 @@
 package io.nekohasekai.sagernet.database
 
+import io.nekohasekai.sagernet.fmt.xray.xrayShareLink
+import libcore.Libcore
+
 import android.content.Context
 import android.content.Intent
 import androidx.room.*
@@ -235,12 +238,12 @@ data class ProxyEntity(
     }
 
     fun haveStandardLink(): Boolean {
-        return when (requireBean()) {
+        return when (val bean = requireBean()) {
             is SSHBean -> false
             is WireGuardBean -> false
             is ShadowTLSBean -> false
             is NekoBean -> false
-            is ConfigBean -> false
+            is ConfigBean -> bean.xrayShareLink() != null
             else -> true
         }
     }
@@ -257,6 +260,7 @@ data class ProxyEntity(
             is HysteriaBean -> toUri()
             is TuicBean -> toUri()
             is AnyTLSBean -> toUri()
+            is ConfigBean -> xrayShareLink() ?: toUniversalLink()
             is NekoBean -> ""
             else -> toUniversalLink()
         }
@@ -268,7 +272,7 @@ data class ProxyEntity(
         return with(requireBean()) {
             StringBuilder().apply {
                 val config = buildConfig(this@ProxyEntity, forExport = true)
-                append(config.config)
+                append(Libcore.normalizeSingBoxConfig(config.config))
 
                 if (!config.externalIndex.all { it.chain.isEmpty() }) {
                     name = "profiles.txt"
@@ -307,7 +311,6 @@ data class ProxyEntity(
         return when (type) {
             TYPE_TROJAN_GO -> true
             TYPE_MIERU -> true
-            TYPE_NAIVE -> true
             TYPE_HYSTERIA -> !hysteriaBean!!.canUseSingBox()
             TYPE_NEKO -> true
             else -> false

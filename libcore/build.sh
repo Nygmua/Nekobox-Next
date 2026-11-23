@@ -1,24 +1,22 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-source ./env_java.sh || true
 source ../buildScript/init/env_ndk.sh
 
-BUILD=".build"
-
-rm -rf $BUILD/android \
-  $BUILD/java \
-  $BUILD/javac-output \
-  $BUILD/src
-
-if [ -z "$GOPATH" ]; then
-  GOPATH=$(go env GOPATH)
+bin_dir="$(go env GOBIN)"
+if [[ -z "$bin_dir" ]]; then
+  gopath="$(go env GOPATH)"
+  bin_dir="${gopath%%:*}/bin"
 fi
+export PATH="$bin_dir:$PATH"
+# Cronet is linked statically into the Android JNI library.
+export CGO_LDFLAGS_ALLOW='-l:libcronet\.a|-Wl,-wrap,[a-z_]+'
 
-export GOBIND=gobind-matsuri
-"$GOPATH"/bin/gomobile-matsuri bind -v -androidapi 21 -cache "$(realpath $BUILD)" -trimpath -ldflags='-s -w' -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' . || exit 1
-rm -r libcore-sources.jar
+sing_box_version="$(go list -m -f '{{.Version}}' github.com/sagernet/sing-box)"
+output="../app/libs/libcore.aar"
+mkdir -p "$(dirname "$output")"
 
-proj=../app/libs
-mkdir -p $proj
-cp -f libcore.aar $proj
-echo ">> install $(realpath $proj)/libcore.aar"
+gomobile bind -v -target "${ANDROID_CORE_TARGET:-android}" -androidapi 24 -trimpath \
+  -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=$sing_box_version" \
+  -tags "with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_v2ray_api,with_naive_outbound" \
+  -o "$output" .

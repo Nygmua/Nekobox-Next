@@ -7,19 +7,17 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
-	_ "unsafe"
+	"sync"
 
 	"log"
 
 	"github.com/matsuridayo/libneko/neko_common"
 	"github.com/matsuridayo/libneko/neko_log"
-	"github.com/sagernet/sing-box/nekoutils"
 	"github.com/sagernet/sing-box/option"
 	"golang.org/x/sys/unix"
 )
 
-//go:linkname resourcePaths github.com/sagernet/sing-box/constant.resourcePaths
-var resourcePaths []string
+var loadAssets sync.Once
 
 func NekoLogPrintln(s string) {
 	log.Println(s)
@@ -51,8 +49,6 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 	os.MkdirAll(tmp, 0755)
 	os.Chdir(tmp)
 
-	// sing-box fs
-	resourcePaths = append(resourcePaths, externalAssets)
 	externalAssetsPath = externalAssets
 	internalAssetsPath = internalAssets
 
@@ -63,9 +59,6 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 	neko_log.LogWriterDisable = !logEnable
 	neko_log.TruncateOnStart = isBgProcess
 	neko_log.SetupLog(int(maxLogSizeKb)*1024, filepath.Join(cachePath, "neko.log"))
-
-	// nekoutils
-	nekoutils.Selector_OnProxySelected = intfNB4A.Selector_OnProxySelected
 
 	// Set up some component
 	go func() {
@@ -80,7 +73,7 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 
 		// bg
 		if isBgProcess {
-			extractAssets()
+			loadAssets.Do(extractAssets)
 		}
 	}()
 }

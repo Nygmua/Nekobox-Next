@@ -7,36 +7,39 @@ import (
 	"io"
 	"libcore/device"
 	"log"
+	"net"
+	"net/http"
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/matsuridayo/libneko/protect_server"
 	"github.com/matsuridayo/libneko/speedtest"
-	"github.com/sagernet/sing-box/adapter"
-	"github.com/sagernet/sing-box/boxapi"
-	"github.com/sagernet/sing-box/experimental/libbox/platform"
-	"github.com/sagernet/sing-box/protocol/group"
 
 	box "github.com/sagernet/sing-box"
-	"github.com/sagernet/sing-box/common/conntrack"
-	"github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/experimental/v2rayapi"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing-box/protocol/group"
+	SJSON "github.com/sagernet/sing/common/json"
+	M "github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/pause"
+	xray "github.com/xtls/xray-core/core"
 )
 
-func init() {
-	dialer.DoNotSelectInterface = true
-}
-
-var mainInstance *BoxInstance
+var (
+	mainInstance atomic.Pointer[BoxInstance]
+	mainAccess   sync.Mutex
+)
 
 func VersionBox() string {
 	version := []string{
 		"sing-box: " + constant.Version,
+		"Xray: " + xray.Version(),
 		runtime.Version() + "@" + runtime.GOOS + "/" + runtime.GOARCH,
 	}
 
@@ -59,11 +62,9 @@ func VersionBox() string {
 }
 
 func ResetAllConnections(system bool) {
-	if system {
-		conntrack.Close()
+	if instance := mainInstance.Load(); system && instance != nil {
+		instance.Box.Network().ResetNetwork(context.Background())
 		log.Println("Reset system connections done")
-	} else {
-		log.Println("TODO: Reset user connections")
 	}
 }
 
@@ -74,7 +75,7 @@ type BoxInstance struct {
 	cancel context.CancelFunc
 	state  int
 
-	v2api        *boxapi.SbV2rayServer
+	v2api        *v2rayapi.StatsService
 	selector     *group.Selector
 	pauseManager pause.Manager
 }
@@ -82,20 +83,25 @@ type BoxInstance struct {
 func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *BoxInstance, err error) {
 	defer device.DeferPanicToError("NewSingBoxInstance", func(err_ error) { err = err_ })
 
-	// create box context
 	ctx, cancel := context.WithCancel(context.Background())
-	ctx = box.Context(ctx,
-		nekoboxAndroidInboundRegistry(), nekoboxAndroidOutboundRegistry(), nekoboxAndroidEndpointRegistry(),
-		nekoboxAndroidDNSTransportRegistry(localTransport), nekoboxAndroidServiceRegistry(),
-	)
-	ctx = service.ContextWithDefaultRegistry(ctx)
-	service.MustRegister[platform.Interface](ctx, boxPlatformInterfaceInstance)
+	defer func() {
+		if b == nil {
+			cancel()
+		}
+	}()
+	ctx = boxContext(ctx, localTransport)
+	service.MustRegister[adapter.PlatformInterface](ctx, boxPlatformInterfaceInstance)
 
-	// parse options
-	var options option.Options
-	err = options.UnmarshalJSONContext(ctx, []byte(config))
+	if isBgProcess {
+		loadAssets.Do(extractAssets)
+	}
+	upgraded, err := NormalizeSingBoxConfig(config)
 	if err != nil {
-		return nil, fmt.Errorf("decode config: %v", err)
+		return nil, err
+	}
+	options, err := SJSON.UnmarshalExtendedContext[option.Options](ctx, []byte(upgraded))
+	if err != nil {
+		return nil, fmt.Errorf("decode sing-box config: %w", err)
 	}
 
 	// create box
@@ -105,8 +111,7 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 		PlatformLogWriter: boxPlatformLogWriter,
 	})
 	if err != nil {
-		cancel()
-		return nil, fmt.Errorf("create service: %v", err)
+		return nil, fmt.Errorf("create sing-box service: %w", err)
 	}
 
 	b = &BoxInstance{
@@ -151,20 +156,17 @@ func (b *BoxInstance) Close() (err error) {
 	b.state = 2
 
 	// clear main instance
-	if mainInstance == b {
-		mainInstance = nil
+	mainAccess.Lock()
+	if mainInstance.CompareAndSwap(b, nil) {
 		goServeProtect(false)
 	}
+	mainAccess.Unlock()
 
 	// close box
 	if b.cancel != nil {
 		b.cancel()
 	}
-	if b.Box != nil {
-		b.Box.Close()
-	}
-
-	return nil
+	return b.Box.Close()
 }
 
 func (b *BoxInstance) Sleep() {
@@ -181,7 +183,9 @@ func (b *BoxInstance) Wake() {
 }
 
 func (b *BoxInstance) SetAsMain() {
-	mainInstance = b
+	mainAccess.Lock()
+	defer mainAccess.Unlock()
+	mainInstance.Store(b)
 	goServeProtect(true)
 }
 
@@ -192,46 +196,55 @@ func (b *BoxInstance) SetV2rayStats(outbounds string) {
 		log.Println("duplicate call of SetV2rayStats")
 		return
 	}
-	b.v2api = boxapi.NewSbV2rayServer(option.V2RayStatsServiceOptions{
+	b.v2api = v2rayapi.NewStatsService(option.V2RayStatsServiceOptions{
 		Enabled:   true,
 		Outbounds: strings.Split(outbounds, "\n"),
 	})
-	b.Box.Router().AppendTracker(b.v2api.StatsService())
+	b.Box.Router().AppendTracker(b.v2api)
 }
 
 func (b *BoxInstance) QueryStats(tag, direct string) int64 {
+	b.access.Lock()
+	defer b.access.Unlock()
 	if b.v2api == nil {
 		return 0
 	}
-	return b.v2api.QueryStats(fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct))
+	stats, err := b.v2api.GetStats(context.Background(), &v2rayapi.GetStatsRequest{
+		Name:   fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct),
+		Reset_: true,
+	})
+	if err != nil {
+		return 0
+	}
+	return stats.GetStat().GetValue()
 }
 
 func (b *BoxInstance) SelectOutbound(tag string) bool {
-	if b.selector != nil {
-		return b.selector.SelectOutbound(tag)
+	if b.selector == nil {
+		return false
 	}
-	return false
+	previous := b.selector.Selected("tcp")
+	selected := b.selector.SelectOutbound(tag)
+	if selected && previous != nil && previous.Tag() != tag && intfNB4A != nil {
+		intfNB4A.Selector_OnProxySelected(b.selector.Tag(), tag)
+	}
+	return selected
 }
 
 func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err error) {
 	defer device.DeferPanicToError("box.UrlTest", func(err_ error) { err = err_ })
-	var connectionTracker adapter.ConnectionTracker
-	// test i
+	if i == nil {
+		i = mainInstance.Load()
+	}
+	transport := &http.Transport{DisableKeepAlives: true}
 	if i != nil {
-		if i.v2api != nil {
-			connectionTracker = i.v2api.StatsService()
+		out := i.Box.Outbound().Default()
+		transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+			return out.DialContext(ctx, network, M.ParseSocksaddr(address))
 		}
-		return speedtest.UrlTest(boxapi.CreateProxyHttpClient(i.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
 	}
-	// test direct
-	if mainInstance == nil {
-		return speedtest.UrlTest(boxapi.CreateProxyHttpClient(nil, nil), link, timeout, speedtest.UrlTestStandard_RTT)
-	}
-	// test mainInstance
-	if mainInstance.v2api != nil {
-		connectionTracker = mainInstance.v2api.StatsService()
-	}
-	return speedtest.UrlTest(boxapi.CreateProxyHttpClient(mainInstance.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
+	defer transport.CloseIdleConnections()
+	return speedtest.UrlTest(&http.Client{Transport: transport}, link, timeout, speedtest.UrlTestStandard_RTT)
 }
 
 var protectCloser io.Closer

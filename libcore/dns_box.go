@@ -46,12 +46,21 @@ func newPlatformTransport(iif LocalDNSTransport, tag string, options option.Loca
 	}
 }
 
-func (p *platformLocalDNSTransport) Start(stage adapter.StartStage) error {
+func (p *platformLocalDNSTransport) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	return nil
 }
 
 func (p *platformLocalDNSTransport) Close() error {
 	return nil
+}
+
+func (p *platformLocalDNSTransport) Reset() {}
+
+func (p *platformLocalDNSTransport) ExchangeAsync(ctx context.Context, message *mDNS.Msg, callback func(*mDNS.Msg, error)) {
+	go func() {
+		response, err := p.Exchange(ctx, message)
+		callback(response, err)
+	}()
 }
 
 func (p *platformLocalDNSTransport) Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg, error) {
@@ -75,6 +84,9 @@ func (p *platformLocalDNSTransport) Exchange(ctx context.Context, message *mDNS.
 	} else {
 		// Lookup - Android 10 以下
 
+		if len(message.Question) != 1 {
+			return nil, E.New("Android DNS requires one question")
+		}
 		question := message.Question[0]
 		var network string
 		switch question.Qtype {
@@ -145,6 +157,7 @@ func (c *ExchangeContext) Success(result string) {
 	}), func(it string) netip.Addr {
 		return M.ParseSocksaddrHostPort(it, 0).Unwrap().Addr
 	})
+	c.done()
 }
 
 func (c *ExchangeContext) RawSuccess(result []byte) {

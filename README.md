@@ -1,14 +1,28 @@
-# NekoBox for Android
+# Nekobox-Next
 
-[![API](https://img.shields.io/badge/API-21%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=21)
-[![Releases](https://img.shields.io/github/v/release/MatsuriDayo/NekoBoxForAndroid)](https://github.com/MatsuriDayo/NekoBoxForAndroid/releases)
+[![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-sing-box / universal proxy toolchain for Android.
+基于 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 的双内核 Android 代理客户端，支持 Android 7.0 及以上。
 
-一款使用 sing-box 的 Android 通用代理软件.
+- sing-box v1.14.4 提供 VPN TUN、DNS、路由和原生协议出站。[上游版本](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)
+- Xray-core v26.11.9 提供 XHTTP、mKCP、VLESS 加密及 Xray 格式出站。[上游版本](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)
 
-## 下载 / Downloads
+Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCKS 和 Hysteria 2 链接也可在查询参数中加上 `core=xray` 来选择 Xray。
+
+## 构建 / Build
+
+构建工具为 Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1 和 NDK r28b。设置 `ANDROID_HOME`，如有需要可通过 `ANDROID_NDK_HOME` 指定 NDK。
+
+```sh
+./run lib core
+./run init action gradle
+./gradlew :app:assembleOssDebug
+```
+
+原生库默认构建 arm64-v8a、armeabi-v7a、x86_64 和 x86。可在构建原生库时设置 `ANDROID_CORE_TARGET=android/arm64` 来单独编译 arm64。
+
+## 上游下载 / Upstream Downloads
 
 [![GitHub All Releases](https://img.shields.io/github/downloads/Matsuridayo/NekoBoxForAndroid/total?label=downloads-total&logo=github&style=flat-square)](https://github.com/Matsuridayo/NekoBoxForAndroid/releases)
 
@@ -32,7 +46,7 @@ https://matsuridayo.github.io
 * SOCKS (4/4a/5)
 * HTTP(S)
 * SSH
-* Shadowsocks
+* Shadowsocks AEAD / 2022
 * VMess
 * Trojan
 * VLESS
@@ -42,7 +56,8 @@ https://matsuridayo.github.io
 * Hysteria 1/2
 * WireGuard
 * Trojan-Go (trojan-go-plugin)
-* NaïveProxy (naive-plugin)
+* NaïveProxy (HTTPS / QUIC)
+* Snell（sing-box JSON）
 * Mieru (mieru-plugin)
 
 请到[这里](https://matsuridayo.github.io/nb4a-plugin/)下载插件以获得完整的代理支持.
@@ -53,12 +68,14 @@ supports.
 ## 支持的订阅格式 / Supported Subscription Format
 
 * 一些广泛使用的格式 (如 Shadowsocks, ClashMeta 和 v2rayN)
-* sing-box 出站
+* sing-box 出站和 WireGuard endpoint
+* Xray 出站 JSON
 
 仅支持解析出站，即节点。分流规则等信息会被忽略。
 
 * Some widely used formats (like Shadowsocks, ClashMeta and v2rayN)
-* sing-box outbound
+* sing-box outbounds and WireGuard endpoints
+* Xray outbound JSON
 
 Only resolving outbound, i.e. nodes, is supported. Information such as diversion rules are ignored.
 
@@ -87,9 +104,11 @@ XMR
 
 ## Credits
 
-Core:
+Core
 
 - [SagerNet/sing-box](https://github.com/SagerNet/sing-box)
+- [XTLS/Xray-core](https://github.com/XTLS/Xray-core)
+- [XTLS/libXray](https://github.com/XTLS/libXray) share-link conversion
 
 Android GUI:
 

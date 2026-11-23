@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-buildScript/lib/core/init.sh
-buildScript/lib/core/build.sh
+cd libcore
+./init.sh
+./build.sh

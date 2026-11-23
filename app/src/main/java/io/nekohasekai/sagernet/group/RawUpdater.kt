@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.group
 
+import io.nekohasekai.sagernet.fmt.xray.parseXrayOutbound
+
 import android.annotation.SuppressLint
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.*
@@ -765,26 +767,27 @@ object RawUpdater : GroupUpdater() {
                     return listOf(json.parseTrojanGo())
                 }
 
-                json.has("outbounds") -> {
-                    return json.getJSONArray("outbounds")
-                        .filterIsInstance<JSONObject>()
-                        .mapNotNull {
-                            val ty = it.getStr("type")
-                            if (ty == null || ty == "" ||
-                                ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest"
-                            ) {
-                                null
-                            } else {
-                                it
-                            }
-                        }.map {
+                json.has("outbounds") || json.has("endpoints") -> {
+                    val entries = listOfNotNull(json.optJSONArray("outbounds"), json.optJSONArray("endpoints"))
+                        .flatMap { it.filterIsInstance<JSONObject>() }
+                    return entries.mapNotNull { entry ->
+                        if (entry.has("protocol")) {
+                            parseXrayOutbound(entry)
+                        } else if (entry.getStr("type") !in listOf(null, "", "dns", "block", "direct", "selector", "urltest")) {
                             ConfigBean().apply {
                                 applyDefaultValues()
                                 type = 1
-                                config = it.toStringPretty()
-                                name = it.getStr("tag")
+                                config = entry.toStringPretty()
+                                name = entry.getStr("tag")
                             }
+                        } else {
+                            null
                         }
+                    }
+                }
+
+                json.has("protocol") -> {
+                    return listOfNotNull(parseXrayOutbound(json))
                 }
 
                 json.has("server") && json.has("server_port") -> {

@@ -54,6 +54,9 @@ public class ConfigBean extends InternalBean {
             try {
                 JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);
                 if (json != null && json.has("type")) {
+                    if ("xray".equals(json.get("type").getAsString())) {
+                        return json.getAsJsonObject("outbound").get("protocol").getAsString() + " (Xray)";
+                    }
                     return json.get("type").getAsString() + " (sing-box)";
                 }
             } catch (Exception ignored) {
