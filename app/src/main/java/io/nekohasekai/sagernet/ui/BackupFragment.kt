@@ -24,8 +24,8 @@ import io.nekohasekai.sagernet.databinding.LayoutBackupBinding
 import io.nekohasekai.sagernet.databinding.LayoutImportBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
 import io.nekohasekai.sagernet.ktx.*
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import kotlinx.coroutines.delay
 import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
@@ -67,7 +67,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
         view.polishLiquidInteractiveTree()
         val binding = LayoutBackupBinding.bind(view)
 
-        binding.resetSettings.setOnClickListener {
+        binding.resetSettings.setOnClickListener { btn ->
             MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
                 .setMessage(R.string.reset_settings_message)
                 .setNegativeButton(R.string.no, null)
@@ -75,8 +75,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     DataStore.configurationStore.reset()
                     triggerFullRestart(requireContext())
                 }
-                .show()
-                .applyLiquidDialogWindow()
+                .showLiquid(btn)
         }
 
         binding.actionExport.setOnClickListener {
@@ -236,10 +235,10 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
 
                     val binding = LayoutProgressBinding.inflate(layoutInflater)
                     binding.content.text = getString(R.string.backup_importing)
-                    val dialog = AlertDialog.Builder(requireContext())
+                    val dialog = MaterialAlertDialogBuilder(requireContext())
                         .setView(binding.root)
                         .setCancelable(false)
-                        .show()
+                        .showLiquid()
                     runOnDefaultDispatcher {
                         runCatching {
                             finishImport(
@@ -262,7 +261,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .showLiquid()
         }
     }
 

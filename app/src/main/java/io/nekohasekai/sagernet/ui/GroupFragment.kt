@@ -28,6 +28,8 @@ import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquidFrom
 import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
@@ -130,7 +132,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                             }
                     }
                     .setNegativeButton(R.string.no, null)
-                    .show()
+                    .showLiquid()
             }
         }
         return true
@@ -376,7 +378,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                             }
                         }
                         .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                        .showLiquid()
                 }
             }
 
@@ -388,11 +390,11 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             proxyGroup = group
 
             (itemView as? MaterialCardView)?.applyLiquidGlassCard()
-            itemView.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
-            editButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
-            optionsButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
-            updateButton.attachJellyTouch(squashX = 0.90f, squashY = 0.88f)
-            itemView.setOnClickListener { it.playJellyPop(0.55f) }
+            itemView.attachJellyTouch(squashX = 0.92f, squashY = 0.88f, cornerRadiusDp = 24f)
+            editButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
+            optionsButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
+            updateButton.attachJellyTouch(squashX = 0.87f, squashY = 0.83f, cornerRadiusDp = 999f)
+            itemView.setOnClickListener { it.playJellyPop(0.75f) }
 
             editButton.isGone = proxyGroup.ungrouped
             updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
@@ -418,7 +420,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                     popup.menu.removeItem(R.id.action_share_subscription)
                 }
                 popup.setOnMenuItemClickListener(this)
-                popup.show()
+                popup.showLiquidFrom(it)
             }
 
             if (proxyGroup.id in GroupUpdater.updating) {

@@ -100,6 +100,9 @@ import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidTabPop
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidTabBar
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquidFrom
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -222,11 +225,19 @@ class ConfigurationFragment @JvmOverloads constructor(
             if (adapter.groupList.size > position) {
                 tab.text = adapter.groupList[position].displayName()
             }
-            tab.view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f)
+            tab.view.attachJellyTouch(
+                squashX = 0.89f,
+                squashY = 0.84f,
+                popVelocityX = 3.2f,
+                popVelocityY = 3.8f,
+                tiltDegrees = 1.8f,
+                cornerRadiusDp = 999f
+            )
             tab.view.setOnLongClickListener { // clear toast
                 true
             }
         }.attach()
+        tabLayout.applyLiquidTabBar()
         tabLayout.attachLiquidTabPop()
 
         toolbar.setOnClickListener {
@@ -572,7 +583,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                     }
                                 }
                                 .setNegativeButton(R.string.no, null)
-                                .show()
+                                .showLiquid()
                         }
                     }
                 }
@@ -624,7 +635,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                     }
                                 }
                                 .setNegativeButton(R.string.no, null)
-                                .show()
+                                .showLiquid()
                         }
                     }
                 }
@@ -741,7 +752,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     fun pingTest(icmpPing: Boolean) {
         if (DataStore.runningTest) return else DataStore.runningTest = true
         val test = TestDialog()
-        val dialog = test.builder.show()
+        val dialog = test.builder.showLiquid()
         val testJobs = mutableListOf<Job>()
         val group = DataStore.currentGroup()
 
@@ -882,7 +893,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     fun urlTest() {
         if (DataStore.runningTest) return else DataStore.runningTest = true
         val test = TestDialog()
-        val dialog = test.builder.show()
+        val dialog = test.builder.showLiquid()
         val testJobs = mutableListOf<Job>()
         val group = DataStore.currentGroup()
 
@@ -1539,10 +1550,17 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 entity = proxyEntity
                 val cardView = view as? MaterialCardView
-                view.attachJellyTouch(squashX = 0.96f, squashY = 0.93f)
-                editButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
-                shareLayout.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
-                removeButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
+                view.attachJellyTouch(
+                    squashX = 0.92f,
+                    squashY = 0.88f,
+                    popVelocityX = 3.2f,
+                    popVelocityY = 3.8f,
+                    tiltDegrees = 2.4f,
+                    cornerRadiusDp = 24f
+                )
+                editButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
+                shareLayout.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
+                removeButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
 
                 if (select) {
                     view.setOnClickListener {
@@ -1622,6 +1640,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     (!showTraffic || proxyEntity.status <= 0) && address.isBlank()
 
                 if (proxyEntity.status <= 0) {
+                    profileStatus.background = null
                     if (showTraffic) {
                         profileStatus.text = trafficText.text
                         profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
@@ -1630,10 +1649,20 @@ class ConfigurationFragment @JvmOverloads constructor(
                         profileStatus.text = ""
                     }
                 } else if (proxyEntity.status == 1) {
+                    val latencyColor = requireContext().getColour(
+                        when {
+                            proxyEntity.ping < 180 -> R.color.material_green_500
+                            proxyEntity.ping < 450 -> R.color.material_amber_500
+                            else -> R.color.material_orange_500
+                        }
+                    )
                     profileStatus.text = getString(R.string.available, proxyEntity.ping)
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
+                    profileStatus.setTextColor(latencyColor)
+                    profileStatus.applyLiquidPillBadge(latencyColor)
                 } else {
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
+                    val errColor = requireContext().getColour(R.color.material_red_500)
+                    profileStatus.setTextColor(errColor)
+                    profileStatus.applyLiquidPillBadge(errColor)
                     if (proxyEntity.status == 2) {
                         profileStatus.text = proxyEntity.error
                     }
@@ -1711,7 +1740,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
 
                         popup.setOnMenuItemClickListener(this@ConfigurationHolder)
-                        popup.show()
+                        popup.showLiquidFrom(anchor)
                     }
 
                     if (!(select || proxyEntity.type == ProxyEntity.TYPE_CHAIN)) {

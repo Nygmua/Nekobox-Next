@@ -66,7 +66,7 @@ class WebviewFragment : ToolbarFragment(R.layout.layout_webview), Toolbar.OnMenu
                         mWebView.loadUrl(DataStore.yacdURL)
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                    .let { b -> io.nekohasekai.sagernet.ui.theme.LiquidGlass.run { b.showLiquid() } }
             }
             R.id.close -> {
                 mWebView.onPause()

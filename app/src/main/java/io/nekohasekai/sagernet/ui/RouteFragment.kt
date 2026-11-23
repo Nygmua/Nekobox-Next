@@ -16,13 +16,13 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
-import io.nekohasekai.sagernet.databinding.LayoutEmptyRouteBinding
 import io.nekohasekai.sagernet.databinding.LayoutRouteItemBinding
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 
@@ -51,28 +51,12 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         ruleListView.attachLiquidJellyScroll()
         undoManager = UndoSnackbarManager(activity, ruleAdapter)
 
-        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.START) {
-
-            override fun getSwipeDirs(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-            ) = if (viewHolder is RuleAdapter.DocumentHolder) {
-                0
-            } else {
-                super.getSwipeDirs(recyclerView, viewHolder)
-            }
-
-            override fun getDragDirs(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-            ) = if (viewHolder is RuleAdapter.DocumentHolder) {
-                0
-            } else {
-                super.getDragDirs(recyclerView, viewHolder)
-            }
-
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.START
+        ) {
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val index = viewHolder.bindingAdapterPosition
+                if (index < 0 || index >= ruleAdapter.ruleList.size) return
                 ruleAdapter.remove(index)
                 undoManager.remove(index to (viewHolder as RuleAdapter.RuleHolder).rule)
             }
@@ -81,12 +65,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder,
             ): Boolean {
-                return if (target is RuleAdapter.DocumentHolder) {
-                    false
-                } else {
-                    ruleAdapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
-                    true
-                }
+                ruleAdapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
             }
 
             override fun clearView(
@@ -111,6 +91,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             R.id.action_new_route -> {
                 startActivity(Intent(context, RouteSettingsActivity::class.java))
             }
+
             R.id.action_reset_route -> {
                 MaterialAlertDialogBuilder(activity).setTitle(R.string.confirm)
                     .setMessage(R.string.clear_profiles_message)
@@ -122,8 +103,9 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                         }
                     }
                     .setNegativeButton(R.string.no, null)
-                    .show()
+                    .showLiquid()
             }
+
             R.id.action_manage_assets -> {
                 startActivity(Intent(requireContext(), AssetsActivity::class.java))
             }
@@ -131,7 +113,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         return true
     }
 
-    inner class RuleAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ProfileManager.RuleListener, UndoSnackbarManager.Interface<RuleEntity> {
+    inner class RuleAdapter : RecyclerView.Adapter<RuleAdapter.RuleHolder>(),
+        ProfileManager.RuleListener, UndoSnackbarManager.Interface<RuleEntity> {
 
         val ruleList = ArrayList<RuleEntity>()
         suspend fun reload() {
@@ -152,41 +135,24 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         override fun onCreateViewHolder(
             parent: ViewGroup,
             viewType: Int,
-        ): RecyclerView.ViewHolder {
-            return if (viewType == 0) {
-                DocumentHolder(LayoutEmptyRouteBinding.inflate(layoutInflater, parent, false))
-            } else {
-                RuleHolder(LayoutRouteItemBinding.inflate(layoutInflater, parent, false))
-            }
+        ): RuleHolder {
+            return RuleHolder(LayoutRouteItemBinding.inflate(layoutInflater, parent, false))
         }
 
-        override fun getItemViewType(position: Int): Int {
-            if (position == 0) return 0
-            return 1
+        override fun onBindViewHolder(holder: RuleHolder, position: Int) {
+            holder.bind(ruleList[position])
         }
 
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            if (holder is DocumentHolder) {
-                holder.bind()
-            } else if (holder is RuleHolder) {
-                holder.bind(ruleList[position - 1])
-            }
-        }
+        override fun getItemCount(): Int = ruleList.size
 
-        override fun getItemCount(): Int {
-            return ruleList.size + 1
-        }
-
-        override fun getItemId(position: Int): Long {
-            if (position == 0) return 0L
-            return ruleList[position - 1].id
-        }
+        override fun getItemId(position: Int): Long = ruleList[position].id
 
         private val updated = HashSet<RuleEntity>()
         fun move(from: Int, to: Int) {
-            val first = ruleList[from - 1]
+            if (from !in ruleList.indices || to !in ruleList.indices || from == to) return
+            val first = ruleList[from]
             var previousOrder = first.userOrder
-            val (step, range) = if (from < to) Pair(1, from - 1 until to - 1) else Pair(-1, to downTo from - 1)
+            val (step, range) = if (from < to) Pair(1, from until to) else Pair(-1, from downTo to + 1)
             for (i in range) {
                 val next = ruleList[i + step]
                 val order = next.userOrder
@@ -196,7 +162,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 updated.add(next)
             }
             first.userOrder = previousOrder
-            ruleList[to - 1] = first
+            ruleList[to] = first
             updated.add(first)
             notifyItemMoved(from, to)
         }
@@ -210,14 +176,16 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         fun remove(index: Int) {
-            ruleList.removeAt(index - 1)
+            if (index !in ruleList.indices) return
+            ruleList.removeAt(index)
             notifyItemRemoved(index)
         }
 
         override fun undo(actions: List<Pair<Int, RuleEntity>>) {
             for ((index, item) in actions) {
-                ruleList.add(index - 1, item)
-                notifyItemInserted(index)
+                val safeIndex = index.coerceIn(0, ruleList.size)
+                ruleList.add(safeIndex, item)
+                notifyItemInserted(safeIndex)
             }
         }
 
@@ -231,7 +199,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         override suspend fun onAdd(rule: RuleEntity) {
             ruleListView.post {
                 ruleList.add(rule)
-                ruleAdapter.notifyItemInserted(ruleList.size)
+                ruleAdapter.notifyItemInserted(ruleList.size - 1)
                 needReload()
             }
         }
@@ -241,7 +209,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             if (index == -1) return
             ruleListView.post {
                 ruleList[index] = rule
-                ruleAdapter.notifyItemChanged(index + 1)
+                ruleAdapter.notifyItemChanged(index)
                 needReload()
             }
         }
@@ -254,7 +222,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 }
             } else ruleListView.post {
                 ruleList.removeAt(index)
-                ruleAdapter.notifyItemRemoved(index + 1)
+                ruleAdapter.notifyItemRemoved(index)
                 needReload()
             }
         }
@@ -264,17 +232,6 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 ruleList.clear()
                 ruleAdapter.notifyDataSetChanged()
                 needReload()
-            }
-        }
-
-        inner class DocumentHolder(binding: LayoutEmptyRouteBinding) : RecyclerView.ViewHolder(binding.root) {
-            fun bind() {
-                (itemView as? MaterialCardView)?.applyLiquidGlassCard()
-                itemView.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
-                itemView.setOnClickListener {
-                    it.playJellyPop(0.75f)
-                    it.context.launchCustomTab("https://matsuridayo.github.io/nb4a-route/")
-                }
             }
         }
 
@@ -292,21 +249,21 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 rule = ruleEntity
                 val card = itemView as? MaterialCardView
                 card?.applyLiquidGlassCard(selected = rule.enabled)
-                itemView.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
-                editButton.attachJellyTouch(squashX = 0.88f, squashY = 0.85f)
-                enableSwitch.attachJellyTouch(squashX = 0.90f, squashY = 0.86f)
+                itemView.attachJellyTouch(squashX = 0.92f, squashY = 0.88f, cornerRadiusDp = 24f)
+                editButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
+                enableSwitch.attachJellyTouch(squashX = 0.88f, squashY = 0.84f, enableGlow = false)
                 profileName.text = rule.displayName()
                 profileType.text = rule.mkSummary()
                 routeOutbound.text = rule.displayOutbound()
                 itemView.setOnClickListener {
-                    it.playJellyPop(0.7f)
+                    it.playJellyPop(0.85f)
                     enableSwitch.performClick()
                 }
                 enableSwitch.setOnCheckedChangeListener(null)
                 enableSwitch.isChecked = rule.enabled
                 enableSwitch.setOnCheckedChangeListener { _, isChecked ->
                     card?.applyLiquidGlassCard(selected = isChecked)
-                    itemView.playJellyPop(0.65f)
+                    itemView.playJellyPop(0.75f)
                     runOnDefaultDispatcher {
                         rule.enabled = isChecked
                         SagerDatabase.rulesDao.updateRule(rule)

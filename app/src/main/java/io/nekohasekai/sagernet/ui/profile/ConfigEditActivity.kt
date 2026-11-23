@@ -148,8 +148,10 @@ class ConfigEditActivity : ThemedActivity() {
             }
             return JSONObject(txt).toStringPretty()
         } catch (e: Exception) {
-            MaterialAlertDialogBuilder(this).setTitle(R.string.error_title)
-                .setMessage(e.readableMessage).show()
+            io.nekohasekai.sagernet.ui.theme.LiquidGlass.run {
+                MaterialAlertDialogBuilder(this@ConfigEditActivity).setTitle(R.string.error_title)
+                    .setMessage(e.readableMessage).showLiquid()
+            }
             return null
         }
     }

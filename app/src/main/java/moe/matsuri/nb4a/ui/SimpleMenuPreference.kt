@@ -77,9 +77,9 @@ open class SimpleMenuPreference
 
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view: View = super.getDropDownView(position, convertView, parent)
-            view.attachJellyTouch(squashX = 0.95f, squashY = 0.92f)
+            view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f, cornerRadiusDp = 16f)
             if (position == currentPosition) {
-                val accent = context.getColorAttr(R.attr.colorPrimary)
+                val accent = LiquidGlass.accentColor(context)
                 view.background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = LiquidGlass.dp(context, 16f)

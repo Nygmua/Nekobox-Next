@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.ui.ThemedActivity
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import kotlinx.coroutines.delay
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -21,7 +22,7 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
                     .setPositiveButton(R.string.yes) { _, _ -> it.resume(true) }
                     .setNegativeButton(R.string.no) { _, _ -> it.resume(false) }
                     .setOnCancelListener { _ -> it.resume(false) }
-                    .show()
+                    .showLiquid()
             }
         }
     }
@@ -74,7 +75,7 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
                         context.getString(
                                 R.string.group_diff, group.displayName()
                         )
-                ).setMessage(status.trim()).setPositiveButton(android.R.string.ok, null).show()
+                ).setMessage(status.trim()).setPositiveButton(android.R.string.ok, null).showLiquid()
             }
 
         }
@@ -94,7 +95,7 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
                     .setMessage(message)
                     .setPositiveButton(android.R.string.ok) { _, _ -> it.resume(Unit) }
                     .setOnCancelListener { _ -> it.resume(Unit) }
-                    .show()
+                    .showLiquid()
             }
         }
     }

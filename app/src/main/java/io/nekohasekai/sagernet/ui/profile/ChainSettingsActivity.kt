@@ -218,9 +218,11 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
 
                 if (!testProfileAllowed(profile)) {
                     onMainDispatcher {
-                        MaterialAlertDialogBuilder(this@ChainSettingsActivity).setTitle(R.string.circular_reference)
-                            .setMessage(R.string.circular_reference_sum)
-                            .setPositiveButton(android.R.string.ok, null).show()
+                        io.nekohasekai.sagernet.ui.theme.LiquidGlass.run {
+                            MaterialAlertDialogBuilder(this@ChainSettingsActivity).setTitle(R.string.circular_reference)
+                                .setMessage(R.string.circular_reference_sum)
+                                .setPositiveButton(android.R.string.ok, null).showLiquid()
+                        }
                     }
                 } else {
                     configurationList.post {

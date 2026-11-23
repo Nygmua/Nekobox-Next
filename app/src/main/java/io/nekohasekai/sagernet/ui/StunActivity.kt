@@ -1,13 +1,17 @@
 package io.nekohasekai.sagernet.ui
 
 import android.os.Bundle
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.databinding.LayoutStunBinding
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import libcore.Libcore
 
 class StunActivity : ThemedActivity() {
@@ -25,7 +29,10 @@ class StunActivity : ThemedActivity() {
             setDisplayHomeAsUpEnabled(true)
             setHomeAsUpIndicator(R.drawable.baseline_arrow_back_24)
         }
+        binding.mainLayout.polishLiquidInteractiveTree()
+        binding.stunTest.attachJellyTouch(squashX = 0.89f, squashY = 0.85f, cornerRadiusDp = 999f)
         binding.stunTest.setOnClickListener {
+            it.playJellyPop(0.85f)
             doTest()
         }
     }
@@ -42,16 +49,19 @@ class StunActivity : ThemedActivity() {
                 }
             } catch (e: Exception) {
                 onMainDispatcher {
-                    AlertDialog.Builder(this@StunActivity)
-                        .setTitle(R.string.error_title)
-                        .setMessage(e.readableMessage)
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            finish()
-                        }
-                        .setOnCancelListener {
-                            finish()
-                        }
-                        .runCatching { show() }
+                    binding.waitLayout.isVisible = false
+                    runCatching {
+                        MaterialAlertDialogBuilder(this@StunActivity)
+                            .setTitle(R.string.error_title)
+                            .setMessage(e.readableMessage)
+                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                finish()
+                            }
+                            .setOnCancelListener {
+                                finish()
+                            }
+                            .showLiquid()
+                    }
                 }
                 return@runOnDefaultDispatcher
             }

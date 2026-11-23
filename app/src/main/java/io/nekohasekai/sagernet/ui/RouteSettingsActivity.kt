@@ -258,10 +258,12 @@ class RouteSettingsActivity(
 
         if (!needSave()) {
             onMainDispatcher {
-                MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.empty_route)
-                    .setMessage(R.string.empty_route_notice)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                io.nekohasekai.sagernet.ui.theme.LiquidGlass.run {
+                    MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.empty_route)
+                        .setMessage(R.string.empty_route_notice)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .showLiquid()
+                }
             }
             return
         }
@@ -339,7 +341,12 @@ class RouteSettingsActivity(
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
+            setDivider(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setDividerHeight(0)
             ViewCompat.setOnApplyWindowInsetsListener(listView, ListListener)
+            io.nekohasekai.sagernet.ui.theme.LiquidGlass.run {
+                listView.applyLiquidPreferenceStyle()
+            }
 
             activity?.apply {
                 viewCreated(view, savedInstanceState)

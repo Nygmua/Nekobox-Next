@@ -10,6 +10,7 @@ import io.nekohasekai.sagernet.databinding.LayoutToolsBinding
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidPageTransformer
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidTabPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidTabBar
 
 class ToolsFragment : ToolbarFragment(R.layout.layout_tools) {
 
@@ -27,11 +28,19 @@ class ToolsFragment : ToolbarFragment(R.layout.layout_tools) {
 
         TabLayoutMediator(binding.toolsTab, binding.toolsPager) { tab, position ->
             tab.text = tools[position].name()
-            tab.view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f)
+            tab.view.attachJellyTouch(
+                squashX = 0.89f,
+                squashY = 0.84f,
+                popVelocityX = 3.2f,
+                popVelocityY = 3.8f,
+                tiltDegrees = 1.8f,
+                cornerRadiusDp = 999f
+            )
             tab.view.setOnLongClickListener { // clear toast
                 true
             }
         }.attach()
+        binding.toolsTab.applyLiquidTabBar()
         binding.toolsTab.attachLiquidTabPop()
     }
 

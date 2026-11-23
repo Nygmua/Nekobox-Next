@@ -15,8 +15,10 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.utils.Theme
 import moe.matsuri.nb4a.ui.*
 
@@ -30,8 +32,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        setDivider(ColorDrawable(Color.TRANSPARENT))
+        setDividerHeight(0)
         listView.layoutManager = FixedLinearLayoutManager(listView)
-        listView.polishLiquidInteractiveTree()
+        listView.applyLiquidPreferenceStyle()
     }
 
     private val reloadListener = Preference.OnPreferenceChangeListener { _, _ ->
@@ -109,8 +113,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                     needRestart()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
-                .applyLiquidDialogWindow()
+                .showLiquid()
             true
         }
 

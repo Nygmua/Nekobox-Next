@@ -39,7 +39,10 @@ import io.nekohasekai.sagernet.databinding.LayoutGroupItemBinding
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.ThemedActivity
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.widget.ListListener
 import kotlinx.parcelize.Parcelize
 import kotlin.properties.Delegates
@@ -231,8 +234,10 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
+            setDivider(ColorDrawable(Color.TRANSPARENT))
+            setDividerHeight(0)
             ViewCompat.setOnApplyWindowInsetsListener(listView, ListListener)
-            listView.polishLiquidInteractiveTree()
+            listView.applyLiquidPreferenceStyle()
 
             activity?.apply {
                 viewCreated(view, savedInstanceState)
@@ -366,7 +371,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                 val scrollView = ScrollView(context).apply {
                     addView(view)
                 }
-                MaterialAlertDialogBuilder(activity).setView(scrollView).show()
+                MaterialAlertDialogBuilder(activity).setView(scrollView).showLiquid()
                 true
             }
 

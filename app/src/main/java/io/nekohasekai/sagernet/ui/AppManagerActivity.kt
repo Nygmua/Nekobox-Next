@@ -369,7 +369,7 @@ class AppManagerActivity : ThemedActivity() {
                 }
             }
             .setNegativeButton(R.string.no, null)
-            .show()
+            .let { b -> io.nekohasekai.sagernet.ui.theme.LiquidGlass.run { b.showLiquid() } }
     }
 
     private fun getAutoProxyApps(content: String): List<String> {

@@ -24,7 +24,7 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidDialogWindow
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import kotlin.math.roundToInt
 
 class ColorPickerPreference
@@ -129,7 +129,6 @@ class ColorPickerPreference
                 addView(grid)
             })
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.applyLiquidDialogWindow()
+            .showLiquid()
     }
 }

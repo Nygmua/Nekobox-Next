@@ -315,7 +315,12 @@ class GroupSettingsActivity(
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
+            setDivider(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setDividerHeight(0)
             ViewCompat.setOnApplyWindowInsetsListener(listView, ListListener)
+            io.nekohasekai.sagernet.ui.theme.LiquidGlass.run {
+                listView.applyLiquidPreferenceStyle()
+            }
         }
 
         override fun onOptionsItemSelected(item: MenuItem) = when (item.itemId) {

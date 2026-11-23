@@ -3,62 +3,92 @@ package io.nekohasekai.sagernet.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.util.Linkify
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
-import androidx.recyclerview.widget.RecyclerView
-import com.danielstone.materialaboutlibrary.MaterialAboutFragment
-import com.danielstone.materialaboutlibrary.items.MaterialAboutActionItem
-import com.danielstone.materialaboutlibrary.model.MaterialAboutCard
-import com.danielstone.materialaboutlibrary.model.MaterialAboutList
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutAboutBinding
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager.loadString
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
+import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.motion.LiquidOrigin
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.ListListener
 import libcore.Libcore
 import moe.matsuri.nb4a.plugin.Plugins
-import androidx.core.net.toUri
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import io.nekohasekai.sagernet.SagerNet
-import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import moe.matsuri.nb4a.utils.Util
+import org.json.JSONArray
 import org.json.JSONObject
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
+
+    private var bindingRef: LayoutAboutBinding? = null
+
+    private val requestIgnoreBatteryOptimizations = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { (resultCode, _) ->
+        if (resultCode == Activity.RESULT_OK) {
+            bindingRef?.let { populateActions(it) }
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         val binding = LayoutAboutBinding.bind(view)
-        binding.titleCard.applyLiquidGlassCard()
-        binding.titleCard.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
-        binding.licenseCard.applyLiquidGlassCard()
-        binding.licenseCard.attachJellyTouch(squashX = 0.96f, squashY = 0.94f)
+        bindingRef = binding
 
         ViewCompat.setOnApplyWindowInsetsListener(view, ListListener)
         toolbar.setTitle(R.string.menu_about)
 
-        parentFragmentManager.beginTransaction()
-            .replace(R.id.about_fragment_holder, AboutContent())
-            .commitAllowingStateLoss()
+        val ctx = view.context
+        val accent = LiquidGlass.accentColor(ctx)
+
+        binding.titleCard.applyLiquidGlassCard(selected = false)
+        binding.titleCard.attachJellyTouch(squashX = 0.94f, squashY = 0.91f)
+        binding.titleCard.setOnClickListener { it.playJellyPop(0.85f) }
+
+        binding.actionsCard.applyLiquidGlassCard(selected = false)
+        binding.licenseCard.applyLiquidGlassCard(selected = false)
+        binding.licenseCard.attachJellyTouch(squashX = 0.95f, squashY = 0.92f)
+
+        binding.aboutVersionPill.text = SagerNet.appVersionNameForDisplay
+        binding.aboutVersionPill.setTextColor(accent)
+        binding.aboutVersionPill.applyLiquidPillBadge(accent)
+        binding.aboutCoreVersions.text = Libcore.versionBox()
+
+        populateActions(binding)
 
         runOnDefaultDispatcher {
-            val license = view.context.assets.open("LICENSE").bufferedReader().readText()
+            val license = ctx.assets.open("LICENSE").bufferedReader().readText()
             onMainDispatcher {
                 binding.license.text = license
                 Linkify.addLinks(binding.license, Linkify.EMAIL_ADDRESSES or Linkify.WEB_URLS)
@@ -66,227 +96,209 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         }
     }
 
-    class AboutContent : MaterialAboutFragment() {
+    override fun onDestroyView() {
+        bindingRef = null
+        super.onDestroyView()
+    }
 
-        val requestIgnoreBatteryOptimizations = registerForActivityResult(
-            ActivityResultContracts.StartActivityForResult()
-        ) { (resultCode, _) ->
-            if (resultCode == Activity.RESULT_OK) {
-                parentFragmentManager.beginTransaction()
-                    .replace(R.id.about_fragment_holder, AboutContent())
-                    .commitAllowingStateLoss()
+    private fun populateActions(binding: LayoutAboutBinding) {
+        val ctx = binding.root.context
+        val container = binding.aboutActionsContainer
+        container.removeAllViews()
+
+        fun addActionRow(
+            @DrawableRes iconRes: Int,
+            titleText: CharSequence,
+            subtitleText: CharSequence? = null,
+            onClick: (View) -> Unit
+        ) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                val hPad = LiquidGlass.dpPx(ctx, 14f)
+                val vPad = LiquidGlass.dpPx(ctx, 13f)
+                setPadding(hPad, vPad, hPad, vPad)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    val m = LiquidGlass.dpPx(ctx, 2f)
+                    setMargins(m, m, m, m)
+                }
+                background = ContextCompat.getDrawable(ctx, R.drawable.bg_liquid_squircle_btn)
+                attachJellyTouch(
+                    squashX = 0.93f,
+                    squashY = 0.89f,
+                    popVelocityX = 3.2f,
+                    popVelocityY = 3.8f,
+                    cornerRadiusDp = 16f
+                )
+                setOnClickListener { v ->
+                    LiquidOrigin.capture(v)
+                    v.playJellyPop(0.85f)
+                    onClick(v)
+                }
             }
-        }
 
-        override fun getMaterialAboutList(activityContext: Context): MaterialAboutList {
-            return MaterialAboutList.Builder()
-                .addCard(
-                    MaterialAboutCard.Builder()
-                        .outline(false)
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_baseline_update_24)
-                                .text(R.string.app_version)
-                                .subText(SagerNet.appVersionNameForDisplay)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://github.com/shixiaoheia/Nekobox-Next/releases"
-                                    )
-                                }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .text(R.string.check_update_release)
-                                .setOnClickAction {
-                                    checkUpdate(false)
-                                }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .text(R.string.check_update_preview)
-                                .setOnClickAction {
-                                    checkUpdate(true)
-                                }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_baseline_layers_24)
-                                .text(getString(R.string.version_x, "sing-box / Xray / Mihomo"))
-                                .subText(Libcore.versionBox())
-                                .setOnClickAction { }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_baseline_card_giftcard_24)
-                                .text(R.string.donate)
-                                .subText(R.string.donate_info)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://matsuridayo.github.io/index_docs/#donate"
-                                    )
-                                }
-                                .build())
-                        .apply {
-                            PackageCache.awaitLoadSync()
-                            for ((_, pkg) in PackageCache.installedPluginPackages) {
-                                try {
-                                    val pluginId =
-                                        pkg.providers?.get(0)?.loadString(Plugins.METADATA_KEY_ID)
-                                    if (pluginId.isNullOrBlank()) continue
-                                    addItem(
-                                        MaterialAboutActionItem.Builder()
-                                            .icon(R.drawable.ic_baseline_nfc_24)
-                                            .text(
-                                                getString(
-                                                    R.string.version_x,
-                                                    pluginId
-                                                ) + " (${Plugins.displayExeProvider(pkg.packageName)})"
-                                            )
-                                            .subText("v" + pkg.versionName)
-                                            .setOnClickAction {
-                                                startActivity(Intent().apply {
-                                                    action =
-                                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-                                                    data = Uri.fromParts(
-                                                        "package", pkg.packageName, null
-                                                    )
-                                                })
-                                            }
-                                            .build())
-                                } catch (e: Exception) {
-                                    Logs.w(e)
-                                }
-                            }
-                        }
-                        .apply {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
-                                if (!pm.isIgnoringBatteryOptimizations(app.packageName)) {
-                                    addItem(
-                                        MaterialAboutActionItem.Builder()
-                                            .icon(R.drawable.ic_baseline_running_with_errors_24)
-                                            .text(R.string.ignore_battery_optimizations)
-                                            .subText(R.string.ignore_battery_optimizations_sum)
-                                            .setOnClickAction {
-                                                requestIgnoreBatteryOptimizations.launch(
-                                                    Intent(
-                                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                                        "package:${app.packageName}".toUri()
-                                                    )
-                                                )
-                                            }
-                                            .build())
-                                }
-                            }
-                        }
-                        .build())
-                .addCard(
-                    MaterialAboutCard.Builder()
-                        .outline(false)
-                        .title(R.string.project)
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_baseline_sanitizer_24)
-                                .text(R.string.github)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://github.com/shixiaoheia/Nekobox-Next"
-
-                                    )
-                                }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_qu_shadowsocks_foreground)
-                                .text(R.string.telegram)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://t.me/MatsuriDayo"
-                                    )
-                                }
-                                .build())
-                        .build())
-                .build()
-
-        }
-
-        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-            super.onViewCreated(view, savedInstanceState)
-
-            view.findViewById<RecyclerView>(R.id.mal_recyclerview).apply {
-                overScrollMode = RecyclerView.OVER_SCROLL_NEVER
-                polishLiquidInteractiveTree()
+            val accent = LiquidGlass.accentColor(ctx)
+            val iconSize = LiquidGlass.dpPx(ctx, 22f)
+            val iconView = ImageView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                    marginEnd = LiquidGlass.dpPx(ctx, 14f)
+                }
+                ContextCompat.getDrawable(ctx, iconRes)?.let { d ->
+                    val wrapped = DrawableCompat.wrap(d).mutate()
+                    DrawableCompat.setTint(wrapped, accent)
+                    setImageDrawable(wrapped)
+                }
             }
+            row.addView(iconView)
+
+            val textBox = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textBox.addView(TextView(ctx).apply {
+                text = titleText
+                textSize = 14.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(LiquidGlass.inkPrimary(ctx))
+            })
+            if (!subtitleText.isNullOrBlank()) {
+                textBox.addView(TextView(ctx).apply {
+                    text = subtitleText
+                    textSize = 12f
+                    setTextColor(LiquidGlass.inkSecondary(ctx))
+                })
+            }
+            row.addView(textBox)
+            container.addView(row)
         }
 
-        fun checkUpdate(checkPreview: Boolean) {
-            runOnIoDispatcher {
-                try {
-                    val client = Libcore.newHttpClient().apply {
-                        modernTLS()
-                        trySocks5(DataStore.mixedPort)
-                    }
-                    val response = client.newRequest().apply {
-                        if (checkPreview) {
-                            setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases")
-                        } else {
-                            setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest")
-                        }
-                    }.execute()
-                    val body = Util.getStringBox(response.contentString).trim()
-                    val release = if (body.startsWith("[")) {
-                        org.json.JSONArray(body).getJSONObject(0)
-                    } else {
-                        JSONObject(body)
-                    }
-                    val releaseName = release.optString("name").ifBlank { release.optString("tag_name") }
-                    val releaseUrl = release.getString("html_url")
-                    var haveUpdate = releaseName.isNotBlank()
-                    haveUpdate = if (isPreview) {
-                        if (checkPreview) {
-                            haveUpdate && releaseName != BuildConfig.PRE_VERSION_NAME
-                        } else {
-                            // User: 1.3.9 pre-1.4.0 Stable: 1.3.9 -> No update
-                            haveUpdate && releaseName != BuildConfig.VERSION_NAME
-                        }
-                    } else {
-                        // User: 1.4.0 Preview: pre-1.4.0 -> No update
-                        // User: 1.4.0 Preview: pre-1.4.1 -> Update
-                        // User: 1.4.0 Stable: 1.4.0 -> No update
-                        // User: 1.4.0 Stable: 1.4.1 -> Update
-                        haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
-                    }
-                    runOnMainDispatcher {
-                        if (haveUpdate) {
-                            val context = requireContext()
-                            MaterialAlertDialogBuilder(context)
-                                .setTitle(R.string.update_dialog_title)
-                                .setMessage(
-                                    context.getString(
-                                        R.string.update_dialog_message,
-                                        SagerNet.appVersionNameForDisplay,
-                                        releaseName
-                                    )
-                                )
-                                .setPositiveButton(R.string.yes) { _, _ ->
-                                    val intent = Intent(Intent.ACTION_VIEW, releaseUrl.toUri())
-                                    context.startActivity(intent)
-                                }
-                                .setNegativeButton(R.string.no, null)
-                                .show()
-                        } else {
-                            Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    Logs.w(e)
-                    runOnMainDispatcher {
-                        Toast.makeText(app, e.readableMessage, Toast.LENGTH_SHORT).show()
-                    }
+        addActionRow(
+            R.drawable.ic_baseline_update_24,
+            getString(R.string.check_update_release),
+            "GitHub Releases"
+        ) { anchor ->
+            checkUpdate(false, anchor)
+        }
+
+        addActionRow(
+            R.drawable.ic_baseline_layers_24,
+            getString(R.string.check_update_preview),
+            "GitHub Pre-releases"
+        ) { anchor ->
+            checkUpdate(true, anchor)
+        }
+
+        addActionRow(
+            R.drawable.ic_baseline_sanitizer_24,
+            getString(R.string.github),
+            "github.com/shixiaoheia/Nekobox-Next"
+        ) {
+            ctx.launchCustomTab("https://github.com/shixiaoheia/Nekobox-Next")
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(app.packageName)) {
+                addActionRow(
+                    R.drawable.ic_baseline_running_with_errors_24,
+                    getString(R.string.ignore_battery_optimizations),
+                    getString(R.string.ignore_battery_optimizations_sum)
+                ) {
+                    requestIgnoreBatteryOptimizations.launch(
+                        Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            "package:${app.packageName}".toUri()
+                        )
+                    )
                 }
             }
         }
 
+        PackageCache.awaitLoadSync()
+        for ((_, pkg) in PackageCache.installedPluginPackages) {
+            try {
+                val pluginId = pkg.providers?.get(0)?.loadString(Plugins.METADATA_KEY_ID)
+                if (pluginId.isNullOrBlank()) continue
+                addActionRow(
+                    R.drawable.ic_baseline_nfc_24,
+                    getString(R.string.version_x, pluginId) + " (${Plugins.displayExeProvider(pkg.packageName)})",
+                    "v" + pkg.versionName
+                ) {
+                    startActivity(Intent().apply {
+                        action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                        data = Uri.fromParts("package", pkg.packageName, null)
+                    })
+                }
+            } catch (e: Exception) {
+                Logs.w(e)
+            }
+        }
     }
 
+    private fun checkUpdate(checkPreview: Boolean, anchor: View) {
+        runOnIoDispatcher {
+            try {
+                val client = Libcore.newHttpClient().apply {
+                    modernTLS()
+                    trySocks5(DataStore.mixedPort)
+                }
+                val response = client.newRequest().apply {
+                    if (checkPreview) {
+                        setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases")
+                    } else {
+                        setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest")
+                    }
+                }.execute()
+                val body = Util.getStringBox(response.contentString).trim()
+                val release = if (body.startsWith("[")) {
+                    JSONArray(body).getJSONObject(0)
+                } else {
+                    JSONObject(body)
+                }
+                val releaseName = release.optString("name").ifBlank { release.optString("tag_name") }
+                val releaseUrl = release.getString("html_url")
+                var haveUpdate = releaseName.isNotBlank()
+                haveUpdate = if (isPreview) {
+                    if (checkPreview) {
+                        haveUpdate && releaseName != BuildConfig.PRE_VERSION_NAME
+                    } else {
+                        haveUpdate && releaseName != BuildConfig.VERSION_NAME
+                    }
+                } else {
+                    haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
+                }
+                runOnMainDispatcher {
+                    val context = context ?: return@runOnMainDispatcher
+                    if (haveUpdate) {
+                        MaterialAlertDialogBuilder(context)
+                            .setTitle(R.string.update_dialog_title)
+                            .setMessage(
+                                context.getString(
+                                    R.string.update_dialog_message,
+                                    SagerNet.appVersionNameForDisplay,
+                                    releaseName
+                                )
+                            )
+                            .setPositiveButton(R.string.yes) { _, _ ->
+                                context.startActivity(Intent(Intent.ACTION_VIEW, releaseUrl.toUri()))
+                            }
+                            .setNegativeButton(R.string.no, null)
+                            .showLiquid(anchor)
+                    } else {
+                        Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                Logs.w(e)
+                runOnMainDispatcher {
+                    Toast.makeText(app, e.readableMessage, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 }

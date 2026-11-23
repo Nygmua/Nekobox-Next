@@ -9,6 +9,7 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceViewHolder
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 
 class MTUPreference
 @JvmOverloads constructor(
@@ -34,12 +35,12 @@ class MTUPreference
             MaterialAlertDialogBuilder(context).setTitle("MTU")
                 .setView(view)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    val mtu = view.text.toString().toInt()
+                    val mtu = view.text.toString().toIntOrNull() ?: return@setPositiveButton
                     if (mtu < 1000 || mtu > 10000) return@setPositiveButton
                     value = mtu.toString()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .showLiquid(itemView)
             true
         }
     }

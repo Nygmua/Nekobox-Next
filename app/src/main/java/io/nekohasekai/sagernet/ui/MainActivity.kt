@@ -50,8 +50,14 @@ import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidFloatingBar
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.attachLiquidDrawerMotion
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import android.view.ViewGroup
 import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
@@ -90,22 +96,49 @@ class MainActivity : ThemedActivity(),
             }
         }
 
-        binding.fab.attachJellyTouch(squashX = 0.89f, squashY = 0.87f, popVelocityX = 3.0f, popVelocityY = 3.4f)
+        binding.fab.attachJellyTouch(
+            squashX = 0.84f,
+            squashY = 0.80f,
+            popVelocityX = 4.0f,
+            popVelocityY = 4.8f,
+            tiltDegrees = 3.2f,
+            cornerRadiusDp = 22f
+        )
         binding.fab.setOnClickListener {
-            it.playJellyPop(1.1f)
+            it.playJellyPop(1.15f)
             if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(
                 null
             )
         }
         binding.stats.applyLiquidFloatingBar()
-        binding.stats.attachJellyTouch(squashX = 0.96f, squashY = 0.93f)
+        val baseDockBottom = LiquidGlass.dpPx(this, 14f)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.stats) { v, insets ->
+            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = baseDockBottom + navBottom
+            }
+            insets
+        }
+        binding.stats.attachJellyTouch(
+            squashX = 0.94f,
+            squashY = 0.90f,
+            popVelocityX = 3.2f,
+            popVelocityY = 3.8f,
+            tiltDegrees = 2.0f,
+            cornerRadiusDp = 28f
+        )
         binding.stats.setOnClickListener {
-            it.playJellyPop(0.75f)
+            it.playJellyPop(0.85f)
             if (DataStore.serviceState.connected) binding.stats.testConnection()
+        }
+        if (themeResId == R.style.Theme_SagerNet_Black) {
+            binding.drawerLayout.setBackgroundColor(android.graphics.Color.BLACK)
+            binding.coordinator.setBackgroundColor(android.graphics.Color.BLACK)
         }
         binding.drawerLayout.attachLiquidDrawerMotion(binding.coordinator, navigation)
 
         setContentView(binding.root)
+        ViewCompat.requestApplyInsets(binding.stats)
         changeState(BaseService.State.Idle)
         connection.connect(this, this)
         DataStore.configurationStore.registerChangeListener(this)
@@ -134,14 +167,13 @@ class MainActivity : ThemedActivity(),
                 .setTitle(BuildConfig.PRE_VERSION_NAME)
                 .setMessage(R.string.preview_version_hint)
                 .setPositiveButton(android.R.string.ok, null)
-                .show()
+                .showLiquid()
         }
     }
 
     fun refreshNavMenu(clashApi: Boolean) {
         if (::navigation.isInitialized) {
             navigation.menu.findItem(R.id.nav_traffic)?.isVisible = clashApi
-            navigation.menu.findItem(R.id.nav_tuiguang)?.isVisible = !isPlay
         }
     }
 
@@ -213,7 +245,7 @@ class MainActivity : ThemedActivity(),
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .showLiquid()
 
         }
 
@@ -243,7 +275,7 @@ class MainActivity : ThemedActivity(),
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .showLiquid()
         }
 
     }
@@ -281,10 +313,7 @@ class MainActivity : ThemedActivity(),
                 showDownloadDialog(pluginEntity)
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .setNeutralButton(R.string.action_learn_more) { _, _ ->
-                launchCustomTab("https://matsuridayo.github.io/nb4a-plugin/")
-            }
-            .show()
+            .showLiquid()
     }
 
     private fun showDownloadDialog(pluginEntry: PluginEntry) {
@@ -313,7 +342,7 @@ class MainActivity : ThemedActivity(),
                     downloadIndex -> launchCustomTab(pluginEntry.downloadSource.downloadLink)
                 }
             }
-            .show()
+            .showLiquid()
     }
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
@@ -358,20 +387,11 @@ class MainActivity : ThemedActivity(),
             R.id.nav_traffic -> displayFragment(WebviewFragment())
             R.id.nav_tools -> displayFragment(ToolsFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
-            R.id.nav_faq -> {
-                launchCustomTab("https://matsuridayo.github.io/")
-                return false
-            }
-
             R.id.nav_about -> displayFragment(AboutFragment())
-            R.id.nav_tuiguang -> {
-                launchCustomTab("https://neko-box.pages.dev/喵")
-                return false
-            }
 
             else -> return false
         }
-        navigation.menu.findItem(id).isChecked = true
+        navigation.menu.findItem(id)?.isChecked = true
         return true
     }
 
