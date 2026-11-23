@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_ui">Classic appearance</string>
+    <string name="classic_ui_summary">Use the original NekoBox style with the current features</string>
+    <string name="meta_auto_routing">Meta automatic routing</string>
+    <string name="meta_auto_routing_summary">Route local and mainland China traffic directly and use the selected proxy for other traffic. Rules refresh while the VPN is connected.</string>
+    <string name="edit_proxy_apps">Choose apps</string>
+    <string name="core_updates">Core updates</string>
+    <string name="core_updates_summary">Check sing-box, Xray and Mihomo versions and download a compatible update</string>
+    <string name="core_updates_checking">Checking core versions…</string>
+    <string name="core_updates_unavailable">Unavailable</string>
+    <string name="core_updates_version_line">%1$s · installed %2$s · upstream %3$s · release %4$s</string>
+    <string name="core_updates_install_note">The cores update together when you install the compatible APK. Android checks the APK signature.</string>
+    <string name="core_updates_no_compatible_package">No compatible APK with newer cores is currently available.</string>
+    <string name="core_updates_download">Download update</string>
+    <string name="core_updates_open_failed">Could not open the update link</string>
+    <string name="meta_rules_status">Meta routing diagnostics</string>
+    <string name="meta_rules_status_summary">Latest route match and rule update time</string>
+    <string name="meta_rules_last_update">Last successful rule update · %1$s</string>
+    <string name="meta_rules_bundled">Using bundled rules</string>
+    <string name="meta_rules_revision">Rule revision · %1$s</string>
+    <string name="meta_rules_no_match">Connect the VPN and use an app to see its latest automatic route.</string>
+    <string name="meta_rules_direct">Direct</string>
+    <string name="meta_rules_proxy">Proxy</string>
+    <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
+    <string name="meta_rules_refresh_view">Refresh status</string>
+</resources>

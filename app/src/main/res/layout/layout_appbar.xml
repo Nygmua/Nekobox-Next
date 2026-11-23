@@ -15,11 +15,11 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:background="@drawable/bg_liquid_glass_card"
+        android:layout_height="?attr/appToolbarHeight"
+        android:background="?attr/appCardBackground"
         android:theme="@style/ThemeOverlay.AppCompat.DayNight.ActionBar"
         android:touchscreenBlocksFocus="false"
         app:popupTheme="@style/ThemeOverlay.SagerNet.LiquidPopup"
         app:title="@string/app_name"
-        app:titleTextColor="@color/liquid_ink_primary" />
+        app:titleTextColor="?attr/appTextPrimary" />
 </com.google.android.material.appbar.AppBarLayout>

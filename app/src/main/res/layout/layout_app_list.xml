@@ -24,13 +24,13 @@
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:background="@drawable/bg_liquid_glass_card"
+                android:background="?attr/appCardBackground"
                 android:theme="@style/ThemeOverlay.AppCompat.DayNight.ActionBar"
                 android:touchscreenBlocksFocus="false"
                 app:layout_collapseMode="pin"
                 app:popupTheme="@style/ThemeOverlay.SagerNet.LiquidPopup"
                 app:title="@string/app_name"
-                app:titleTextColor="@color/liquid_ink_primary" />
+                app:titleTextColor="?attr/appTextPrimary" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -97,8 +97,8 @@
                                     android:importantForAutofill="no"
                                     android:inputType="text"
                                     android:singleLine="true"
-                                    android:textColor="@color/liquid_ink_primary"
-                                    android:textColorHint="@color/liquid_ink_secondary"
+                                    android:textColor="?attr/appTextPrimary"
+                                    android:textColorHint="?attr/appTextSecondary"
                                     android:textSize="14.5sp" />
 
                                 <ImageView

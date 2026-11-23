@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -7,11 +8,14 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.core.app.ActivityCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
@@ -20,11 +24,21 @@ import android.graphics.drawable.ColorDrawable
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.utils.Theme
+import io.nekohasekai.sagernet.utils.CoreUpdates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
 import moe.matsuri.nb4a.ui.*
 
-class SettingsPreferenceFragment : PreferenceFragmentCompat() {
+class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
     private lateinit var isProxyApps: SwitchPreference
+    private lateinit var metaAutoRouting: SwitchPreference
+    private lateinit var editProxyApps: Preference
 
     private lateinit var globalCustomConfig: EditConfigPreference
 
@@ -34,8 +48,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        setDivider(ColorDrawable(Color.TRANSPARENT))
-        setDividerHeight(0)
+        if (!DataStore.classicUi) {
+            setDivider(ColorDrawable(Color.TRANSPARENT))
+            setDividerHeight(0)
+        }
         listView.layoutManager = FixedLinearLayoutManager(listView)
         listView.applyLiquidPreferenceStyle()
     }
@@ -125,11 +141,14 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         if (Build.VERSION.SDK_INT < 28) {
             metedNetwork.remove()
         }
-        isProxyApps = findPreference(Key.PROXY_APPS)!!
-        isProxyApps.setOnPreferenceChangeListener { _, newValue ->
-            startActivity(Intent(activity, AppManagerActivity::class.java))
-            if (newValue as Boolean) DataStore.dirty = true
-            newValue
+        bindAppRouting()
+        findPreference<Preference>("metaRoutingStatus")!!.setOnPreferenceClickListener {
+            showMetaRoutingStatus()
+            true
+        }
+        findPreference<Preference>(Key.CORE_UPDATES)!!.setOnPreferenceClickListener {
+            checkCoreUpdates(it)
+            true
         }
 
         val profileTrafficStatistics =
@@ -142,8 +161,9 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             true
         }
 
-        serviceMode.setOnPreferenceChangeListener { _, _ ->
+        serviceMode.setOnPreferenceChangeListener { _, value ->
             if (DataStore.serviceState.started) SagerNet.stopService()
+            refreshAppRouting(value == Key.MODE_VPN)
             true
         }
 
@@ -172,6 +192,17 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
 
         val liquidDialogBlur = findPreference<SwitchPreference>(Key.LIQUID_DIALOG_BLUR)!!
+        findPreference<SwitchPreference>(Key.CLASSIC_UI)!!.setOnPreferenceChangeListener { _, enabled ->
+            DataStore.classicUi = enabled as Boolean
+            ActivityCompat.recreate(requireActivity())
+            false
+        }
+        if (DataStore.classicUi) {
+            listOf(Key.LIQUID_JELLY_MODE, Key.LIQUID_DIALOG_BLUR, Key.LIQUID_AMBIENT_GLOW,
+                Key.LIQUID_SCROLL_EFFECT, Key.LIQUID_HAPTICS).forEach { key ->
+                findPreference<Preference>(key)?.isVisible = false
+            }
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             liquidDialogBlur.remove()
         }
@@ -234,7 +265,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         super.onResume()
 
         if (::isProxyApps.isInitialized) {
-            isProxyApps.isChecked = DataStore.proxyApps
+            refreshAppRouting()
         }
         if (::globalCustomConfig.isInitialized) {
             globalCustomConfig.notifyChanged()
@@ -244,6 +275,114 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             connectionTestConcurrentMenu.value = current.toString()
             connectionTestConcurrentMenu.summary =
                 getString(R.string.connection_test_concurrent_summary, current)
+        }
+    }
+
+    private fun bindAppRouting() {
+        isProxyApps = findPreference(Key.PROXY_APPS)!!
+        metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
+        editProxyApps = findPreference("editProxyApps")!!
+        isProxyApps.setOnPreferenceChangeListener { _, value ->
+            val enable = value as Boolean
+            DataStore.appRoutingMode = if (enable) AppRoutingMode.MANUAL else AppRoutingMode.OFF
+            refreshAppRouting()
+            if (enable) openAppList()
+            false
+        }
+        metaAutoRouting.setOnPreferenceChangeListener { _, value ->
+            DataStore.appRoutingMode = if (value as Boolean) AppRoutingMode.META else AppRoutingMode.OFF
+            refreshAppRouting()
+            false
+        }
+        editProxyApps.setOnPreferenceClickListener {
+            openAppList()
+            true
+        }
+        refreshAppRouting()
+    }
+
+    private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
+        val mode = DataStore.appRoutingMode
+        isProxyApps.isChecked = mode == AppRoutingMode.MANUAL
+        metaAutoRouting.isChecked = mode == AppRoutingMode.META
+        isProxyApps.isEnabled = vpn
+        metaAutoRouting.isEnabled = vpn
+        editProxyApps.isVisible = vpn && mode == AppRoutingMode.MANUAL
+    }
+
+    private fun openAppList() {
+        startActivity(Intent(requireContext(), AppManagerActivity::class.java))
+    }
+
+    private fun showMetaRoutingStatus() {
+        val service = (activity as? MainActivity)?.connection?.service
+        val cache = File(requireContext().filesDir, "mihomo-routing-rules.json")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (status, updatedAt) = withContext(Dispatchers.IO) {
+                val live = runCatching { JSONObject(service?.metaRoutingStatus.orEmpty()) }.getOrNull()
+                live to (live?.optLong("updated_at") ?: cache.lastModified())
+            }
+            val date = DateFormat.getDateTimeInstance()
+            val updated = if (updatedAt > 0) date.format(Date(updatedAt))
+                else getString(R.string.meta_rules_bundled)
+            val message = buildString {
+                appendLine(getString(R.string.meta_rules_last_update, updated))
+                status?.optString("revision")?.takeIf { it.isNotBlank() }?.let {
+                    appendLine(getString(R.string.meta_rules_revision, it.take(12)))
+                }
+                appendLine()
+                val match = status?.optJSONObject("decision")
+                if (match == null) {
+                    append(getString(R.string.meta_rules_no_match))
+                } else {
+                    val action = getString(if (match.optBoolean("direct")) R.string.meta_rules_direct
+                        else R.string.meta_rules_proxy)
+                    append(getString(R.string.meta_rules_match, match.optString("destination"),
+                        match.optString("rule"), action, date.format(Date(match.optLong("at")))))
+                }
+            }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.meta_rules_status)
+                .setMessage(message)
+                .setNeutralButton(R.string.meta_rules_refresh_view) { _, _ -> showMetaRoutingStatus() }
+                .setPositiveButton(android.R.string.ok, null)
+                .showLiquid(listView)
+        }
+    }
+
+    private fun checkCoreUpdates(pref: Preference) {
+        val summary = pref.summary
+        pref.isEnabled = false
+        pref.setSummary(R.string.core_updates_checking)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val report = withContext(Dispatchers.IO) { CoreUpdates.check() }
+                val unavailable = getString(R.string.core_updates_unavailable)
+                val message = report.cores.joinToString("\n") { core ->
+                    getString(R.string.core_updates_version_line, core.name,
+                        core.installed ?: unavailable, core.upstream ?: unavailable,
+                        core.release ?: unavailable)
+                } + "\n\n" + getString(
+                    if (report.apkUrl != null) R.string.core_updates_install_note
+                    else R.string.core_updates_no_compatible_package
+                )
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.core_updates)
+                    .setMessage(message)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .apply {
+                        report.apkUrl?.let { url ->
+                            setPositiveButton(R.string.core_updates_download) { _, _ ->
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                                    .onFailure { snackbar(R.string.core_updates_open_failed).show() }
+                            }
+                        }
+                    }
+                    .showLiquid(listView)
+            } finally {
+                pref.isEnabled = true
+                pref.summary = summary
+            }
         }
     }
 

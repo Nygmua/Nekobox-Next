@@ -29,7 +29,7 @@
                 android:layout_gravity="center"
                 android:text="@string/stun_attest_loading"
                 android:textAppearance="@style/AppearanceFoundation.Title"
-                android:textColor="@color/liquid_ink_primary" />
+                android:textColor="?attr/appTextPrimary" />
         </LinearLayout>
 
         <androidx.core.widget.NestedScrollView
@@ -67,7 +67,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/nat_stun_server_hint"
-                            android:textColor="@color/liquid_ink_primary"
+                            android:textColor="?attr/appTextPrimary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -82,7 +82,7 @@
                             android:paddingEnd="14dp"
                             android:singleLine="true"
                             android:text="stun.voipgate.com:3478"
-                            android:textColor="@color/liquid_ink_primary"
+                            android:textColor="?attr/appTextPrimary"
                             android:textSize="14sp" />
 
                     </LinearLayout>
@@ -107,7 +107,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/nat_result_hint"
-                            android:textColor="@color/liquid_ink_primary"
+                            android:textColor="?attr/appTextPrimary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -116,7 +116,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:textColor="@color/liquid_ink_secondary"
+                            android:textColor="?attr/appTextSecondary"
                             android:textIsSelectable="true"
                             android:textSize="13.5sp" />
 

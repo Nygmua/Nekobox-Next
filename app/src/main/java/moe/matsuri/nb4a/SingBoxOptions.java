@@ -4382,6 +4382,11 @@ public class SingBoxOptions {
 
     }
 
+    public static class Outbound_MihomoRoutingOptions extends Outbound {
+        public String proxy;
+        public String direct;
+    }
+
     public static class Outbound_SelectorOptions extends Outbound {
 
         public List<String> outbounds;

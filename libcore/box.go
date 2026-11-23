@@ -2,6 +2,7 @@ package libcore
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -184,6 +185,15 @@ func (b *BoxInstance) Wake() {
 	}
 }
 
+func (b *BoxInstance) MetaRoutingStatus() string {
+	b.access.Lock()
+	defer b.access.Unlock()
+	if b.state != 1 {
+		return ""
+	}
+	return mihomobridge.RoutingStatus(b.Outbound())
+}
+
 func (b *BoxInstance) SetAsMain() {
 	mainAccess.Lock()
 	defer mainAccess.Unlock()
@@ -202,17 +212,38 @@ func (b *BoxInstance) SetV2rayStats(outbounds string) {
 		Enabled:   true,
 		Outbounds: strings.Split(outbounds, "\n"),
 	})
-	b.Box.Router().AppendTracker(b.v2api)
+	b.Box.Router().AppendTracker(mihomobridge.TrackSelectedOutbound(b.v2api))
 }
 
 func (b *BoxInstance) QueryStats(tag, direct string) int64 {
 	b.access.Lock()
 	defer b.access.Unlock()
+	return b.queryStats(tag, direct)
+}
+
+// QueryTrafficStats returns little-endian uplink and downlink counts for each
+// newline-separated tag in request order, clearing the returned counters.
+func (b *BoxInstance) QueryTrafficStats(outbounds string) []byte {
+	b.access.Lock()
+	defer b.access.Unlock()
+	if b.v2api == nil || outbounds == "" {
+		return nil
+	}
+	tags := strings.Split(outbounds, "\n")
+	stats := make([]byte, 0, 16*len(tags))
+	for _, tag := range tags {
+		stats = binary.LittleEndian.AppendUint64(stats, uint64(b.queryStats(tag, "uplink")))
+		stats = binary.LittleEndian.AppendUint64(stats, uint64(b.queryStats(tag, "downlink")))
+	}
+	return stats
+}
+
+func (b *BoxInstance) queryStats(tag, direction string) int64 {
 	if b.v2api == nil {
 		return 0
 	}
 	stats, err := b.v2api.GetStats(context.Background(), &v2rayapi.GetStatsRequest{
-		Name:   fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct),
+		Name:   "outbound>>>" + tag + ">>>traffic>>>" + direction,
 		Reset_: true,
 	})
 	if err != nil {

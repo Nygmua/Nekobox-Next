@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui.profile
 
+import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
 import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.Intent
@@ -211,7 +212,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         return false
     }
 
-    class MyPreferenceFragmentCompat : PreferenceFragmentCompat() {
+    class MyPreferenceFragmentCompat : LiquidPreferenceFragment() {
 
         var activity: ProfileSettingsActivity<*>? = null
 

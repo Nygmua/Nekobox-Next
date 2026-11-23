@@ -2,6 +2,11 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <PreferenceCategory app:title="@string/general_settings">
+        <Preference
+            app:icon="@drawable/ic_baseline_update_24"
+            app:key="coreUpdates"
+            app:title="@string/core_updates"
+            app:summary="@string/core_updates_summary" />
         <SwitchPreference
             app:defaultValue="false"
             app:icon="@drawable/ic_communication_phonelink_ring"
@@ -99,6 +104,11 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/cag_interface_motion">
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="classicUi"
+            app:title="@string/classic_ui"
+            app:summary="@string/classic_ui_summary" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:defaultValue="2"
             app:entries="@array/liquid_jelly_mode_entries"
@@ -141,8 +151,23 @@
         <SwitchPreference
             app:icon="@drawable/ic_navigation_apps"
             app:key="proxyApps"
+            app:persistent="false"
             app:summary="@string/proxied_apps_summary"
             app:title="@string/proxied_apps" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_legend_toggle_24"
+            app:key="metaAutoRouting"
+            app:persistent="false"
+            app:title="@string/meta_auto_routing"
+            app:summary="@string/meta_auto_routing_summary" />
+        <Preference
+            app:key="metaRoutingStatus"
+            app:title="@string/meta_rules_status"
+            app:summary="@string/meta_rules_status_summary" />
+        <Preference
+            app:icon="@drawable/ic_navigation_apps"
+            app:key="editProxyApps"
+            app:title="@string/edit_proxy_apps" />
         <SwitchPreference
             app:icon="@drawable/ic_baseline_legend_toggle_24"
             app:key="bypassLan"

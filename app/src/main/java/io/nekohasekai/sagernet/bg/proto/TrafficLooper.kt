@@ -18,13 +18,18 @@ class TrafficLooper
 ) {
 
     private var job: Job? = null
+    private var trafficUpdater: TrafficUpdater? = null
     private val idMap = mutableMapOf<Long, TrafficUpdater.TrafficLooperData>() // id to 1 data
     private val tagMap = mutableMapOf<String, TrafficUpdater.TrafficLooperData>() // tag to 1 data
+    private val displayInterval = DataStore.speedInterval.toLong()
+    private val itemBypass = TrafficUpdater.TrafficLooperData(tag = TAG_BYPASS)
 
     suspend fun stop() {
-        job?.cancel()
+        job?.cancelAndJoin()
+        job = null
         // finally traffic post
         if (!DataStore.profileTrafficStatistics) return
+        synchronized(this) { trafficUpdater?.updateAll() }
         val traffic = mutableMapOf<Long, TrafficData>()
         data.proxy?.config?.trafficMap?.forEach { (_, ents) ->
             for (ent in ents) {
@@ -47,17 +52,45 @@ class TrafficLooper
         Logs.d("finally traffic post done")
     }
 
+    fun prepare(proxy: ProxyInstance) {
+        if (displayInterval <= 0) return
+        idMap[-1] = itemBypass
+        val tags = hashSetOf(TAG_PROXY, TAG_BYPASS)
+        proxy.config.trafficMap.forEach { (tag, ents) ->
+            tags.add(tag)
+            for (ent in ents) {
+                val item = TrafficUpdater.TrafficLooperData(
+                    tag = tag,
+                    rx = ent.rx,
+                    tx = ent.tx,
+                    rxBase = ent.rx,
+                    txBase = ent.tx,
+                    ignore = proxy.config.selectorGroupId >= 0L,
+                )
+                idMap[ent.id] = item
+                tagMap[tag] = item
+                Logs.d("traffic count $tag to ${ent.id}")
+            }
+        }
+        if (proxy.config.selectorGroupId >= 0L) selectMain(proxy.config.mainEntId)
+        trafficUpdater = TrafficUpdater(proxy.box::queryTrafficStats, idMap.values.toList())
+        proxy.box.setV2rayStats(tags.joinToString("\n"))
+    }
+
     fun start() {
-        job = sc.launch { loop() }
+        if (trafficUpdater != null) job = sc.launch(Dispatchers.Default) { loop() }
     }
 
     var selectorNowId = -114514L
     var selectorNowFakeTag = ""
 
+    @Synchronized
     fun selectMain(id: Long) {
         Logs.d("select traffic count $TAG_PROXY to $id, old id is $selectorNowId")
         val oldData = idMap[selectorNowId]
         val newData = idMap[id] ?: return
+        if (selectorNowId == id) return
+        trafficUpdater?.updateAll()
         oldData?.apply {
             tag = selectorNowFakeTag
             ignore = true
@@ -78,61 +111,16 @@ class TrafficLooper
             tag = TAG_PROXY
             ignore = false
         }
+        trafficUpdater?.updateTags()
     }
 
     private suspend fun loop() {
-        val delayMs = DataStore.speedInterval.toLong()
         val showDirectSpeed = DataStore.showDirectSpeed
         val profileTrafficStatistics = DataStore.profileTrafficStatistics
-        if (delayMs == 0L) return
 
-        var trafficUpdater: TrafficUpdater? = null
-        var proxy: ProxyInstance?
-
-        // for display
-        val itemBypass = TrafficUpdater.TrafficLooperData(tag = TAG_BYPASS)
-
-        while (sc.isActive) {
-            proxy = data.proxy
-            if (proxy == null) {
-                delay(delayMs)
-                continue
-            }
-
-            if (trafficUpdater == null) {
-                if (!proxy.isInitialized()) continue
-                idMap.clear()
-                idMap[-1] = itemBypass
-                //
-                val tags = hashSetOf(TAG_PROXY, TAG_BYPASS)
-                proxy.config.trafficMap.forEach { (tag, ents) ->
-                    tags.add(tag)
-                    for (ent in ents) {
-                        val item = TrafficUpdater.TrafficLooperData(
-                            tag = tag,
-                            rx = ent.rx,
-                            tx = ent.tx,
-                            rxBase = ent.rx,
-                            txBase = ent.tx,
-                            ignore = proxy.config.selectorGroupId >= 0L,
-                        )
-                        idMap[ent.id] = item
-                        tagMap[tag] = item
-                        Logs.d("traffic count $tag to ${ent.id}")
-                    }
-                }
-                if (proxy.config.selectorGroupId >= 0L) {
-                    selectMain(proxy.config.mainEntId)
-                }
-                //
-                trafficUpdater = TrafficUpdater(
-                    box = proxy.box, items = idMap.values.toList()
-                )
-                proxy.box.setV2rayStats(tags.joinToString("\n"))
-            }
-
-            trafficUpdater.updateAll()
-            if (!sc.isActive) return
+        while (currentCoroutineContext().isActive) {
+            synchronized(this) { trafficUpdater?.updateAll() }
+            if (!currentCoroutineContext().isActive) return
 
             // add all non-bypass to "main"
             var mainTxRate = 0L
@@ -181,7 +169,7 @@ class TrafficLooper
                 if (listenPostSpeed) postNotificationSpeedUpdate(speed)
             }
 
-            delay(delayMs)
+            delay(displayInterval)
         }
     }
 }

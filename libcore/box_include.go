@@ -28,6 +28,8 @@ func boxContext(ctx context.Context, localTransport LocalDNSTransport) context.C
 	hysteriapin.Register(outbounds)
 	xraybridge.Register(outbounds)
 	mihomobridge.Register(outbounds)
+	mihomobridge.RegisterRouting(outbounds)
+	ctx = mihomobridge.WithRuleCache(ctx, internalAssetsPath)
 	dnsTransports := include.DNSTransportRegistry()
 	if localTransport != nil {
 		dns.RegisterTransport(dnsTransports, C.DNSTypeLocal, func(ctx context.Context, logger sblog.ContextLogger, tag string, options option.LocalDNSServerOptions) (adapter.DNSTransport, error) {

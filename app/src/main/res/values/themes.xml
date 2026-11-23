@@ -36,6 +36,14 @@
         <item name="chipStyle">@style/Widget.MaterialComponents.Chip.Choice.SagerNet</item>
 
         <item name="android:windowBackground">@drawable/bg_liquid_canvas</item>
+        <item name="appCanvasBackground">@drawable/bg_liquid_canvas</item>
+        <item name="appCardBackground">@drawable/bg_liquid_glass_card</item>
+        <item name="appControlBackground">@drawable/bg_liquid_squircle_btn</item>
+        <item name="appDrawerBackground">@drawable/bg_liquid_drawer</item>
+        <item name="appSelectionBackground">@drawable/bg_liquid_selected_pill</item>
+        <item name="appTextPrimary">@color/liquid_ink_primary</item>
+        <item name="appTextSecondary">@color/liquid_ink_secondary</item>
+        <item name="appToolbarHeight">52dp</item>
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.SagerNet.LiquidSmall</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.SagerNet.LiquidMedium</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.SagerNet.LiquidLarge</item>
@@ -60,6 +68,14 @@
     </style>
 
     <style name="Theme.SagerNet.Dialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="appCanvasBackground">@drawable/bg_liquid_canvas</item>
+        <item name="appCardBackground">@drawable/bg_liquid_glass_card</item>
+        <item name="appControlBackground">@drawable/bg_liquid_squircle_btn</item>
+        <item name="appDrawerBackground">@drawable/bg_liquid_drawer</item>
+        <item name="appSelectionBackground">@drawable/bg_liquid_selected_pill</item>
+        <item name="appTextPrimary">@color/liquid_ink_primary</item>
+        <item name="appTextSecondary">@color/liquid_ink_secondary</item>
+        <item name="appToolbarHeight">52dp</item>
         <item name="actionBarStyle">@style/Widget.MaterialComponents.ActionBar.Solid</item>
         <item name="actionModeCloseDrawable">@drawable/ic_navigation_close</item>
         <item name="colorButtonNormal">?colorAccent</item>
@@ -111,6 +127,26 @@
 
         <item name="windowFixedHeightMajor" type="dimen">95%</item>
 
+    </style>
+
+    <style name="ThemeOverlay.SagerNet.Classic" parent="">
+        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="appCanvasBackground">?attr/colorSurface</item>
+        <item name="appCardBackground">?attr/colorSurface</item>
+        <item name="appControlBackground">?attr/selectableItemBackgroundBorderless</item>
+        <item name="appDrawerBackground">?attr/colorSurface</item>
+        <item name="appSelectionBackground">?attr/colorMaterial100</item>
+        <item name="appTextPrimary">?android:attr/textColorPrimary</item>
+        <item name="appTextSecondary">?android:attr/textColorSecondary</item>
+        <item name="appToolbarHeight">?attr/actionBarSize</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MaterialComponents.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialComponents.MediumComponent</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.MaterialComponents.LargeComponent</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.AppCompat.Dialog.Alert</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="popupMenuStyle">@style/Widget.AppCompat.PopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.AppCompat.PopupMenu.Overflow</item>
     </style>
 
     <style name="AppearanceFoundation.Title" parent="TextAppearance.AppCompat.Title">

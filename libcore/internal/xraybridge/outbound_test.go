@@ -83,6 +83,10 @@ func TestXHTTPShareAndTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := client.Outbound().Default()
+	bridge := out.(*xrayOutbound)
+	if bridge.instance != nil {
+		t.Fatal("the Xray handler started before the first connection")
+	}
 	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -99,6 +103,9 @@ func TestXHTTPShareAndTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	response.Body.Close()
+	if bridge.instance == nil {
+		t.Fatal("the Xray handler did not start on demand")
+	}
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("HTTP through Xray: %d", response.StatusCode)
 	}

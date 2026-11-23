@@ -69,6 +69,22 @@
 
 ## 构建说明 / Build
 
+「设置 → 内核更新」对照三个内核的已安装版本、上游正式版本和本仓库正式版的依赖版本。检测到更新的兼容 APK 后，可按设备架构下载安装。三个内核随 APK 一起更新。
+
+「设置 → 界面与动效 → 怀旧界面」可切换原版的实色顶栏、平面设置列表和 Material 控件，当前功能仍在同一套页面中。
+
+普通 VPN 配置在新安装时默认启用 Meta 自动分流。应用自定义路由优先，其余流量使用 Mihomo 匹配局域网和中国大陆的域名及 IP，再选择直连或当前节点。手动分应用代理和 Meta 自动分流互斥，已有手动列表可继续使用。内置 [MetaCubeX 官方 MRS 初始规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)，VPN 连接时每天通过当前节点检查并更新规则。下载或解析失败时继续使用上次成功的规则。
+
+「设置 → 路由设置 → Meta 分流诊断」显示最近一次自动分流命中的规则、直连或代理结果，以及上次成功更新规则的时间。VPN 当前会话的连接记录保存在服务内存中。
+
+普通 VPN 使用 sing-box 管理隧道，Xray 在第一个需要它的连接发起时才启动。屏幕关闭后，支持空闲清理的出站和 DNS 连接池会释放闲置连接；开启流量统计时每 30 秒或按更长的原设间隔采集一次，关闭统计时等屏幕点亮再刷新。到期的 Meta 规则下载在屏幕点亮后补跑。
+
+### GitHub 发布构建
+
+GitHub 发布变体使用历史安装包名 `moe.nb4a.debug`、固定证书和关闭调试的构建类型。版本号来自 `nb4a.properties`。构建时通过 `NEKOBOX_SIGNING_STORE`、`NEKOBOX_SIGNING_STORE_PASSWORD`、`NEKOBOX_SIGNING_KEY_ALIAS`、`NEKOBOX_SIGNING_KEY_PASSWORD` 指定私有签名文件与对应凭据，再运行 `:app:assembleOssDistribution`。GitHub Actions 读取 `APK_SIGNING_STORE_BASE64` 和对应的三个签名凭据 secrets。
+
+发布脚本核验四个 ABI、签名、包名、调试标记和递增的 `versionCode`，生成包含 APK SHA-256 的清单。正式发布使用 Release Build 工作流的 `publish` 开关。
+
 构建环境：Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1、NDK r28b。配置好 `ANDROID_HOME` 与 `ANDROID_NDK_HOME` 后：
 
 ```sh

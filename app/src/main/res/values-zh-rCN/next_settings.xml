@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_ui">怀旧界面</string>
+    <string name="classic_ui_summary">使用原版 NekoBox 风格，保留当前功能</string>
+    <string name="meta_auto_routing">Meta 自动分流</string>
+    <string name="meta_auto_routing_summary">局域网和中国大陆流量直连，其余流量走当前节点。连接 VPN 后自动更新规则。</string>
+    <string name="edit_proxy_apps">选择应用</string>
+    <string name="core_updates">内核更新</string>
+    <string name="core_updates_summary">检查 sing-box、Xray 和 Mihomo 版本并下载兼容更新</string>
+    <string name="core_updates_checking">正在检查内核版本…</string>
+    <string name="core_updates_unavailable">暂不可用</string>
+    <string name="core_updates_version_line">%1$s · 已安装 %2$s · 上游 %3$s · 正式包 %4$s</string>
+    <string name="core_updates_install_note">安装兼容的 APK 时会一起更新三个内核，Android 会校验 APK 签名。</string>
+    <string name="core_updates_no_compatible_package">当前没有包含更新内核的兼容 APK。</string>
+    <string name="core_updates_download">下载更新</string>
+    <string name="core_updates_open_failed">无法打开更新下载链接</string>
+    <string name="meta_rules_status">Meta 分流诊断</string>
+    <string name="meta_rules_status_summary">查看最近命中的规则和规则更新时间</string>
+    <string name="meta_rules_last_update">上次成功更新规则 · %1$s</string>
+    <string name="meta_rules_bundled">使用内置规则</string>
+    <string name="meta_rules_revision">规则版本 · %1$s</string>
+    <string name="meta_rules_no_match">连接 VPN 并打开一个应用后，可看到最近一次自动分流。</string>
+    <string name="meta_rules_direct">直连</string>
+    <string name="meta_rules_proxy">代理</string>
+    <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
+    <string name="meta_rules_refresh_view">刷新状态</string>
+</resources>

@@ -10,4 +10,12 @@
     <attr name="fabColorBackground" format="color" />
     <attr name="selectedColorPrimary" format="color" />
     <attr name="whiteOrTextPrimary" format="color" />
+    <attr name="appCanvasBackground" format="reference|color" />
+    <attr name="appCardBackground" format="reference|color" />
+    <attr name="appControlBackground" format="reference|color" />
+    <attr name="appDrawerBackground" format="reference|color" />
+    <attr name="appSelectionBackground" format="reference|color" />
+    <attr name="appTextPrimary" format="reference|color" />
+    <attr name="appTextSecondary" format="reference|color" />
+    <attr name="appToolbarHeight" format="dimension" />
 </resources>

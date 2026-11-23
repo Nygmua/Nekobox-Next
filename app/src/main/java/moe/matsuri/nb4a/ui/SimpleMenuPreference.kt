@@ -51,13 +51,17 @@ open class SimpleMenuPreference
         super.onBindViewHolder(holder)
         val mSpinner = holder.itemView.findViewById<Spinner>(R.id.spinner)
         mSpinner.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT
-        mSpinner.setPopupBackgroundDrawable(
-            LiquidGlass.createGlassDrawable(context, cornerRadiusDp = 22f, strong = true)
-        )
+        if (!LiquidGlass.isClassic()) {
+            mSpinner.setPopupBackgroundDrawable(
+                LiquidGlass.createGlassDrawable(context, cornerRadiusDp = 22f, strong = true)
+            )
+        }
     }
 
     override fun createAdapter(): ArrayAdapter<CharSequence?> {
-        mAdapter = SimpleMenuAdapter(getContext(), R.layout.simple_menu_dropdown_item)
+        val layout = if (LiquidGlass.isClassic()) android.R.layout.simple_spinner_dropdown_item
+            else R.layout.simple_menu_dropdown_item
+        mAdapter = SimpleMenuAdapter(getContext(), layout)
         return mAdapter
     }
 
@@ -76,6 +80,7 @@ open class SimpleMenuPreference
 
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view: View = super.getDropDownView(position, convertView, parent)
+            if (LiquidGlass.isClassic()) return view
             view.attachJellyTouch(squashX = 0.92f, squashY = 0.88f, cornerRadiusDp = 16f)
             if (position == currentPosition) {
                 val accent = LiquidGlass.accentColor(context)

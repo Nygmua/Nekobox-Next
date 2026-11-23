@@ -26,6 +26,10 @@ object Key {
     const val IPV6_MODE = "ipv6Mode"
 
     const val PROXY_APPS = "proxyApps"
+    const val APP_ROUTING_MODE = "appRoutingMode"
+    const val META_AUTO_ROUTING = "metaAutoRouting"
+    const val CLASSIC_UI = "classicUi"
+    const val CORE_UPDATES = "coreUpdates"
     const val BYPASS_MODE = "bypassMode"
     const val INDIVIDUAL = "individual"
     const val METERED_NETWORK = "meteredNetwork"

@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -17,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.doOnPreDraw
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -58,6 +60,30 @@ object LiquidMenuPopup {
         widthDp: Float = 232f,
     ): PopupWindow? {
         if (!anchor.isAttachedToWindow || items.isEmpty()) return null
+        if (LiquidGlass.isClassic()) {
+            fun addItems(menu: Menu, rows: List<LiquidMenuItem>) {
+                for (row in rows) {
+                    val children = row.children
+                    if (children.isNullOrEmpty()) {
+                        menu.add(row.title).apply {
+                            isCheckable = row.checked
+                            isChecked = row.checked
+                            setOnMenuItemClickListener {
+                                row.onClick?.invoke()
+                                true
+                            }
+                        }
+                    } else {
+                        addItems(menu.addSubMenu(row.title), children)
+                    }
+                }
+            }
+            PopupMenu(context, anchor, Gravity.END).apply {
+                addItems(menu, items)
+                show()
+            }
+            return null
+        }
         LiquidOrigin.capture(anchor)
         anchor.playJellyPop(0.88f)
         anchor.performSubtleHaptic()

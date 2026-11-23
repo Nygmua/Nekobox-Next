@@ -147,7 +147,20 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var ipv6Mode by configurationStore.stringToInt(Key.IPV6_MODE) { IPv6Mode.DISABLE }
 
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
-    var proxyApps by configurationStore.boolean(Key.PROXY_APPS)
+    var appRoutingMode: AppRoutingMode
+        get() = AppRoutingMode.restore(
+            configurationStore.getString(Key.APP_ROUTING_MODE),
+            configurationStore.getBoolean(Key.PROXY_APPS)
+        )
+        set(value) {
+            if (value != appRoutingMode) configurationStore.putString(Key.APP_ROUTING_MODE, value.name)
+        }
+    var proxyApps: Boolean
+        get() = appRoutingMode == AppRoutingMode.MANUAL
+        set(value) {
+            if (value) appRoutingMode = AppRoutingMode.MANUAL
+            else if (proxyApps) appRoutingMode = AppRoutingMode.OFF
+        }
     var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
     var individual by configurationStore.string(Key.INDIVIDUAL)
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
@@ -165,6 +178,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var yacdURL by configurationStore.string(Key.YACD_URL) { "http://127.0.0.1:9090/ui" }
 
     // Liquid Glass & Motion
+    var classicUi by configurationStore.boolean(Key.CLASSIC_UI)
     var liquidJellyMode by configurationStore.stringToInt(Key.LIQUID_JELLY_MODE) { 2 }
     var liquidDialogBlur by configurationStore.boolean(Key.LIQUID_DIALOG_BLUR) { true }
     var liquidHaptics by configurationStore.boolean(Key.LIQUID_HAPTICS) { true }

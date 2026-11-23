@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.utils
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
@@ -35,10 +36,16 @@ object Theme {
 
     fun apply(context: Context) {
         context.setTheme(getTheme())
+        if (context is Activity && DataStore.classicUi) {
+            context.theme.applyStyle(R.style.ThemeOverlay_SagerNet_Classic, true)
+        }
     }
 
     fun applyDialog(context: Context) {
         context.setTheme(getDialogTheme())
+        if (DataStore.classicUi) {
+            context.theme.applyStyle(R.style.ThemeOverlay_SagerNet_Classic, true)
+        }
     }
 
     fun getTheme(): Int {

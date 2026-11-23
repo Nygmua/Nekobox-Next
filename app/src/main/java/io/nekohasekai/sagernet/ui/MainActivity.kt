@@ -111,7 +111,14 @@ class MainActivity : ThemedActivity(),
             )
         }
         binding.stats.applyLiquidFloatingBar()
-        val baseDockBottom = LiquidGlass.dpPx(this, 14f)
+        val classic = LiquidGlass.isClassic()
+        val baseDockBottom = LiquidGlass.dpPx(this, if (classic) 0f else 14f)
+        if (classic) {
+            binding.stats.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = 0
+                marginEnd = 0
+            }
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.stats) { v, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
@@ -362,12 +369,12 @@ class MainActivity : ThemedActivity(),
             binding.fab.hide()
         }
         supportFragmentManager.beginTransaction()
-            .setCustomAnimations(
-                R.anim.liquid_page_enter,
-                R.anim.liquid_page_exit,
-                R.anim.liquid_page_enter,
-                R.anim.liquid_page_exit
-            )
+            .apply {
+                if (!LiquidGlass.isClassic()) setCustomAnimations(
+                    R.anim.liquid_page_enter, R.anim.liquid_page_exit,
+                    R.anim.liquid_page_enter, R.anim.liquid_page_exit
+                )
+            }
             .replace(R.id.fragment_holder, fragment)
             .commitAllowingStateLoss()
         binding.drawerLayout.closeDrawers()
@@ -463,7 +470,7 @@ class MainActivity : ThemedActivity(),
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         when (key) {
             Key.SERVICE_MODE -> onBinderDied()
-            Key.PROXY_APPS, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
+            Key.APP_ROUTING_MODE, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
                 if (DataStore.serviceState.canStop) {
                     snackbar(getString(R.string.need_reload)).setAction(R.string.apply) {
                         SagerNet.reloadService()

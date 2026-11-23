@@ -101,7 +101,7 @@ abstract class ThemedActivity : AppCompatActivity {
         }
         val dark = LiquidGlass.isDark(this) || themeResId == R.style.Theme_SagerNet_Black
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !dark
+            isAppearanceLightStatusBars = !dark && !LiquidGlass.isClassic()
             isAppearanceLightNavigationBars = !dark
         }
         window.setBackgroundDrawable(LiquidGlass.createAmbientCanvas(this))

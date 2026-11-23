@@ -1,8 +1,13 @@
 package io.nekohasekai.sagernet.bg.proto
 
+import android.os.SystemClock
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 class TrafficUpdater(
-    private val box: libcore.BoxInstance,
-    val items: List<TrafficLooperData>, // contain "bypass"
+    private val queryStats: (String) -> ByteArray?,
+    private val items: List<TrafficLooperData>,
+    private val elapsedTime: () -> Long = SystemClock::elapsedRealtime,
 ) {
 
     class TrafficLooperData(
@@ -14,57 +19,42 @@ class TrafficUpdater(
         var rxBase: Long = 0,
         var txRate: Long = 0,
         var rxRate: Long = 0,
-        var lastUpdate: Long = 0,
         var ignore: Boolean = false,
     )
 
-    private fun updateOne(item: TrafficLooperData): TrafficLooperData {
-        // last update
-        val now = System.currentTimeMillis()
-        val interval = now - item.lastUpdate
-        item.lastUpdate = now
-        if (interval <= 0) return item.apply {
-            rxRate = 0
-            txRate = 0
-        }
+    private var lastUpdate = elapsedTime()
+    private var activeTags = ""
+    private var activeItems: Collection<List<TrafficLooperData>> = emptyList()
 
-        // query
-        val tx = box.queryStats(item.tag, "uplink")
-        val rx = box.queryStats(item.tag, "downlink")
-
-        // add diff
-        item.rx += rx
-        item.tx += tx
-        item.rxRate = rx * 1000 / interval
-        item.txRate = tx * 1000 / interval
-
-        // return diff
-        return TrafficLooperData(
-            tag = item.tag,
-            rx = rx,
-            tx = tx,
-            rxRate = item.rxRate,
-            txRate = item.txRate,
-        )
+    init {
+        updateTags()
     }
 
-    suspend fun updateAll() {
-        val updated = mutableMapOf<String, TrafficLooperData>() // diffs
-        items.forEach { item ->
-            if (item.ignore) return@forEach
-            var diff = updated[item.tag]
-            // query a tag only once
-            if (diff == null) {
-                diff = updateOne(item)
-                updated[item.tag] = diff
-            } else {
-                item.rx += diff.rx
-                item.tx += diff.tx
-                item.rxRate = diff.rxRate
-                item.txRate = diff.txRate
+    fun updateTags() {
+        val groups = items.filterNot { it.ignore }.groupBy { it.tag }
+        activeTags = groups.keys.joinToString("\n")
+        activeItems = groups.values
+    }
+
+    fun updateAll() {
+        if (activeItems.isEmpty()) return
+        val data = queryStats(activeTags) ?: return
+        if (data.size != activeItems.size * 2 * Long.SIZE_BYTES) return
+        val totals = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+        val now = elapsedTime()
+        val interval = now - lastUpdate
+        lastUpdate = now
+        for (group in activeItems) {
+            val tx = totals.long
+            val rx = totals.long
+            val txRate = if (interval > 0) tx * 1000 / interval else 0L
+            val rxRate = if (interval > 0) rx * 1000 / interval else 0L
+            for (item in group) {
+                item.tx += tx
+                item.rx += rx
+                item.txRate = txRate
+                item.rxRate = rxRate
             }
         }
-//        Logs.d(JavaUtil.gson.toJson(items))
-//        Logs.d(JavaUtil.gson.toJson(updated))
     }
 }

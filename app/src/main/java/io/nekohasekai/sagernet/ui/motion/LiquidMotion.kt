@@ -33,6 +33,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayout
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidCompactScrollbar
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -59,7 +60,8 @@ object LiquidMotion {
     private val TAG_SCROLL_ATTACHED = R.id.liquid_tag_scroll_attached
     private val TAG_LEFT_ICON = R.id.liquid_tag_left_icon_target
 
-    private fun jellyMode(): Int = runCatching { DataStore.liquidJellyMode }.getOrDefault(2)
+    private fun jellyMode(): Int = if (LiquidGlass.isClassic()) 0
+        else runCatching { DataStore.liquidJellyMode }.getOrDefault(2)
 
     fun jellyIntensity(): Float = when (jellyMode()) {
         0 -> 0f
@@ -68,9 +70,11 @@ object LiquidMotion {
         else -> 1f
     }
 
-    fun isHapticsEnabled(): Boolean = runCatching { DataStore.liquidHaptics }.getOrDefault(true)
+    fun isHapticsEnabled(): Boolean = !LiquidGlass.isClassic() &&
+        runCatching { DataStore.liquidHaptics }.getOrDefault(true)
 
-    fun isScrollEffectEnabled(): Boolean = runCatching { DataStore.liquidScrollEffect }.getOrDefault(true)
+    fun isScrollEffectEnabled(): Boolean = !LiquidGlass.isClassic() &&
+        runCatching { DataStore.liquidScrollEffect }.getOrDefault(true)
 
     fun areAnimationsEnabled(): Boolean {
         if (jellyMode() == 0) return false

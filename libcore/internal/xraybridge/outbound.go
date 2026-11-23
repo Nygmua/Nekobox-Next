@@ -63,7 +63,9 @@ type xrayOutbound struct {
 	outbound.Adapter
 	config   *core.OutboundHandlerConfig
 	dialers  profileDialers
-	instance atomic.Pointer[core.Instance]
+	mu       sync.Mutex
+	started  bool
+	instance *core.Instance
 }
 
 func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options Options) (adapter.Outbound, error) {
@@ -131,19 +133,38 @@ func (o *xrayOutbound) Start(stage adapter.StartStage, _ *adapter.Scope) error {
 	if stage != adapter.StartStateStart {
 		return nil
 	}
-	instance, err := runtime()
-	if err != nil {
-		return err
-	}
-	if err := core.AddOutboundHandler(instance, o.config); err != nil {
-		return errors.Join(err, removeHandler(instance, o.config.Tag))
-	}
-	o.instance.Store(instance)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.started = true
 	return nil
 }
 
+func (o *xrayOutbound) activeInstance() (*core.Instance, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.started {
+		return nil, net.ErrClosed
+	}
+	if o.instance != nil {
+		return o.instance, nil
+	}
+	instance, err := runtime()
+	if err != nil {
+		return nil, err
+	}
+	if err := core.AddOutboundHandler(instance, o.config); err != nil {
+		return nil, errors.Join(err, removeHandler(instance, o.config.Tag))
+	}
+	o.instance = instance
+	return instance, nil
+}
+
 func (o *xrayOutbound) Close() error {
-	instance := o.instance.Swap(nil)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.started = false
+	instance := o.instance
+	o.instance = nil
 	if instance == nil {
 		return nil
 	}
@@ -160,10 +181,6 @@ func removeHandler(instance *core.Instance, tag string) error {
 }
 
 func (o *xrayOutbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
-	instance := o.instance.Load()
-	if instance == nil {
-		return nil, net.ErrClosed
-	}
 	address := xnet.ParseAddress(destination.AddrString())
 	port := xnet.Port(destination.Port)
 	var target xnet.Destination
@@ -174,6 +191,13 @@ func (o *xrayOutbound) DialContext(ctx context.Context, network string, destinat
 		target = xnet.UDPDestination(address, port)
 	default:
 		return nil, fmt.Errorf("unsupported Xray network %q", network)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	instance, err := o.activeInstance()
+	if err != nil {
+		return nil, err
 	}
 	ctx = session.SetForcedOutboundTagToContext(ctx, o.config.Tag)
 	ctx = context.WithValue(ctx, dialersKey{}, o.dialers)

@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.fmt
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.VpnService
+import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
@@ -137,6 +138,7 @@ fun buildConfig(
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
     val isVPN = DataStore.serviceMode == Key.MODE_VPN
+    val useMetaRouting = isVPN && !forTest && !forExport && DataStore.appRoutingMode == AppRoutingMode.META
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
     val remoteDns = DataStore.remoteDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
@@ -211,7 +213,7 @@ fun buildConfig(
                 endpoint_independent_nat = true
                 mtu = DataStore.mtu
                 domain_strategy = genDomainStrategy(DataStore.resolveDestination)
-                sniff = needSniff
+                sniff = useMetaRouting || needSniff
                 sniff_override_destination = needSniffOverride
                 when (ipv6Mode) {
                     IPv6Mode.DISABLE -> {
@@ -470,7 +472,7 @@ fun buildConfig(
         }
 
         // build outbounds
-        if (buildSelector) {
+        val defaultProxyTag = if (buildSelector) {
             val list = group.id.let { SagerDatabase.proxyDao.getByGroup(it) }
             list.forEach {
                 tagMap[it.id] = buildChain(it.id, it)
@@ -481,6 +483,7 @@ fun buildConfig(
                 default_ = tagMap[proxy.id]
                 outbounds = tagMap.values.toList()
             })
+            TAG_PROXY
         } else {
             buildChain(0, proxy)
         }
@@ -762,6 +765,19 @@ fun buildConfig(
             }
         }
 
+        if (useMetaRouting) {
+            val metaTag = "meta-auto"
+            outbounds.add(Outbound_MihomoRoutingOptions().apply {
+                type = "mihomo-routing"
+                tag = metaTag
+                this.proxy = defaultProxyTag
+                direct = TAG_BYPASS
+            })
+            route.rules.add(Rule_DefaultOptions().apply {
+                inbound = listOf("tun-in")
+                outbound = metaTag
+            })
+        }
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {
         val configMap = it.asMap()

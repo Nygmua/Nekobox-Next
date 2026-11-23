@@ -6,11 +6,17 @@ on:
         description: "Release Tag"
         required: true
       publish:
-        description: "Publish: If want ignore"
-        required: false
+        description: "Publish verified APKs to GitHub Releases"
+        type: boolean
+        default: false
       play:
         description: "Play: If want ignore"
         required: false
+permissions:
+  contents: read
+concurrency:
+  group: github-android-release
+  cancel-in-progress: false
 jobs:
   libcore:
     name: Native Build (LibCore)
@@ -67,39 +73,64 @@ jobs:
       - name: Gradle Build
         env:
           BUILD_PLUGIN: none
+          APK_SIGNING_STORE_BASE64: ${{ secrets.APK_SIGNING_STORE_BASE64 }}
+          NEKOBOX_SIGNING_STORE_PASSWORD: ${{ secrets.NEKOBOX_SIGNING_STORE_PASSWORD }}
+          NEKOBOX_SIGNING_KEY_ALIAS: ${{ secrets.NEKOBOX_SIGNING_KEY_ALIAS }}
+          NEKOBOX_SIGNING_KEY_PASSWORD: ${{ secrets.NEKOBOX_SIGNING_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          umask 077
+          test -n "$APK_SIGNING_STORE_BASE64"
+          export NEKOBOX_SIGNING_STORE="$RUNNER_TEMP/nekobox-github-signing"
+          trap 'rm -f -- "$NEKOBOX_SIGNING_STORE"' EXIT
+          printf '%s' "$APK_SIGNING_STORE_BASE64" | base64 -d > "$NEKOBOX_SIGNING_STORE"
+          unset APK_SIGNING_STORE_BASE64
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
-          export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           ./run init action gradle
-          ./gradlew app:assembleOssRelease
-          APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk')
-          APK=$(dirname $APK)
-          echo "APK=$APK" >> $GITHUB_ENV
+          ./gradlew --no-daemon :app:testOssDebugUnitTest :app:assembleOssDistribution
+          apk_dir=app/build/outputs/apk/oss/distribution
+          python3 buildScript/verify_github_apks.py "$apk_dir" \
+            --build-tools "$ANDROID_HOME/build-tools/35.0.1" --commit "$GITHUB_SHA"
+          echo "APK=$apk_dir" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: APKs
           path: ${{ env.APK }}
   publish:
     name: Publish Release
-    if: github.event.inputs.publish != 'y'
+    if: inputs.publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     needs: build
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Donwload Artifacts
+      - name: Download Artifacts
         uses: actions/download-artifact@v4
         with:
           name: APKs
           path: artifacts
+      - name: Install Android build tools
+        run: sdkmanager 'build-tools;35.0.1'
       - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
-          wget -O ghr.tar.gz https://github.com/tcnksm/ghr/releases/download/v0.13.0/ghr_v0.13.0_linux_amd64.tar.gz
-          tar -xvf ghr.tar.gz
-          mv ghr*linux_amd64/ghr .
-          mkdir apks
-          find artifacts -name "*.apk" -exec cp {} apks \;
-          ./ghr -delete -t "${{ github.token }}" -n "${{ github.event.inputs.tag }}" "${{ github.event.inputs.tag }}" apks
+          set -euo pipefail
+          [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+          [[ -z "$(git ls-remote --tags origin "refs/tags/$TAG")" ]]
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          gh release download "$previous" --pattern '*arm64-v8a*.apk' --dir "$RUNNER_TEMP/previous-apk"
+          previous_args=()
+          for apk in "$RUNNER_TEMP"/previous-apk/*.apk; do previous_args+=(--previous-apk "$apk"); done
+          python3 buildScript/verify_github_apks.py artifacts \
+            --build-tools "$ANDROID_HOME/build-tools/35.0.1" --commit "$GITHUB_SHA" "${previous_args[@]}"
+          manifest=artifacts/release-manifest.json
+          gh release create "$TAG" artifacts/*.apk "$manifest" --target "$GITHUB_SHA" --title "$TAG" --draft --generate-notes
+          test "$(gh release view "$TAG" --json targetCommitish --jq '.targetCommitish')" = "$GITHUB_SHA"
+          gh release edit "$TAG" --draft=false --latest
   play:
     name: Build Play Bundle
     if: github.event.inputs.play != 'y'
@@ -133,7 +164,7 @@ jobs:
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           ./run init action gradle
           ./gradlew bundlePlayRelease
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
           name: AAB
           path: app/build/outputs/bundle/playRelease/app-play-release.aab

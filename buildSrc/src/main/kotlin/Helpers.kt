@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.gradle.AbstractAppExtension
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import org.gradle.api.JavaVersion
@@ -166,6 +167,29 @@ fun Project.setupApp() {
             }
         }
 
+        val signingValues = listOf(
+            "NEKOBOX_SIGNING_STORE", "NEKOBOX_SIGNING_STORE_PASSWORD",
+            "NEKOBOX_SIGNING_KEY_ALIAS", "NEKOBOX_SIGNING_KEY_PASSWORD"
+        ).map { System.getenv(it) }
+        val githubSigning = if (signingValues.all { it.isNullOrBlank() }) {
+            null
+        } else {
+            require(signingValues.none { it.isNullOrBlank() }) { "Incomplete Nekobox-Next signing configuration" }
+            signingConfigs.create("githubDistribution") {
+                storeFile = rootProject.file(requireNotNull(signingValues[0]))
+                storePassword = signingValues[1]
+                keyAlias = signingValues[2]
+                keyPassword = signingValues[3]
+            }
+        }
+        buildTypes.create("distribution") {
+            initWith(buildTypes.getByName("release"))
+            matchingFallbacks += listOf("release")
+            // The existing public r4 APKs use this application ID suffix.
+            applicationIdSuffix = "debug"
+            signingConfig = githubSigning
+        }
+
         splits.abi {
             reset()
             isEnable = true
@@ -202,6 +226,7 @@ fun Project.setupApp() {
                 } else {
                     outputFileName.replace(project.name, "NekoBox-$versionName")
                         .replace("-release", "")
+                        .replace("-distribution", "")
                         .replace("-oss", "")
                 }
             }
@@ -215,6 +240,12 @@ fun Project.setupApp() {
 
         sourceSets.getByName("main").apply {
             jniLibs.srcDir("executableSo")
+        }
+    }
+
+    extensions.getByType(ApplicationAndroidComponentsExtension::class.java).apply {
+        beforeVariants(selector().withBuildType("distribution")) { variant ->
+            variant.enable = variant.productFlavors.any { it.first == "vendor" && it.second == "oss" }
         }
     }
 }

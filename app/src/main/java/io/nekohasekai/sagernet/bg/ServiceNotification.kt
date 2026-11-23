@@ -53,9 +53,12 @@ class ServiceNotification(
         }
     }
 
-    var listenPostSpeed = true
+    @Volatile
+    var listenPostSpeed = SagerNet.power.isInteractive
+    private var lastPostedSpeed: SpeedDisplayData? = null
 
     suspend fun postNotificationSpeedUpdate(stats: SpeedDisplayData) {
+        if (lastPostedSpeed == stats) return
         useBuilder {
             if (showDirectSpeed) {
                 val speedDetail = (service as Context).getString(
@@ -92,6 +95,7 @@ class ServiceNotification(
             )
         }
         update()
+        lastPostedSpeed = stats
     }
 
     suspend fun postNotificationTitle(newTitle: String) {
@@ -178,9 +182,7 @@ class ServiceNotification(
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (service.data.state == BaseService.State.Connected) {
-            listenPostSpeed = intent.action == Intent.ACTION_SCREEN_ON
-        }
+        listenPostSpeed = intent.action == Intent.ACTION_SCREEN_ON
     }
 
 

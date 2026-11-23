@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
 import android.app.Activity
 import android.content.DialogInterface
 import android.content.Intent
@@ -318,7 +319,7 @@ class RouteSettingsActivity(
         }
     }
 
-    class MyPreferenceFragmentCompat : PreferenceFragmentCompat() {
+    class MyPreferenceFragmentCompat : LiquidPreferenceFragment() {
 
         var activity: RouteSettingsActivity? = null
 
