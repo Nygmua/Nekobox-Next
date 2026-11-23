@@ -2,135 +2,104 @@
 
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?include_prereleases&label=Pre-release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
 
-基于 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 的三内核 Android 代理客户端，支持 Android 7.0 及以上，采用 Liquid Glass 液体玻璃与弹性果冻动效界面设计。
+**Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。本项目在保留原版轻量高效与旧配置向下兼容的基础上，集成了最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构、全新 **MetaCubeXD** 面板、近乎全覆盖的主流与前沿代理协议，并打造了 **Apple Liquid Glass 3.0 液态玻璃视觉与弹性果冻交互系统**。
 
-- sing-box v1.14.4 提供 VPN TUN、DNS、路由和原生协议出站。[上游版本](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)
-- Xray-core v26.11.9 提供 XHTTP、mKCP、VLESS 加密及 Xray 格式出站。[上游版本](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)
-- Mihomo (Clash.Meta) v1.19.34 提供 TrustTunnel、Sudoku、ShadowQUIC、MASQUE、Snell 及原生 Mieru 出站。[上游版本](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34)
-- Yacd-meta 已更新至最新 `gh-pages`（v0.8.0 / 2026-11-22）。
+> **下载地址**：前往本仓库 [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) 下载对应设备架构的 APK（推荐绝大多数现代安卓手机选择 `arm64-v8a`）。
 
-Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCKS 和 Hysteria 2 链接也可在查询参数中加上 `core=xray` 来选择 Xray。
+---
 
-## 协议设置
+## 本项目一共改动了什么 & 各有什么作用
 
-- **TUIC v5** 的编辑页支持 UDP 转发模式、0-RTT、心跳、数据包大小、路径 MTU 探测、TLS 公钥指纹和 TCP/UDP 选择。支持 URI、Clash/Mihomo YAML 和常用 sing-box 出站 JSON 的节点导入。
-- **Hysteria 2** 支持多端口 URI、跳端口间隔、Salamander、Gecko、ECH 和 BBR 模式。原生出站支持分享链接导入、导出和手动填写叶证书指纹 `pinSHA256`。常规 TLS 证书校验仍按原有设置执行，SPKI 公钥指纹可单独配置。
-- **WireGuard** 的编辑页支持 AllowedIPs、预共享密钥、保活间隔和本地监听端口。支持 wg-quick 配置和 Clash/Mihomo 节点。
-- **Xray** 的手动添加页可编辑 VLESS、VMess 和 Trojan 的 XHTTP、mKCP、WebSocket、gRPC、HTTPUpgrade、TLS 和 REALITY 设置。Mihomo 的 VLESS XHTTP 节点可以直接导入并编辑。
-- **Mihomo (Meta) 新协议** 支持 **TrustTunnel**（HTTP/2 & HTTP/3 QUIC）、**Sudoku**（含短链接与 HTTP 伪装）、**ShadowQUIC**、**MASQUE**（Cloudflare WARP / HTTP/3）和 **Snell**（v1–v6）的分享链接导入、Clash/Mihomo YAML 导入、手动编辑、保存、重新分享与原生内核直连。
-- **Mieru** 已通过内置 Mihomo 内核原生支持（免外置插件），并支持 `mieru://` 分享链接导入导出和 Clash/Mihomo YAML 导入。
+### 1. 三内核最新稳定版融合与向下兼容
+| 组件 | 当前版本 | 作用说明 |
+|---|---|---|
+| **sing-box** | `v1.14.4` ([上游](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)) | 负责 VPN TUN 接管、分流路由、FakeDNS / DNS 路由与各类原生高性能协议出站；内置 `boxconfig.Normalize` 自动兼容老版本配置与历史节点。 |
+| **Xray-core** | `v26.11.9` ([上游](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)) | 通过 `xraybridge` 原生承接 **XHTTP、mKCP、VLESS Encryption、FinalMask、REALITY ML-DSA-65** 等 Xray 专属传输与加密能力；VLESS / VMess / Trojan / SS / SOCKS / Hysteria 2 亦可通过链接参数 `core=xray` 按需指定 Xray 执行。 |
+| **Mihomo (Clash.Meta)** | `v1.19.34` ([上游](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34)) | 通过 `mihomobridge` 原生承接 **AmneziaWG、ShadowsocksR、TrustTunnel、Sudoku、ShadowQUIC、MASQUE、Snell、原生 Mieru** 以及 Clash 生态扩展协议，无需安装额外外置插件。 |
+| **MetaCubeXD Web 面板** | `v1.276.0` ([上游](https://github.com/MetaCubeX/metacubexd/releases/tag/v1.276.0)) | 取代旧版 Yacd，提供更现代、适配手机端触控的实时连接监控、分流观测与节点切换面板；升级时自动清理旧缓存目录。 |
 
-## 构建 / Build
+### 2. 全面协议补齐与参数增强
+为了让用户导入市面绝大部分订阅和分享链接都能「即导即用、可编辑、可重新分享」，本项目补齐并强化了以下协议支持：
 
-构建工具为 Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1 和 NDK r28b。设置 `ANDROID_HOME`，如有需要可通过 `ANDROID_NDK_HOME` 指定 NDK。
+- **AmneziaWG（Mihomo 原生）**：支持 Clash YAML `amnezia-wg-option`、标准 `.conf` 文件导入（完整识别 `Jc`/`Jmin`/`Jmax`/`S1`–`S4`/`H1`–`H4`/`I1`–`I5`/`J1`–`J3`/`Itime`）、`amneziawg://` / `awg://` 分享链接互转与表单原地编辑（保留未暴露的高级字段）；普通 WireGuard 仍走 sing-box 原生端点，互不干扰。
+- **ShadowsocksR (`ssr://`)（Mihomo 原生）**：支持标准 Base64URL 分享链接导入导出（兼容 IPv6 地址）、手动表单编辑与 Clash 订阅导入，方便兼容老机场与历史节点。
+- **TrustTunnel / Sudoku / ShadowQUIC / MASQUE / Snell（Mihomo 原生）**：均支持分享链接导入、Clash/Mihomo YAML 订阅导入、独立表单手动编辑、保存校验、重新分享与原生直连。
+- **Mieru（Mihomo 原生免插件）**：直接由内置 Mihomo 核心驱动，不再依赖第三方外置插件，支持 `mieru://` / `mierus://` 分享链接与 Clash YAML 导入。
+- **Hysteria 2 完整增强**：支持多端口跳变、Salamander / Gecko 混淆、ECH、BBR 模式，完整保留并验证叶证书指纹 **`pinSHA256`** 的分享链接导入、手动输入编辑、重新分享与真实 TLS 握手校验。
+- **TUIC v5 & WireGuard & Xray 增强**：TUIC v5 支持 UDP 转发模式、0-RTT、心跳、路径 MTU 探测与 SPKI 指纹；WireGuard 支持 `AllowedIPs`、预共享密钥、保活间隔、保留字节与本地监听端口；Xray 支持 VLESS/VMess/Trojan 的 XHTTP、mKCP、REALITY 完整可视化编辑。
+- **Clash 扩展协议**：补齐 `ssh`、`tailscale`、`zerotier`、`easytier`、`openvpn`、`gost-relay` 等 Clash/Mihomo 节点导入与内核放行。
+
+### 3. Liquid Glass 3.0 液态玻璃界面、交互动效与全新图标
+针对原版界面生硬、浅色模式无框、顶部双色割裂与部分页面风格不统一的问题，进行了全栈视觉与动效重构：
+
+- **无边界沉浸式顶栏与三层双倒角液态玻璃框**：移除沉重的纯色大额头，采用透明状态栏/导航栏 + 悬浮磨砂胶囊顶栏与底部状态栏；所有卡片采用「外层玻璃描边 + 内层白色高光倒角 + 顶部流光折射」三层结构，浅色与深色模式下均有清晰立体的边框轮廓。
+- **点击居中果冻弹出与弹性交互**：所有弹窗从用户实际点击坐标径向弹性展开，伴随对角玻璃扫光与内容错峰上浮；点击卡片、按钮、标签页与开关具备 3D 微倾、触点柔光与体积守恒果冻回弹。
+- **全量左侧玻璃图标徽章 + 独立弹簧动效**：为设置页 40+ 项全部补齐语义图标，彻底消除左侧空白缺口；每个左侧图标自动包裹为苹果风磨砂方圆玻璃徽章，点击、切换开关或滚动入场时图标独立触发 Q 弹压缩与微摇摆动效。
+- **独立二级滚动菜单与半高胶囊滚动条**：菜单一级层保持紧凑克制，仅二级子菜单（如手动添加协议列表、排序、分享等）独立启用弹性滚动、渐变边缘与顶部返回栏；列表滚动条高度与宽度减半，越界回弹更柔和克制。
+- **全新重绘桌面图标与通知栏状态图标**：
+  - 桌面图标致敬原版纸箱猫娘形象，重绘为 Apple 液态玻璃风格（半透明琥珀玻璃盒 + 冰蓝流光底色），完整覆盖 `mdpi`–`xxxhdpi` 全部密度。
+  - 状态栏与快捷磁贴通知图标（`ic_service_active`）重绘为 24dp 极简锐利单色「盒中猫」轮廓，开启代理后状态栏清晰美观。
+- **全页面统一美化与去冗余**：重构「关于」页、「选择应用 / 分应用代理」（改用液态玻璃胶囊搜索栏与实时已选数量提示）、「备份与恢复」、「STUN 测速」、「规则集管理」与「日志查看器」，并移除原版推广链接、第三方文档横幅及无关外链。
+
+### 4. 新增面向日常体验的实用设置项
+在「设置」中新增了**「界面与动效」**分类与实用工具项（所有开关均实时联动底层逻辑）：
+
+- **液态果冻动效强度**（关闭 / 柔和 / 标准 / 灵动 Q 弹）：按个人偏好实时调节弹性幅度，关闭后即刻切换为极速无动画模式。
+- **弹窗背景毛玻璃模糊**（Android 12+）：动态控制弹窗后方实时高斯模糊效果，兼顾美感与低功耗需求。
+- **主题环境流光底色**：自由切换柔和主题色光晕底色或极简纯净磨砂底色。
+- **列表弹性滚动动效** & **灵动触感微震反馈**：可独立开关列表果冻滚动与轻触微震。
+- **批量测速并发线程数快捷选择**（`1 / 3 / 5 / 8 / 12 / 16`）：一键调整节点批量测速并发度，与测速 URL 弹窗内设置双向同步。
+- **MetaCubeXD 面板地址**：开启 Clash API 后可直接自定义本地或远程面板地址（留空自动还原默认 `http://127.0.0.1:9090/ui`）。
+
+### 5. 稳定性与关键 Bug 修复
+- **关于页检查更新优化**：修复仓库仅有预发布版本时点击「检查正式版更新」弹出原始 `HTTP 404` JSON 错误的问题，改为友好提示并支持一键跳转检查预览版更新；修复预览版版本号比对逻辑。
+- **资源解压与安全加固**：修复 `libcore` 的 `Unzip` 在压缩包不含显式目录项时解压失败及 Zip-Slip 风险，补齐 `Unxz` 文件句柄释放，升级面板自动清理旧版 `Yacd-*` 目录。
+- **界面与交互 Bug 修复**：修复路由规则向上跨行拖拽顺序错乱、`MTUPreference` 空输入崩溃、STUN 测速异常时遮罩不消失、深浅色 Tab 选中文字与胶囊对比度异常、JVM 单测反射初始化崩溃等问题，并清理未使用的旧菜单/布局与死代码。
+
+---
+
+## 支持的代理协议与订阅格式
+
+- **代理协议**：`SOCKS (4/4a/5)`、`HTTP(S)`、`Shadowsocks (AEAD / 2022)`、`ShadowsocksR (ssr://)`、`VMess`、`VLESS (含 XHTTP / REALITY / Encryption)`、`Trojan`、`Trojan-Go`、`AnyTLS`、`ShadowTLS`、`TUIC v5`、`Hysteria 1/2 (含 pinSHA256)`、`WireGuard`、`AmneziaWG`、`SSH`、`NaïveProxy`、`Snell (v1–v6)`、`Mieru (原生免插件)`、`TrustTunnel (H2 / QUIC)`、`Sudoku`、`ShadowQUIC`、`MASQUE (HTTP/3)`，以及 Clash YAML 扩展的 `Tailscale`、`ZeroTier`、`EasyTier`、`OpenVPN`、`GOST Relay`。
+- **订阅与导入格式**：标准分享链接（含 Base64 订阅）、Clash / Mihomo YAML、sing-box 出站 JSON、Xray 出站 JSON、WireGuard / AmneziaWG `.conf` 配置文件。
+
+---
+
+## 构建说明 / Build
+
+构建环境：Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1、NDK r28b。配置好 `ANDROID_HOME` 与 `ANDROID_NDK_HOME` 后：
 
 ```sh
-./run lib core
-./run init action gradle
+# 1. 编译四架构 Go 内核库 (app/libs/libcore.aar)
+cd libcore && ./build.sh && cd ..
+
+# 2. 运行 Android 单元测试
+./gradlew :app:testOssDebugUnitTest
+
+# 3. 打包四架构调试 APK (arm64-v8a / armeabi-v7a / x86_64 / x86)
 ./gradlew :app:assembleOssDebug
 ```
 
-原生库默认构建 arm64-v8a、armeabi-v7a、x86_64 和 x86。可在构建原生库时设置 `ANDROID_CORE_TARGET=android/arm64` 来单独编译 arm64。
+编译单架构核心时可设置环境变量 `ANDROID_CORE_TARGET=android/arm64`。
 
-## 上游下载 / Upstream Downloads
+---
 
-[![GitHub All Releases](https://img.shields.io/github/downloads/Matsuridayo/NekoBoxForAndroid/total?label=downloads-total&logo=github&style=flat-square)](https://github.com/Matsuridayo/NekoBoxForAndroid/releases)
+## 致谢 / Acknowledgements & Credits
 
-[GitHub Releases 下载](https://github.com/Matsuridayo/NekoBoxForAndroid/releases)
+本项目基于众多优秀的开源项目二次开发与整合，在此向所有原作者及开源社区贡献者致以最诚挚的感谢！没有他们的杰出基础工作，就没有 Nekobox-Next：
 
-**Google Play 版本自 2024 年 5 月起已被第三方控制，为非开源版本，请不要下载。**
+- **原版项目与原作者**：
+  - 特别感谢 **[MatsuriDayo / NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid)** 原作者及全体维护者 —— 本项目在原版 NekoBox for Android 的架构与代码基线上持续演进，全新液态玻璃桌面图标亦致敬并重绘自原版经典的纸箱猫娘形象。
+- **Android 客户端基础框架**：
+  - [SagerNet / SagerNet](https://github.com/SagerNet/SagerNet)
+  - [shadowsocks / shadowsocks-android](https://github.com/shadowsocks/shadowsocks-android)
+- **代理核心引擎**：
+  - [SagerNet / sing-box](https://github.com/SagerNet/sing-box)
+  - [XTLS / Xray-core](https://github.com/XTLS/Xray-core) & [XTLS / libXray](https://github.com/XTLS/libXray)
+  - [MetaCubeX / mihomo](https://github.com/MetaCubeX/mihomo)
+- **Web 管理面板**：
+  - [MetaCubeX / metacubexd](https://github.com/MetaCubeX/metacubexd)（以及早期内置的 [MetaCubeX / Yacd-meta](https://github.com/MetaCubeX/Yacd-meta)）
 
-**The Google Play version has been controlled by a third party since May 2024 and is a non-open
-source version. Please do not download it.**
-
-## 更新日志 & Telegram 发布频道 / Changelog & Telegram Channel
-
-https://t.me/Matsuridayo
-
-## 项目主页 & 文档 / Homepage & Documents
-
-https://matsuridayo.github.io
-
-## 支持的代理协议 / Supported Proxy Protocols
-
-* SOCKS (4/4a/5)
-* HTTP(S)
-* SSH
-* Shadowsocks AEAD / 2022
-* VMess
-* Trojan
-* VLESS
-* AnyTLS
-* ShadowTLS
-* TUIC
-* Hysteria 1/2
-* WireGuard
-* Trojan-Go (trojan-go-plugin)
-* NaïveProxy (HTTPS / QUIC)
-* Snell（v1–v6，内置 Mihomo）
-* Mieru（内置 Mihomo，免插件）
-* TrustTunnel（HTTP/2 & QUIC）
-* Sudoku
-* ShadowQUIC
-* MASQUE（HTTP/3）
-
-请到[这里](https://matsuridayo.github.io/nb4a-plugin/)下载插件以获得完整的代理支持.
-
-Please visit [here](https://matsuridayo.github.io/nb4a-plugin/) to download plugins for full proxy
-supports.
-
-## 支持的订阅格式 / Supported Subscription Format
-
-* 一些广泛使用的格式 (如 Shadowsocks, ClashMeta 和 v2rayN)
-* sing-box 出站和 WireGuard endpoint
-* Xray 出站 JSON
-
-仅支持解析出站，即节点。分流规则等信息会被忽略。
-
-* Some widely used formats (like Shadowsocks, ClashMeta and v2rayN)
-* sing-box outbounds and WireGuard endpoints
-* Xray outbound JSON
-
-Only resolving outbound, i.e. nodes, is supported. Information such as diversion rules are ignored.
-
-## 捐助 / Donate
-
-<details>
-
-如果这个项目对您有帮助, 可以通过捐赠的方式帮助我们维持这个项目.
-
-捐赠满等额 50 USD 可以在「[捐赠榜](https://mtrdnt.pages.dev/donation_list)」显示头像, 如果您未被添加到这里,
-欢迎联系我们补充.
-
-Donations of 50 USD or more can display your avatar on
-the [Donation List](https://mtrdnt.pages.dev/donation_list). If you are not added here, please
-contact us to add it.
-
-USDT TRC20
-
-`TRhnA7SXE5Sap5gSG3ijxRmdYFiD4KRhPs`
-
-XMR
-
-`49bwESYQjoRL3xmvTcjZKHEKaiGywjLYVQJMUv79bXonGiyDCs8AzE3KiGW2ytTybBCpWJUvov8SjZZEGg66a4e59GXa6k5`
-
-</details>
-
-## Credits
-
-Core
-
-- [SagerNet/sing-box](https://github.com/SagerNet/sing-box)
-- [XTLS/Xray-core](https://github.com/XTLS/Xray-core)
-- [XTLS/libXray](https://github.com/XTLS/libXray) share-link conversion
-- [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)
-
-Android GUI:
-
-- [shadowsocks/shadowsocks-android](https://github.com/shadowsocks/shadowsocks-android)
-- [SagerNet/SagerNet](https://github.com/SagerNet/SagerNet)
-
-Web Dashboard:
-
-- [Yacd-meta](https://github.com/MetaCubeX/Yacd-meta)
+本项目继续遵循 **GNU General Public License v3.0 (GPL-3.0)** 开源协议。
