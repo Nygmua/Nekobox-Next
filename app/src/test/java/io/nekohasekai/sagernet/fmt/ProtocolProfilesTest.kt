@@ -9,7 +9,9 @@ import io.nekohasekai.sagernet.fmt.mieru.parseClashMieru
 import io.nekohasekai.sagernet.fmt.mieru.parseMieru
 import io.nekohasekai.sagernet.fmt.mieru.toUri
 import io.nekohasekai.sagernet.fmt.mihomo.MihomoProfileForm
+import io.nekohasekai.sagernet.fmt.mihomo.isAmneziaWgConf
 import io.nekohasekai.sagernet.fmt.mihomo.mihomoShareLink
+import io.nekohasekai.sagernet.fmt.mihomo.parseAmneziaWgConf
 import io.nekohasekai.sagernet.fmt.mihomo.parseClashMihomoProxy
 import io.nekohasekai.sagernet.fmt.mihomo.parseMihomoShareLink
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
@@ -307,5 +309,136 @@ class ProtocolProfilesTest {
         )
         assertEquals("TCP", fromClash.protocol)
         assertEquals(20000, fromClash.serverPort)
+    }
+
+    @Test
+    fun amneziaWgConfClashLinkAndInPlaceEditorRoundTrip() {
+        val conf = """
+            [Interface]
+            PrivateKey = PRIVKEY_BASE64==
+            Address = 10.8.0.2/32, fd00::2/128
+            DNS = 1.1.1.1, 8.8.8.8
+            MTU = 1280
+            Jc = 4
+            Jmin = 40
+            Jmax = 70
+            S1 = 20
+            S2 = 30
+            H1 = 100001
+            H2 = 200002
+            H3 = 300003
+            H4 = 400004
+            I1 = <b 0x1234>
+
+            [Peer]
+            PublicKey = PUBKEY_BASE64==
+            PresharedKey = PSK_BASE64==
+            Endpoint = [2001:db8::10]:51820
+            AllowedIPs = 0.0.0.0/0, ::/0
+            PersistentKeepalive = 25
+        """.trimIndent()
+        assertTrue(isAmneziaWgConf(conf))
+        val confNodes = parseAmneziaWgConf(conf, "AWG-Conf")
+        assertEquals(1, confNodes.size)
+        val node = confNodes[0].clone()
+        assertEquals("AmneziaWG (Mihomo)", node.displayType())
+        assertEquals("2001:db8::10", node.serverAddress)
+        assertEquals(51820, node.serverPort)
+
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        assertEquals("4", form.fields()["awgJc"])
+        assertEquals("100001", form.fields()["awgH1"])
+        assertEquals("PSK_BASE64==", form.fields()["awgPsk"])
+        // Editing an exposed field must preserve unexposed AmneziaWG v1.5 fields (I1).
+        val editedJson = form.update(mapOf("awgJc" to "6", "awgH1" to "100001-199999"), "AWG-Edited")
+        val editedAwg = JSONObject(editedJson).getJSONObject("proxy").getJSONObject("amnezia-wg-option")
+        assertEquals(6, editedAwg.getInt("jc"))
+        assertEquals("100001-199999", editedAwg.getString("h1"))
+        assertEquals("<b 0x1234>", editedAwg.getString("i1"))
+
+        node.config = editedJson
+        node.name = "AWG-Edited"
+        val shareLink = checkNotNull(node.mihomoShareLink())
+        assertTrue(shareLink.startsWith("amneziawg://"))
+        val reimported = checkNotNull(parseMihomoShareLink(shareLink))
+        val reAwg = JSONObject(reimported.config).getJSONObject("proxy").getJSONObject("amnezia-wg-option")
+        assertEquals("AWG-Edited", reimported.name)
+        assertEquals(6, reAwg.getInt("jc"))
+        assertEquals("100001-199999", reAwg.getString("h1"))
+        assertEquals("<b 0x1234>", reAwg.getString("i1"))
+
+        // Clash YAML wireguard without amnezia-wg-option must NOT be intercepted by Mihomo parser.
+        assertNull(
+            parseClashMihomoProxy(
+                mapOf("type" to "wireguard", "server" to "1.2.3.4", "port" to 51820)
+            )
+        )
+        // Clash YAML wireguard WITH amnezia-wg-option IS routed to Mihomo.
+        val fromClashAwg = checkNotNull(
+            parseClashMihomoProxy(
+                mapOf(
+                    "name" to "Clash-AWG",
+                    "type" to "wireguard",
+                    "server" to "1.2.3.4",
+                    "port" to 51820,
+                    "private-key" to "PRIV",
+                    "public-key" to "PUB",
+                    "amnezia-wg-option" to mapOf("jc" to 5, "h1" to 123456)
+                )
+            )
+        )
+        assertEquals("AmneziaWG (Mihomo)", fromClashAwg.displayType())
+        assertEquals(
+            "123456",
+            JSONObject(fromClashAwg.config).getJSONObject("proxy")
+                .getJSONObject("amnezia-wg-option").getString("h1")
+        )
+    }
+
+    @Test
+    fun shadowsocksRShareEditAndClashOverlayProtocols() {
+        fun b64Url(s: String) =
+            okio.ByteString.of(*s.toByteArray(Charsets.UTF_8)).base64Url().trimEnd('=')
+
+        val rawPayload = "2001:db8::5:8388:auth_aes128_md5:aes-256-cfb:tls1.2_ticket_auth:${b64Url("p@ss:word")}" +
+            "/?obfsparam=${b64Url("cdn.example.com")}&protoparam=${b64Url("1001:abc")}&remarks=${b64Url("SSR-Node")}"
+        val ssrNode = checkNotNull(parseMihomoShareLink("ssr://${b64Url(rawPayload)}")).clone()
+        assertEquals("ShadowsocksR (Mihomo)", ssrNode.displayType())
+        assertEquals("SSR-Node", ssrNode.name)
+        assertEquals("2001:db8::5", ssrNode.serverAddress)
+        assertEquals(8388, ssrNode.serverPort)
+
+        val form = checkNotNull(MihomoProfileForm.open(ssrNode.config))
+        assertEquals("p@ss:word", form.fields()["password"])
+        assertEquals("aes-256-cfb", form.fields()["ssrCipher"])
+        assertEquals("auth_aes128_md5", form.fields()["ssrProtocol"])
+        assertEquals("1001:abc", form.fields()["ssrProtocolParam"])
+        assertEquals("tls1.2_ticket_auth", form.fields()["ssrObfs"])
+        assertEquals("cdn.example.com", form.fields()["ssrObfsParam"])
+
+        ssrNode.config = form.update(mapOf("ssrObfsParam" to "edge.example.com"), "SSR-Edited")
+        ssrNode.name = "SSR-Edited"
+        val reshared = checkNotNull(ssrNode.mihomoShareLink())
+        assertTrue(reshared.startsWith("ssr://"))
+        val reimported = checkNotNull(parseMihomoShareLink(reshared))
+        val reFields = checkNotNull(MihomoProfileForm.open(reimported.config)).fields()
+        assertEquals("SSR-Edited", reimported.name)
+        assertEquals("2001:db8::5", reFields["server"])
+        assertEquals("edge.example.com", reFields["ssrObfsParam"])
+        assertEquals("p@ss:word", reFields["password"])
+
+        val clashSsh = checkNotNull(
+            parseClashMihomoProxy(
+                mapOf("name" to "SSH-1", "type" to "ssh", "server" to "ssh.example", "port" to 22, "username" to "root")
+            )
+        )
+        assertEquals("SSH (Mihomo)", clashSsh.displayType())
+
+        val clashTs = checkNotNull(
+            parseClashMihomoProxy(
+                mapOf("name" to "TS-1", "type" to "tailscale", "state-directory" to "/tmp/ts")
+            )
+        )
+        assertEquals("Tailscale (Mihomo)", clashTs.displayType())
     }
 }

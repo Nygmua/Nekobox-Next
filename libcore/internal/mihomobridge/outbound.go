@@ -56,7 +56,7 @@ func supportsType(proxyType string) bool {
 	case "trusttunnel", "sudoku", "shadowquic", "masque", "mieru", "snell",
 		"ss", "ssr", "socks5", "http", "vmess", "vless", "trojan",
 		"hysteria", "hysteria2", "wireguard", "tuic", "ssh", "anytls",
-		"openvpn", "gost-relay":
+		"openvpn", "gost-relay", "tailscale", "zerotier", "easytier":
 		return true
 	default:
 		return false

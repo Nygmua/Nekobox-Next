@@ -85,6 +85,30 @@ public class ConfigBean extends InternalBean {
                                 case "mieru":
                                     label = "Mieru";
                                     break;
+                                case "wireguard":
+                                    label = proxy.has("amnezia-wg-option") ? "AmneziaWG" : "WireGuard";
+                                    break;
+                                case "ssr":
+                                    label = "ShadowsocksR";
+                                    break;
+                                case "ssh":
+                                    label = "SSH";
+                                    break;
+                                case "tailscale":
+                                    label = "Tailscale";
+                                    break;
+                                case "zerotier":
+                                    label = "ZeroTier";
+                                    break;
+                                case "easytier":
+                                    label = "EasyTier";
+                                    break;
+                                case "openvpn":
+                                    label = "OpenVPN";
+                                    break;
+                                case "gost-relay":
+                                    label = "GOST Relay";
+                                    break;
                                 default:
                                     label = proto;
                                     break;

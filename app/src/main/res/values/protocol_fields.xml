@@ -56,6 +56,8 @@
     <string name="action_shadowquic">ShadowQUIC (Mihomo)</string>
     <string name="action_masque">MASQUE (Mihomo)</string>
     <string name="action_snell">Snell (Mihomo)</string>
+    <string name="action_amneziawg">AmneziaWG (Mihomo)</string>
+    <string name="action_ssr">ShadowsocksR (Mihomo)</string>
     <string name="protocol_mihomo_invalid">Mihomo rejected this profile. Check the server, credentials, and protocol options.</string>
     <string name="protocol_mihomo_udp">Enable UDP relay</string>
     <string name="protocol_mihomo_cwnd">Initial congestion window (CWND)</string>
@@ -83,6 +85,20 @@
     <string name="protocol_snell_version">Snell version</string>
     <string name="protocol_snell_mode">Snell v6 mode</string>
     <string name="protocol_snell_reuse">Reuse connections</string>
+    <string name="protocol_awg_jc">AmneziaWG junk packet count (Jc)</string>
+    <string name="protocol_awg_jmin">AmneziaWG junk min size (Jmin)</string>
+    <string name="protocol_awg_jmax">AmneziaWG junk max size (Jmax)</string>
+    <string name="protocol_awg_s1">Init packet junk size (S1)</string>
+    <string name="protocol_awg_s2">Response packet junk size (S2)</string>
+    <string name="protocol_awg_h1">Init packet magic header (H1)</string>
+    <string name="protocol_awg_h2">Response packet magic header (H2)</string>
+    <string name="protocol_awg_h3">Underload packet magic header (H3)</string>
+    <string name="protocol_awg_h4">Transport packet magic header (H4)</string>
+    <string name="protocol_ssr_cipher">Encryption cipher</string>
+    <string name="protocol_ssr_protocol">SSR protocol</string>
+    <string name="protocol_ssr_protocol_param">SSR protocol parameter</string>
+    <string name="protocol_ssr_obfs">SSR obfuscation</string>
+    <string name="protocol_ssr_obfs_param">SSR obfuscation parameter</string>
     <string-array name="protocol_network_entries">
         <item>TCP and UDP</item>
         <item>TCP only</item>

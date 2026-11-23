@@ -14,8 +14,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val mihomoShareSchemes = setOf(
-    "trusttunnel", "tt", "sudoku", "shadowquic", "masque", "snell"
+    "trusttunnel", "tt", "sudoku", "shadowquic", "masque", "snell",
+    "amneziawg", "awg", "ssr"
 )
+
+fun isMihomoShareLink(link: String): Boolean {
+    val scheme = link.substringBefore("://", "").lowercase()
+    return scheme in mihomoShareSchemes
+}
 
 internal fun mihomoProfile(proxy: JSONObject, displayName: String? = null): ConfigBean {
     val cleanProxy = JSONObject(proxy.toString())
@@ -39,7 +45,7 @@ internal fun mihomoProfile(proxy: JSONObject, displayName: String? = null): Conf
 }
 
 fun parseMihomoShareLink(link: String): ConfigBean? {
-    val scheme = link.substringBefore("://").lowercase()
+    val scheme = link.substringBefore("://", "").lowercase()
     if (scheme !in mihomoShareSchemes) return null
     return when (scheme) {
         "trusttunnel", "tt" -> parseTrustTunnelLink(link)
@@ -47,19 +53,31 @@ fun parseMihomoShareLink(link: String): ConfigBean? {
         "shadowquic" -> parseShadowQuicLink(link)
         "masque" -> parseMasqueLink(link)
         "snell" -> parseSnellLink(link)
+        "amneziawg", "awg" -> parseAmneziaWgLink(link)
+        "ssr" -> parseSsrLink(link)
         else -> null
     }
 }
 
 fun parseClashMihomoProxy(proxy: Map<String, Any?>, globalFingerprint: String = ""): ConfigBean? {
-    val proxyType = proxy["type"]?.toString()?.trim()?.lowercase() ?: return null
+    val rawType = proxy["type"]?.toString()?.trim()?.lowercase() ?: return null
+    val hasAwgOption = proxy["amnezia-wg-option"] != null || proxy["amnezia_wg_option"] != null
+    val isAwg = (rawType == "wireguard" && hasAwgOption) || rawType == "amneziawg" || rawType == "awg"
     val supported = setOf(
-        "trusttunnel", "sudoku", "shadowquic", "masque", "snell", "ssr", "gost-relay", "openvpn"
+        "trusttunnel", "sudoku", "shadowquic", "masque", "snell",
+        "ssr", "gost-relay", "openvpn", "ssh", "tailscale", "zerotier", "easytier"
     )
-    if (proxyType !in supported) return null
+    if (!isAwg && rawType !in supported) return null
 
+    val proxyType = if (isAwg) "wireguard" else rawType
     val json = mapToJsonObject(proxy)
     json.put("type", proxyType)
+    if (isAwg) {
+        if (!json.has("amnezia-wg-option") && json.has("amnezia_wg_option")) {
+            json.put("amnezia-wg-option", json.remove("amnezia_wg_option"))
+        }
+        json.optJSONObject("amnezia-wg-option")?.let(::normalizeAmneziaWgOptionJson)
+    }
     if (globalFingerprint.isNotBlank() && !json.has("client-fingerprint") &&
         proxyType in setOf("trusttunnel", "snell")
     ) {
@@ -281,6 +299,276 @@ private fun parseSnellLink(link: String): ConfigBean {
     return mihomoProfile(proxy, url.fragment)
 }
 
+private val amneziaConfKeys = setOf(
+    "jc", "jmin", "jmax", "s1", "s2", "s3", "s4",
+    "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5",
+    "j1", "j2", "j3", "itime"
+)
+
+fun isAmneziaWgConf(conf: String): Boolean {
+    if (!conf.contains("[Interface]", ignoreCase = true)) return false
+    var inInterface = false
+    for (rawLine in conf.lineSequence()) {
+        val line = rawLine.trim()
+        if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue
+        if (line.startsWith("[") && line.endsWith("]")) {
+            inInterface = line.equals("[Interface]", ignoreCase = true)
+            continue
+        }
+        if (inInterface && '=' in line) {
+            val key = line.substringBefore('=').trim().lowercase()
+            if (key in amneziaConfKeys) return true
+        }
+    }
+    return false
+}
+
+fun parseAmneziaWgConf(conf: String, defaultName: String = ""): List<ConfigBean> {
+    val iface = LinkedHashMap<String, MutableList<String>>()
+    val peers = mutableListOf<LinkedHashMap<String, MutableList<String>>>()
+    var current: LinkedHashMap<String, MutableList<String>>? = null
+
+    for (rawLine in conf.lineSequence()) {
+        val line = rawLine.trim()
+        if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue
+        if (line.startsWith("[") && line.endsWith("]")) {
+            current = when (line.lowercase()) {
+                "[interface]" -> iface
+                "[peer]" -> LinkedHashMap<String, MutableList<String>>().also(peers::add)
+                else -> null
+            }
+            continue
+        }
+        val sep = line.indexOf('=')
+        if (sep <= 0 || current == null) continue
+        val key = line.substring(0, sep).trim().lowercase()
+        val value = line.substring(sep + 1).trim()
+        if (value.isNotEmpty()) {
+            current.getOrPut(key) { mutableListOf() }.add(value)
+        }
+    }
+
+    val privateKey = iface["privatekey"]?.firstOrNull().orEmpty()
+    require(privateKey.isNotBlank()) { "AmneziaWG config requires PrivateKey" }
+    val addresses = iface["address"].orEmpty()
+        .flatMap { it.split(',') }
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+    val ipv4 = addresses.firstOrNull { !it.contains(':') }.orEmpty()
+    val ipv6 = addresses.firstOrNull { it.contains(':') }.orEmpty()
+    val dnsList = iface["dns"].orEmpty()
+        .flatMap { it.split(',') }
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+    val mtu = iface["mtu"]?.firstOrNull()?.toIntOrNull()
+
+    val awgOpt = JSONObject().apply {
+        iface["jc"]?.firstOrNull()?.toIntOrNull()?.let { put("jc", it) }
+        iface["jmin"]?.firstOrNull()?.toIntOrNull()?.let { put("jmin", it) }
+        iface["jmax"]?.firstOrNull()?.toIntOrNull()?.let { put("jmax", it) }
+        iface["s1"]?.firstOrNull()?.toIntOrNull()?.let { put("s1", it) }
+        iface["s2"]?.firstOrNull()?.toIntOrNull()?.let { put("s2", it) }
+        iface["s3"]?.firstOrNull()?.toIntOrNull()?.let { put("s3", it) }
+        iface["s4"]?.firstOrNull()?.toIntOrNull()?.let { put("s4", it) }
+        for (hKey in listOf("h1", "h2", "h3", "h4")) {
+            iface[hKey]?.firstOrNull()?.takeIf(String::isNotBlank)?.let { put(hKey, it) }
+        }
+        for (sKey in listOf("i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3")) {
+            iface[sKey]?.firstOrNull()?.takeIf(String::isNotBlank)?.let { put(sKey, it) }
+        }
+        iface["itime"]?.firstOrNull()?.toLongOrNull()?.let { put("itime", it) }
+    }
+
+    val beans = mutableListOf<ConfigBean>()
+    peers.forEachIndexed { index, peer ->
+        val endpoint = peer["endpoint"]?.firstOrNull().orEmpty().trim()
+        val publicKey = peer["publickey"]?.firstOrNull().orEmpty().trim()
+        if (endpoint.isBlank() || publicKey.isBlank()) return@forEachIndexed
+        val (host, port) = splitHostPort(endpoint) ?: return@forEachIndexed
+        val proxy = JSONObject().apply {
+            put("type", "wireguard")
+            put("server", host)
+            put("port", port)
+            put("private-key", privateKey)
+            put("public-key", publicKey)
+            if (ipv4.isNotBlank()) put("ip", ipv4)
+            if (ipv6.isNotBlank()) put("ipv6", ipv6)
+            if (mtu != null && mtu > 0) put("mtu", mtu)
+            put("udp", true)
+            if (dnsList.isNotEmpty()) {
+                put("remote-dns-resolve", true)
+                put("dns", JSONArray(dnsList))
+            }
+            peer["presharedkey"]?.firstOrNull()?.takeIf(String::isNotBlank)
+                ?.let { put("pre-shared-key", it) }
+            peer["persistentkeepalive"]?.firstOrNull()?.toIntOrNull()?.takeIf { it > 0 }
+                ?.let { put("persistent-keepalive", it) }
+            val allowedIps = peer["allowedips"].orEmpty()
+                .flatMap { it.split(',') }
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+            if (allowedIps.isNotEmpty()) put("allowed-ips", JSONArray(allowedIps))
+            peer["reserved"]?.firstOrNull()?.let(::parseReservedBytes)
+                ?.takeIf { it.isNotEmpty() }?.let { put("reserved", JSONArray(it)) }
+            if (awgOpt.length() > 0) put("amnezia-wg-option", JSONObject(awgOpt.toString()))
+        }
+        val label = when {
+            defaultName.isBlank() -> "AmneziaWG-${index + 1}"
+            peers.size > 1 -> "$defaultName-${index + 1}"
+            else -> defaultName
+        }
+        beans.add(mihomoProfile(proxy, label))
+    }
+    require(beans.isNotEmpty()) { "No valid Peer entries found in AmneziaWG config" }
+    return beans
+}
+
+private fun parseAmneziaWgLink(link: String): ConfigBean {
+    val url = ("https://" + link.substringAfter("://")).toHttpUrlOrNull()
+        ?: error("Invalid AmneziaWG link")
+    val privateKey = url.username.ifBlank { url.option("private_key", "private-key", "priv").orEmpty() }
+    val publicKey = url.option("public_key", "public-key", "pub").orEmpty()
+    require(privateKey.isNotBlank() && publicKey.isNotBlank()) {
+        "AmneziaWG link requires private_key and public_key"
+    }
+    val awgOpt = JSONObject().apply {
+        url.option("version")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("version", it) }
+        for (intKey in listOf("jc", "jmin", "jmax", "s1", "s2", "s3", "s4")) {
+            url.option(intKey)?.toIntOrNull()?.let { put(intKey, it) }
+        }
+        for (strKey in listOf("h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3")) {
+            url.option(strKey)?.takeIf(String::isNotBlank)?.let { put(strKey, it) }
+        }
+        url.option("itime")?.toLongOrNull()?.let { put("itime", it) }
+    }
+    val proxy = JSONObject().apply {
+        put("type", "wireguard")
+        put("server", url.host)
+        put("port", url.port)
+        put("private-key", privateKey)
+        put("public-key", publicKey)
+        url.option("psk", "pre-shared-key", "pre_shared_key", "preshared_key")
+            ?.takeIf(String::isNotBlank)?.let { put("pre-shared-key", it) }
+        url.option("ip", "address")?.takeIf(String::isNotBlank)?.let { put("ip", it) }
+        url.option("ipv6")?.takeIf(String::isNotBlank)?.let { put("ipv6", it) }
+        url.option("mtu")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("mtu", it) }
+        url.option("keepalive", "persistent-keepalive", "persistent_keepalive")
+            ?.toIntOrNull()?.takeIf { it > 0 }?.let { put("persistent-keepalive", it) }
+        url.option("reserved")?.let(::parseReservedBytes)?.takeIf { it.isNotEmpty() }
+            ?.let { put("reserved", JSONArray(it)) }
+        url.option("allowed_ips", "allowed-ips")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+            ?.takeIf { it.isNotEmpty() }?.let { put("allowed-ips", JSONArray(it)) }
+        url.option("remote_dns", "remote-dns-resolve").proxyBoolean()
+            ?.let { if (it) put("remote-dns-resolve", true) }
+        url.option("dns")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+            ?.takeIf { it.isNotEmpty() }?.let { put("dns", JSONArray(it)) }
+        put("udp", url.option("udp").proxyBoolean() ?: true)
+        if (awgOpt.length() > 0) put("amnezia-wg-option", awgOpt)
+    }
+    return mihomoProfile(proxy, url.fragment)
+}
+
+private fun parseSsrLink(link: String): ConfigBean {
+    val encoded = link.substringAfter("://").trim()
+    val decoded = decodeBase64UrlText(encoded)
+        ?: error("Invalid ShadowsocksR base64 link")
+    val queryStart = decoded.indexOf("/?").takeIf { it >= 0 } ?: decoded.indexOf('?')
+    val mainPart = if (queryStart >= 0) decoded.substring(0, queryStart) else decoded
+    val queryPart = when {
+        queryStart < 0 -> ""
+        decoded.startsWith("/?", queryStart) -> decoded.substring(queryStart + 2)
+        else -> decoded.substring(queryStart + 1)
+    }
+
+    val parts = mainPart.split(':')
+    require(parts.size >= 6) { "Malformed ShadowsocksR link" }
+    val passwordB64 = parts[parts.size - 1]
+    val obfs = parts[parts.size - 2].ifBlank { "plain" }
+    val cipher = parts[parts.size - 3].ifBlank { "aes-256-cfb" }
+    val protocol = parts[parts.size - 4].ifBlank { "origin" }
+    val port = parts[parts.size - 5].toIntOrNull()
+        ?.takeIf { it in 1..65535 } ?: error("Invalid ShadowsocksR port")
+    val server = parts.subList(0, parts.size - 5).joinToString(":")
+        .removePrefix("[").removeSuffix("]").trim()
+    require(server.isNotBlank()) { "ShadowsocksR server is required" }
+    val password = decodeBase64UrlText(passwordB64) ?: error("Invalid ShadowsocksR password encoding")
+
+    val queryParams = LinkedHashMap<String, String>()
+    if (queryPart.isNotBlank()) {
+        for (pair in queryPart.split('&')) {
+            val eq = pair.indexOf('=')
+            if (eq <= 0) continue
+            val k = pair.substring(0, eq).lowercase()
+            val v = pair.substring(eq + 1)
+            if (v.isNotEmpty()) {
+                decodeBase64UrlText(v)?.let { queryParams[k] = it }
+            }
+        }
+    }
+
+    val proxy = JSONObject().apply {
+        put("type", "ssr")
+        put("server", server)
+        put("port", port)
+        put("password", password)
+        put("cipher", cipher)
+        put("protocol", protocol)
+        put("obfs", obfs)
+        queryParams["protoparam"]?.takeIf(String::isNotBlank)?.let { put("protocol-param", it) }
+        queryParams["obfsparam"]?.takeIf(String::isNotBlank)?.let { put("obfs-param", it) }
+        put("udp", true)
+    }
+    return mihomoProfile(proxy, queryParams["remarks"])
+}
+
+private fun decodeBase64UrlText(input: String): String? {
+    val clean = input.trim().replace('-', '+').replace('_', '/')
+    if (clean.isEmpty()) return ""
+    val padded = clean + "=".repeat((4 - clean.length % 4) % 4)
+    return runCatching { padded.decodeBase64()?.utf8() }.getOrNull()
+}
+
+private fun encodeBase64UrlText(input: String): String =
+    okio.ByteString.of(*input.toByteArray(Charsets.UTF_8)).base64Url().trimEnd('=')
+
+private fun splitHostPort(endpoint: String): Pair<String, Int>? {
+    val trimmed = endpoint.trim()
+    return if (trimmed.startsWith("[")) {
+        val close = trimmed.indexOf(']')
+        if (close <= 1 || close + 2 >= trimmed.length || trimmed[close + 1] != ':') return null
+        val host = trimmed.substring(1, close)
+        val port = trimmed.substring(close + 2).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        host to port
+    } else {
+        val sep = trimmed.lastIndexOf(':')
+        if (sep <= 0) return null
+        val host = trimmed.substring(0, sep)
+        val port = trimmed.substring(sep + 1).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        host to port
+    }
+}
+
+private fun parseReservedBytes(raw: String): List<Int>? {
+    val trimmed = raw.trim().removePrefix("[").removeSuffix("]")
+    if (trimmed.isEmpty()) return null
+    val nums = trimmed.split(',').mapNotNull { it.trim().toIntOrNull() }
+    if (nums.size == 3 && nums.all { it in 0..255 }) return nums
+    val decoded = runCatching {
+        val norm = trimmed.replace('-', '+').replace('_', '/')
+        (norm + "=".repeat((4 - norm.length % 4) % 4)).decodeBase64()?.toByteArray()
+    }.getOrNull()
+    return decoded?.map { it.toInt() and 0xFF }?.takeIf { it.size == 3 }
+}
+
+private fun normalizeAmneziaWgOptionJson(awg: JSONObject) {
+    for (hKey in listOf("h1", "h2", "h3", "h4")) {
+        if (awg.has(hKey) && !awg.isNull(hKey)) {
+            val v = awg.opt(hKey)
+            if (v !is String) awg.put(hKey, v.toString())
+        }
+    }
+}
+
 fun ConfigBean.mihomoShareLink(): String? {
     if (type != 1 || config.isNullOrBlank()) return null
     val root = runCatching { JSONObject(config) }.getOrNull() ?: return null
@@ -393,6 +681,78 @@ fun ConfigBean.mihomoShareLink(): String? {
             }
             if (proxy.optBoolean("udp", false)) addQueryParameter("udp", "1")
             if (proxy.optBoolean("reuse", false)) addQueryParameter("reuse", "1")
+        }
+
+        "wireguard" -> {
+            val awg = proxy.optJSONObject("amnezia-wg-option") ?: return null
+            build("amneziawg") {
+                proxy.optString("private-key").takeIf(String::isNotBlank)
+                    ?.let { addQueryParameter("private_key", it) }
+                proxy.optString("public-key").takeIf(String::isNotBlank)
+                    ?.let { addQueryParameter("public_key", it) }
+                proxy.optString("pre-shared-key").takeIf(String::isNotBlank)
+                    ?.let { addQueryParameter("psk", it) }
+                proxy.optString("ip").takeIf(String::isNotBlank)?.let { addQueryParameter("ip", it) }
+                proxy.optString("ipv6").takeIf(String::isNotBlank)?.let { addQueryParameter("ipv6", it) }
+                proxy.optInt("mtu", 0).takeIf { it > 0 }?.let { addQueryParameter("mtu", it.toString()) }
+                proxy.optInt("persistent-keepalive", 0).takeIf { it > 0 }
+                    ?.let { addQueryParameter("keepalive", it.toString()) }
+                proxy.optJSONArray("reserved")?.let { arr ->
+                    val bytes = (0 until arr.length()).map { arr.optInt(it) }
+                    if (bytes.size == 3) addQueryParameter("reserved", bytes.joinToString(","))
+                }
+                proxy.optJSONArray("allowed-ips")?.toStringList()?.takeIf { it.isNotEmpty() }
+                    ?.let { addQueryParameter("allowed_ips", it.joinToString(",")) }
+                if (proxy.optBoolean("remote-dns-resolve", false)) addQueryParameter("remote_dns", "1")
+                proxy.optJSONArray("dns")?.toStringList()?.takeIf { it.isNotEmpty() }
+                    ?.let { addQueryParameter("dns", it.joinToString(",")) }
+                if (!proxy.optBoolean("udp", true)) addQueryParameter("udp", "0")
+                if (awg.has("version") && awg.optInt("version", 0) > 0) {
+                    addQueryParameter("version", awg.optInt("version").toString())
+                }
+                for (intKey in listOf("jc", "jmin", "jmax", "s1", "s2", "s3", "s4")) {
+                    if (awg.has(intKey) && !awg.isNull(intKey)) {
+                        addQueryParameter(intKey, awg.optInt(intKey).toString())
+                    }
+                }
+                for (strKey in listOf("h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3")) {
+                    val v = awg.opt(strKey)?.takeUnless { it == JSONObject.NULL }?.toString().orEmpty()
+                    if (v.isNotBlank()) addQueryParameter(strKey, v)
+                }
+                if (awg.has("itime") && !awg.isNull("itime")) {
+                    addQueryParameter("itime", awg.optLong("itime").toString())
+                }
+            }
+        }
+
+        "ssr" -> {
+            val hostPart = if (server.contains(":") && !server.startsWith("[")) "[$server]" else server
+            val protocolName = proxy.optString("protocol").ifBlank { "origin" }
+            val cipher = proxy.optString("cipher").ifBlank { "aes-256-cfb" }
+            val obfs = proxy.optString("obfs").ifBlank { "plain" }
+            val passwordB64 = encodeBase64UrlText(proxy.optString("password"))
+            val params = mutableListOf<String>()
+            proxy.optString("obfs-param").takeIf(String::isNotBlank)?.let {
+                params.add("obfsparam=${encodeBase64UrlText(it)}")
+            }
+            proxy.optString("protocol-param").takeIf(String::isNotBlank)?.let {
+                params.add("protoparam=${encodeBase64UrlText(it)}")
+            }
+            if (label.isNotBlank()) {
+                params.add("remarks=${encodeBase64UrlText(label)}")
+            }
+            val raw = buildString {
+                append(hostPart).append(':')
+                append(port).append(':')
+                append(protocolName).append(':')
+                append(cipher).append(':')
+                append(obfs).append(':')
+                append(passwordB64)
+                if (params.isNotEmpty()) {
+                    append("/?").append(params.joinToString("&"))
+                }
+            }
+            "ssr://${encodeBase64UrlText(raw)}"
         }
 
         else -> null

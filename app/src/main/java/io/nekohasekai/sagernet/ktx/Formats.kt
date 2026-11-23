@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ktx
 
+import io.nekohasekai.sagernet.fmt.mihomo.isMihomoShareLink
 import io.nekohasekai.sagernet.fmt.mihomo.parseMihomoShareLink
 import io.nekohasekai.sagernet.fmt.mieru.parseMieru
 import io.nekohasekai.sagernet.fmt.xray.parseXrayShareLink
@@ -239,10 +240,7 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
             }.onFailure {
                 Logs.w(it)
             }
-        } else if (startsWith("trusttunnel://") || startsWith("tt://") ||
-            startsWith("sudoku://") || startsWith("shadowquic://") ||
-            startsWith("masque://") || startsWith("snell://")
-        ) {
+        } else if (isMihomoShareLink(this)) {
             Logs.d("Try parse Mihomo protocol link")
             runCatching {
                 parseMihomoShareLink(this)?.let(entities::add)

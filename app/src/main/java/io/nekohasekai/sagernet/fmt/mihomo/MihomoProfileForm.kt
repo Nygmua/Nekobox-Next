@@ -10,7 +10,9 @@ internal class MihomoProfileForm private constructor(
     private val proxy: JSONObject,
 ) {
     companion object {
-        val protocols = arrayOf("trusttunnel", "sudoku", "shadowquic", "masque", "snell")
+        val protocols = arrayOf(
+            "trusttunnel", "sudoku", "shadowquic", "masque", "snell", "wireguard", "ssr"
+        )
         val congestionControls = arrayOf("", "bbr", "cubic", "new_reno")
         val sudokuAeadMethods = arrayOf("aes-128-gcm", "chacha20-poly1305", "none")
         val sudokuTableTypes = arrayOf("prefer_ascii", "prefer_entropy")
@@ -18,6 +20,19 @@ internal class MihomoProfileForm private constructor(
         val sudokuMuxModes = arrayOf("off", "auto", "on")
         val snellVersions = arrayOf("4", "5", "6", "3", "2", "1")
         val snellObfsModes = arrayOf("", "http", "tls")
+        val ssrCiphers = arrayOf(
+            "aes-256-cfb", "aes-192-cfb", "aes-128-cfb",
+            "aes-256-ctr", "aes-192-ctr", "aes-128-ctr",
+            "chacha20-ietf", "chacha20", "rc4-md5", "none"
+        )
+        val ssrProtocols = arrayOf(
+            "origin", "auth_sha1_v4", "auth_aes128_md5",
+            "auth_aes128_sha1", "auth_chain_a", "auth_chain_b"
+        )
+        val ssrObfsList = arrayOf(
+            "plain", "http_simple", "http_post",
+            "random_head", "tls1.2_ticket_auth", "tls1.2_ticket_fastauth"
+        )
 
         fun newConfig(protocol: String = "trusttunnel"): String {
             require(protocol in protocols)
@@ -32,6 +47,28 @@ internal class MihomoProfileForm private constructor(
                 "shadowquic" -> proxy.put("alpn", JSONArray(listOf("h3")))
                 "masque" -> proxy.put("mtu", 1280).put("udp", true)
                 "snell" -> proxy.put("version", 4).put("udp", true)
+                "wireguard" -> proxy.put("port", 51820)
+                    .put("ip", "10.8.0.2/32")
+                    .put("mtu", 1280)
+                    .put("udp", true)
+                    .put(
+                        "amnezia-wg-option",
+                        JSONObject()
+                            .put("jc", 4)
+                            .put("jmin", 40)
+                            .put("jmax", 70)
+                            .put("s1", 0)
+                            .put("s2", 0)
+                            .put("h1", "1")
+                            .put("h2", "2")
+                            .put("h3", "3")
+                            .put("h4", "4")
+                    )
+                "ssr" -> proxy.put("port", 8388)
+                    .put("cipher", "aes-256-cfb")
+                    .put("protocol", "origin")
+                    .put("obfs", "plain")
+                    .put("udp", true)
             }
             return JSONObject().put("type", "mihomo").put("proxy", proxy).toString(2)
         }
@@ -51,6 +88,9 @@ internal class MihomoProfileForm private constructor(
     fun fields(): Map<String, String> {
         val obfs = proxy.optJSONObject("obfs-opts") ?: JSONObject()
         val ech = proxy.optJSONObject("ech-opts") ?: JSONObject()
+        val awg = proxy.optJSONObject("amnezia-wg-option") ?: JSONObject()
+        fun awgStr(k: String): String =
+            awg.opt(k)?.takeUnless { it == JSONObject.NULL }?.toString().orEmpty()
         return mapOf(
             "protocol" to protocol,
             "server" to proxy.optString("server"),
@@ -59,6 +99,7 @@ internal class MihomoProfileForm private constructor(
             "password" to proxy.optString("password"),
             "key" to proxy.optString("key"),
             "psk" to proxy.optString("psk"),
+            "awgPsk" to proxy.optString("pre-shared-key"),
             "privateKey" to proxy.optString("private-key"),
             "publicKey" to proxy.optString("public-key"),
             "sni" to proxy.optString("sni"),
@@ -103,6 +144,20 @@ internal class MihomoProfileForm private constructor(
             "snellObfs" to obfs.optString("mode"),
             "snellObfsHost" to obfs.optString("host"),
             "reuse" to proxy.optBoolean("reuse", false).toString(),
+            "awgJc" to awgStr("jc"),
+            "awgJmin" to awgStr("jmin"),
+            "awgJmax" to awgStr("jmax"),
+            "awgS1" to awgStr("s1"),
+            "awgS2" to awgStr("s2"),
+            "awgH1" to awgStr("h1"),
+            "awgH2" to awgStr("h2"),
+            "awgH3" to awgStr("h3"),
+            "awgH4" to awgStr("h4"),
+            "ssrCipher" to proxy.optString("cipher", "aes-256-cfb").ifBlank { "aes-256-cfb" },
+            "ssrProtocol" to proxy.optString("protocol", "origin").ifBlank { "origin" },
+            "ssrProtocolParam" to proxy.optString("protocol-param"),
+            "ssrObfs" to proxy.optString("obfs", "plain").ifBlank { "plain" },
+            "ssrObfsParam" to proxy.optString("obfs-param"),
         )
     }
 
@@ -244,6 +299,60 @@ internal class MihomoProfileForm private constructor(
                         })
                     }
                 }
+            }
+
+            "wireguard" -> {
+                require(value("privateKey").trim().isNotEmpty() && value("publicKey").trim().isNotEmpty()) {
+                    "AmneziaWG private key and public key are required"
+                }
+                writeStr("private-key", "privateKey")
+                writeStr("public-key", "publicKey")
+                writeStr("pre-shared-key", "awgPsk")
+                writeStr("ip", "ip")
+                writeStr("ipv6", "ipv6")
+                writeInt("mtu", "mtu")
+                writeBool("udp", "udp", keepFalse = true)
+                writeBool("remote-dns-resolve", "remoteDns")
+                writeList("dns", "dns")
+
+                val awg = proxy.optJSONObject("amnezia-wg-option") ?: JSONObject()
+                var awgTouched = switched
+                fun writeAwgInt(k: String, field: String) {
+                    val text = value(field).trim()
+                    if (!switched && text == old[field]) return
+                    awgTouched = true
+                    if (text.isEmpty()) awg.remove(k) else awg.put(k, text.toInt())
+                }
+                fun writeAwgStr(k: String, field: String) {
+                    val text = value(field).trim()
+                    if (!switched && text == old[field]) return
+                    awgTouched = true
+                    if (text.isEmpty()) awg.remove(k) else awg.put(k, text)
+                }
+                writeAwgInt("jc", "awgJc")
+                writeAwgInt("jmin", "awgJmin")
+                writeAwgInt("jmax", "awgJmax")
+                writeAwgInt("s1", "awgS1")
+                writeAwgInt("s2", "awgS2")
+                writeAwgStr("h1", "awgH1")
+                writeAwgStr("h2", "awgH2")
+                writeAwgStr("h3", "awgH3")
+                writeAwgStr("h4", "awgH4")
+                if (awgTouched) {
+                    if (awg.length() == 0) proxy.remove("amnezia-wg-option")
+                    else proxy.put("amnezia-wg-option", awg)
+                }
+            }
+
+            "ssr" -> {
+                require(value("password").trim().isNotEmpty()) { "ShadowsocksR password is required" }
+                writeStr("password", "password")
+                writeStr("cipher", "ssrCipher")
+                writeStr("protocol", "ssrProtocol")
+                writeStr("protocol-param", "ssrProtocolParam")
+                writeStr("obfs", "ssrObfs")
+                writeStr("obfs-param", "ssrObfsParam")
+                writeBool("udp", "udp", keepFalse = true)
             }
         }
         return root.toString(2)

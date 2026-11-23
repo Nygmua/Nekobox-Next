@@ -28,6 +28,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
     private lateinit var globalCustomConfig: EditConfigPreference
 
+    private lateinit var connectionTestConcurrentMenu: SimpleMenuPreference
+
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -149,10 +151,61 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         val resolveDestination = findPreference<SwitchPreference>(Key.RESOLVE_DESTINATION)!!
         val acquireWakeLock = findPreference<SwitchPreference>(Key.ACQUIRE_WAKE_LOCK)!!
         val enableClashAPI = findPreference<SwitchPreference>(Key.ENABLE_CLASH_API)!!
+        val yacdURL = findPreference<EditTextPreference>(Key.YACD_URL)!!
+        yacdURL.isEnabled = enableClashAPI.isChecked
+        yacdURL.setOnPreferenceChangeListener { _, newValue ->
+            val trimmed = newValue.toString().trim()
+            if (trimmed.isEmpty()) {
+                DataStore.yacdURL = "http://127.0.0.1:9090/ui"
+                yacdURL.text = DataStore.yacdURL
+                false
+            } else {
+                true
+            }
+        }
         enableClashAPI.setOnPreferenceChangeListener { _, newValue ->
-            (activity as MainActivity?)?.refreshNavMenu(newValue as Boolean)
+            val enabled = newValue as Boolean
+            yacdURL.isEnabled = enabled
+            (activity as MainActivity?)?.refreshNavMenu(enabled)
             needReload()
             true
+        }
+
+        val liquidDialogBlur = findPreference<SwitchPreference>(Key.LIQUID_DIALOG_BLUR)!!
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            liquidDialogBlur.remove()
+        }
+        val liquidAmbientGlow = findPreference<SwitchPreference>(Key.LIQUID_AMBIENT_GLOW)!!
+        liquidAmbientGlow.setOnPreferenceChangeListener { _, newValue ->
+            DataStore.liquidAmbientGlow = newValue as Boolean
+            ActivityCompat.recreate(requireActivity())
+            true
+        }
+
+        connectionTestConcurrentMenu = findPreference(Key.CONNECTION_TEST_CONCURRENT_MENU)!!
+        fun refreshConcurrentPref() {
+            val current = DataStore.connectionTestConcurrent
+            connectionTestConcurrentMenu.value = current.toString()
+            connectionTestConcurrentMenu.summary =
+                getString(R.string.connection_test_concurrent_summary, current)
+        }
+        refreshConcurrentPref()
+        connectionTestConcurrentMenu.setOnPreferenceChangeListener { _, newValue ->
+            val count = newValue.toString().toIntOrNull()?.coerceIn(1, 64) ?: 5
+            DataStore.connectionTestConcurrent = count
+            refreshConcurrentPref()
+            true
+        }
+        val connectionTestURL = findPreference<UrlTestPreference>(Key.CONNECTION_TEST_URL)
+        connectionTestURL?.let { urlPref ->
+            val existingListener = urlPref.onPreferenceChangeListener
+            urlPref.setOnPreferenceChangeListener { pref, newValue ->
+                val result = existingListener?.onPreferenceChange(pref, newValue) ?: true
+                if (result) {
+                    refreshConcurrentPref()
+                }
+                result
+            }
         }
 
         mixedPort.onPreferenceChangeListener = reloadListener
@@ -185,6 +238,12 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
         if (::globalCustomConfig.isInitialized) {
             globalCustomConfig.notifyChanged()
+        }
+        if (::connectionTestConcurrentMenu.isInitialized) {
+            val current = DataStore.connectionTestConcurrent
+            connectionTestConcurrentMenu.value = current.toString()
+            connectionTestConcurrentMenu.summary =
+                getString(R.string.connection_test_concurrent_summary, current)
         }
     }
 

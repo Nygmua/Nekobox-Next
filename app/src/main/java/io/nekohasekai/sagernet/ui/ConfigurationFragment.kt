@@ -19,7 +19,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.net.toUri
@@ -93,16 +92,18 @@ import io.nekohasekai.sagernet.ui.profile.TuicSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.VMessSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.WireGuardSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.XraySettingsActivity
+import io.nekohasekai.sagernet.ui.motion.LiquidMenuItem
+import io.nekohasekai.sagernet.ui.motion.LiquidMenuPopup
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidPageTransformer
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidTabPop
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidTabBar
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquidFrom
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -131,7 +132,6 @@ import java.util.zip.ZipInputStream
 class ConfigurationFragment @JvmOverloads constructor(
     val select: Boolean = false, val selectedItem: ProxyEntity? = null, val titleRes: Int = 0
 ) : ToolbarFragment(R.layout.layout_group_list),
-    PopupMenu.OnMenuItemClickListener,
     Toolbar.OnMenuItemClickListener,
     SearchView.OnQueryTextListener,
     OnPreferenceDataStoreChangeListener {
@@ -368,288 +368,380 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
+        val anchor = toolbar.findViewById<View>(item.itemId) ?: toolbar
         when (item.itemId) {
-            R.id.action_scan_qr_code -> {
-                startActivity(Intent(context, ScannerActivity::class.java))
-            }
-
-            R.id.action_import_clipboard -> {
-                val text = SagerNet.getClipboardText()
-                if (text.isBlank()) {
-                    snackbar(getString(R.string.clipboard_empty)).show()
-                } else runOnDefaultDispatcher {
-                    try {
-                        val proxies = RawUpdater.parseRaw(text)
-                        if (proxies.isNullOrEmpty()) onMainDispatcher {
-                            snackbar(getString(R.string.no_proxies_found_in_clipboard)).show()
-                        } else import(proxies)
-                    } catch (e: SubscriptionFoundException) {
-                        (requireActivity() as MainActivity).importSubscription(e.link.toUri())
-                    } catch (e: Exception) {
-                        Logs.w(e)
-
-                        onMainDispatcher {
-                            snackbar(e.readableMessage).show()
-                        }
-                    }
-                }
-            }
-
-            R.id.action_import_file -> {
-                startFilesForResult(importFile, "*/*")
-            }
-
-            R.id.action_new_socks -> {
-                startActivity(Intent(requireActivity(), SocksSettingsActivity::class.java))
-            }
-
-            R.id.action_new_http -> {
-                startActivity(Intent(requireActivity(), HttpSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ss -> {
-                startActivity(Intent(requireActivity(), ShadowsocksSettingsActivity::class.java))
-            }
-
-            R.id.action_new_vmess -> {
-                startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java))
-            }
-
-            R.id.action_new_vless -> {
-                startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java).apply {
-                    putExtra("vless", true)
-                })
-            }
-
-            R.id.action_new_trojan -> {
-                startActivity(Intent(requireActivity(), TrojanSettingsActivity::class.java))
-            }
-
-            R.id.action_new_xray -> {
-                startActivity(Intent(requireActivity(), XraySettingsActivity::class.java))
-            }
-
-            R.id.action_new_trusttunnel -> {
-                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
-                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "trusttunnel")
-                })
-            }
-
-            R.id.action_new_sudoku -> {
-                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
-                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "sudoku")
-                })
-            }
-
-            R.id.action_new_shadowquic -> {
-                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
-                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "shadowquic")
-                })
-            }
-
-            R.id.action_new_masque -> {
-                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
-                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "masque")
-                })
-            }
-
-            R.id.action_new_snell -> {
-                startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
-                    putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, "snell")
-                })
-            }
-
-            R.id.action_new_trojan_go -> {
-                startActivity(Intent(requireActivity(), TrojanGoSettingsActivity::class.java))
-            }
-
-            R.id.action_new_mieru -> {
-                startActivity(Intent(requireActivity(), MieruSettingsActivity::class.java))
-            }
-
-            R.id.action_new_naive -> {
-                startActivity(Intent(requireActivity(), NaiveSettingsActivity::class.java))
-            }
-
-            R.id.action_new_hysteria -> {
-                startActivity(Intent(requireActivity(), HysteriaSettingsActivity::class.java))
-            }
-
-            R.id.action_new_tuic -> {
-                startActivity(Intent(requireActivity(), TuicSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ssh -> {
-                startActivity(Intent(requireActivity(), SSHSettingsActivity::class.java))
-            }
-
-            R.id.action_new_wg -> {
-                startActivity(Intent(requireActivity(), WireGuardSettingsActivity::class.java))
-            }
-
-            R.id.action_new_shadowtls -> {
-                startActivity(Intent(requireActivity(), ShadowTLSSettingsActivity::class.java))
-            }
-
-            R.id.action_new_anytls -> {
-                startActivity(Intent(requireActivity(), AnyTLSSettingsActivity::class.java))
-            }
-
-            R.id.action_new_config -> {
-                startActivity(Intent(requireActivity(), ConfigSettingActivity::class.java))
-            }
-
-            R.id.action_new_chain -> {
-                startActivity(Intent(requireActivity(), ChainSettingsActivity::class.java))
-            }
-
-            R.id.action_update_subscription -> {
-                val group = DataStore.currentGroup()
-                if (group.type != GroupType.SUBSCRIPTION) {
-                    snackbar(R.string.group_not_subscription).show()
-                    Logs.e("onMenuItemClick: Group(${group.displayName()}) is not subscription")
-                } else {
-                    runOnLifecycleDispatcher {
-                        GroupUpdater.startUpdate(group, true)
-                    }
-                }
-            }
-
-            R.id.action_clear_traffic_statistics -> {
-                runOnDefaultDispatcher {
-                    val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
-                    val toClear = mutableListOf<ProxyEntity>()
-                    if (profiles.isNotEmpty()) for (profile in profiles) {
-                        if (profile.tx != 0L || profile.rx != 0L) {
-                            profile.tx = 0
-                            profile.rx = 0
-                            toClear.add(profile)
-                        }
-                    }
-                    if (toClear.isNotEmpty()) {
-                        ProfileManager.updateProfile(toClear)
-                    }
-                }
-            }
-
-            R.id.action_connection_test_clear_results -> {
-                runOnDefaultDispatcher {
-                    val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
-                    val toClear = mutableListOf<ProxyEntity>()
-                    if (profiles.isNotEmpty()) for (profile in profiles) {
-                        if (profile.status != 0) {
-                            profile.status = 0
-                            profile.ping = 0
-                            profile.error = null
-                            toClear.add(profile)
-                        }
-                    }
-                    if (toClear.isNotEmpty()) {
-                        ProfileManager.updateProfile(toClear)
-                    }
-                }
-            }
-
-            R.id.action_connection_test_delete_unavailable -> {
-                runOnDefaultDispatcher {
-                    val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
-                    val toClear = mutableListOf<ProxyEntity>()
-                    if (profiles.isNotEmpty()) for (profile in profiles) {
-                        if (profile.status != 0 && profile.status != 1) {
-                            toClear.add(profile)
-                        }
-                    }
-                    if (toClear.isNotEmpty()) {
-                        onMainDispatcher {
-                            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                                .setMessage(R.string.delete_confirm_prompt)
-                                .setPositiveButton(R.string.yes) { _, _ ->
-                                    for (profile in toClear) {
-                                        adapter.groupFragments[DataStore.selectedGroup]?.adapter?.apply {
-                                            val index = configurationIdList.indexOf(profile.id)
-                                            if (index >= 0) {
-                                                configurationIdList.removeAt(index)
-                                                configurationList.remove(profile.id)
-                                                notifyItemRemoved(index)
-                                            }
-                                        }
-                                    }
-                                    runOnDefaultDispatcher {
-                                        for (profile in toClear) {
-                                            ProfileManager.deleteProfile2(
-                                                profile.groupId, profile.id
-                                            )
-                                        }
-                                    }
-                                }
-                                .setNegativeButton(R.string.no, null)
-                                .showLiquid()
-                        }
-                    }
-                }
-            }
-
-            R.id.action_remove_duplicate -> {
-                runOnDefaultDispatcher {
-                    val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
-                    val toClear = mutableListOf<ProxyEntity>()
-                    val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
-                    for (pf in profiles) {
-                        val proxy = Protocols.Deduplication(pf.requireBean(), pf.displayType())
-                        if (!uniqueProxies.add(proxy)) {
-                            toClear += pf
-                        }
-                    }
-                    if (toClear.isNotEmpty()) {
-                        onMainDispatcher {
-                            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                                .setMessage(
-                                    getString(R.string.delete_confirm_prompt) + "\n" +
-                                            toClear.mapIndexedNotNull { index, proxyEntity ->
-                                                if (index < 20) {
-                                                    proxyEntity.displayName()
-                                                } else if (index == 20) {
-                                                    "......"
-                                                } else {
-                                                    null
-                                                }
-                                            }.joinToString("\n")
-                                )
-                                .setPositiveButton(R.string.yes) { _, _ ->
-                                    for (profile in toClear) {
-                                        adapter.groupFragments[DataStore.selectedGroup]?.adapter?.apply {
-                                            val index = configurationIdList.indexOf(profile.id)
-                                            if (index >= 0) {
-                                                configurationIdList.removeAt(index)
-                                                configurationList.remove(profile.id)
-                                                notifyItemRemoved(index)
-                                            }
-                                        }
-                                    }
-                                    runOnDefaultDispatcher {
-                                        for (profile in toClear) {
-                                            ProfileManager.deleteProfile2(
-                                                profile.groupId, profile.id
-                                            )
-                                        }
-                                    }
-                                }
-                                .setNegativeButton(R.string.no, null)
-                                .showLiquid()
-                        }
-                    }
-                }
-            }
-
-            R.id.action_connection_tcp_ping -> {
-                pingTest(false)
-            }
-
-            R.id.action_connection_url_test -> {
-                urlTest()
-            }
+            R.id.action_add -> showAddMenu(anchor)
+            R.id.action_misc -> showMiscMenu(anchor)
         }
         return true
+    }
+
+    private fun showAddMenu(anchor: View) {
+        val ctx = requireContext()
+        fun openMihomo(proto: String) {
+            startActivity(Intent(requireActivity(), MihomoSettingsActivity::class.java).apply {
+                putExtra(MihomoSettingsActivity.EXTRA_INITIAL_PROTOCOL, proto)
+            })
+        }
+
+        val manualProtocols = listOf(
+            LiquidMenuItem(
+                title = getString(R.string.action_socks),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_SOCKS),
+                onClick = { startActivity(Intent(requireActivity(), SocksSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_http),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_HTTP),
+                onClick = { startActivity(Intent(requireActivity(), HttpSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_shadowsocks),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_SS),
+                onClick = { startActivity(Intent(requireActivity(), ShadowsocksSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_vmess),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_VMESS),
+                onClick = { startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = "VLESS",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_VMESS),
+                onClick = {
+                    startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java).apply {
+                        putExtra("vless", true)
+                    })
+                }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_trojan),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_TROJAN),
+                onClick = { startActivity(Intent(requireActivity(), TrojanSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_hysteria),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_HYSTERIA),
+                onClick = { startActivity(Intent(requireActivity(), HysteriaSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_tuic),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_TUIC),
+                onClick = { startActivity(Intent(requireActivity(), TuicSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_anytls),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_ANYTLS),
+                onClick = { startActivity(Intent(requireActivity(), AnyTLSSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_trusttunnel),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("trusttunnel") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_sudoku),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("sudoku") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_shadowquic),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("shadowquic") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_masque),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("masque") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_snell),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("snell") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_amneziawg),
+                badge = "NEW",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_WG),
+                onClick = { openMihomo("wireguard") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_ssr),
+                badge = "CORE",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_SS),
+                onClick = { openMihomo("ssr") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_mieru),
+                badge = "CORE",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_MIERU),
+                onClick = { startActivity(Intent(requireActivity(), MieruSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.protocol_xray),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { startActivity(Intent(requireActivity(), XraySettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_wireguard),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_WG),
+                onClick = { startActivity(Intent(requireActivity(), WireGuardSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_shadowtls),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_SHADOWTLS),
+                onClick = { startActivity(Intent(requireActivity(), ShadowTLSSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_naive),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_NAIVE),
+                onClick = { startActivity(Intent(requireActivity(), NaiveSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_trojan_go),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_TROJAN_GO),
+                onClick = { startActivity(Intent(requireActivity(), TrojanGoSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_ssh),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_SSH),
+                onClick = { startActivity(Intent(requireActivity(), SSHSettingsActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.custom_config),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { startActivity(Intent(requireActivity(), ConfigSettingActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.proxy_chain),
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CHAIN),
+                onClick = { startActivity(Intent(requireActivity(), ChainSettingsActivity::class.java)) }
+            ),
+        )
+
+        val topItems = listOf(
+            LiquidMenuItem(
+                title = getString(R.string.add_profile_methods_scan_qr_code),
+                onClick = { startActivity(Intent(context, ScannerActivity::class.java)) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_import),
+                onClick = { importFromClipboard() }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.action_import_file),
+                onClick = { startFilesForResult(importFile, "*/*") }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.add_profile_methods_manual_settings),
+                children = manualProtocols
+            ),
+        )
+        LiquidMenuPopup.show(ctx, anchor, topItems)
+    }
+
+    private fun importFromClipboard() {
+        val text = SagerNet.getClipboardText()
+        if (text.isBlank()) {
+            snackbar(getString(R.string.clipboard_empty)).show()
+            return
+        }
+        runOnDefaultDispatcher {
+            try {
+                val proxies = RawUpdater.parseRaw(text)
+                if (proxies.isNullOrEmpty()) onMainDispatcher {
+                    snackbar(getString(R.string.no_proxies_found_in_clipboard)).show()
+                } else import(proxies)
+            } catch (e: SubscriptionFoundException) {
+                (requireActivity() as MainActivity).importSubscription(e.link.toUri())
+            } catch (e: Exception) {
+                Logs.w(e)
+                onMainDispatcher {
+                    snackbar(e.readableMessage).show()
+                }
+            }
+        }
+    }
+
+    private fun showMiscMenu(anchor: View) {
+        val currentGroup = getCurrentGroupFragment()?.proxyGroup ?: DataStore.currentGroup()
+        fun updateOrder(order: Int) {
+            if (currentGroup.order == order) return
+            runOnDefaultDispatcher {
+                currentGroup.order = order
+                GroupManager.updateGroup(currentGroup)
+            }
+        }
+
+        val orderSubmenu = listOf(
+            LiquidMenuItem(
+                title = getString(R.string.group_order_origin),
+                checked = currentGroup.order == GroupOrder.ORIGIN,
+                onClick = { updateOrder(GroupOrder.ORIGIN) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.group_order_by_name),
+                checked = currentGroup.order == GroupOrder.BY_NAME,
+                onClick = { updateOrder(GroupOrder.BY_NAME) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.group_order_by_delay),
+                checked = currentGroup.order == GroupOrder.BY_DELAY,
+                onClick = { updateOrder(GroupOrder.BY_DELAY) }
+            ),
+        )
+
+        val miscItems = listOf(
+            LiquidMenuItem(
+                title = getString(R.string.update_current_subscription),
+                onClick = {
+                    val group = DataStore.currentGroup()
+                    if (group.type != GroupType.SUBSCRIPTION) {
+                        snackbar(R.string.group_not_subscription).show()
+                        Logs.e("onMenuItemClick: Group(${group.displayName()}) is not subscription")
+                    } else {
+                        runOnLifecycleDispatcher {
+                            GroupUpdater.startUpdate(group, true)
+                        }
+                    }
+                }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.clear_traffic_statistics),
+                onClick = {
+                    runOnDefaultDispatcher {
+                        val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
+                        val toClear = profiles.filter { it.tx != 0L || it.rx != 0L }.onEach {
+                            it.tx = 0
+                            it.rx = 0
+                        }
+                        if (toClear.isNotEmpty()) ProfileManager.updateProfile(toClear)
+                    }
+                }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.remove_duplicate),
+                onClick = { removeDuplicates() }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.connection_test_tcp_ping),
+                onClick = { pingTest(false) }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.connection_test_url_test),
+                onClick = { urlTest() }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.connection_test_clear_results),
+                onClick = {
+                    runOnDefaultDispatcher {
+                        val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
+                        val toClear = profiles.filter { it.status != 0 }.onEach {
+                            it.status = 0
+                            it.ping = 0
+                            it.error = null
+                        }
+                        if (toClear.isNotEmpty()) ProfileManager.updateProfile(toClear)
+                    }
+                }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.connection_test_delete_unavailable),
+                onClick = { deleteUnavailableProfiles() }
+            ),
+            LiquidMenuItem(
+                title = getString(R.string.group_order),
+                children = orderSubmenu
+            ),
+        )
+        LiquidMenuPopup.show(requireContext(), anchor, miscItems)
+    }
+
+    private fun deleteUnavailableProfiles() {
+        runOnDefaultDispatcher {
+            val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
+            val toClear = profiles.filter { it.status != 0 && it.status != 1 }
+            if (toClear.isNotEmpty()) {
+                onMainDispatcher {
+                    MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
+                        .setMessage(R.string.delete_confirm_prompt)
+                        .setPositiveButton(R.string.yes) { _, _ ->
+                            for (profile in toClear) {
+                                adapter.groupFragments[DataStore.selectedGroup]?.adapter?.apply {
+                                    val index = configurationIdList.indexOf(profile.id)
+                                    if (index >= 0) {
+                                        configurationIdList.removeAt(index)
+                                        configurationList.remove(profile.id)
+                                        notifyItemRemoved(index)
+                                    }
+                                }
+                            }
+                            runOnDefaultDispatcher {
+                                for (profile in toClear) {
+                                    ProfileManager.deleteProfile2(profile.groupId, profile.id)
+                                }
+                            }
+                        }
+                        .setNegativeButton(R.string.no, null)
+                        .showLiquid()
+                }
+            }
+        }
+    }
+
+    private fun removeDuplicates() {
+        runOnDefaultDispatcher {
+            val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
+            val toClear = mutableListOf<ProxyEntity>()
+            val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
+            for (pf in profiles) {
+                val proxy = Protocols.Deduplication(pf.requireBean(), pf.displayType())
+                if (!uniqueProxies.add(proxy)) {
+                    toClear += pf
+                }
+            }
+            if (toClear.isNotEmpty()) {
+                onMainDispatcher {
+                    MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
+                        .setMessage(
+                            getString(R.string.delete_confirm_prompt) + "\n" +
+                                toClear.mapIndexedNotNull { index, proxyEntity ->
+                                    if (index < 20) {
+                                        proxyEntity.displayName()
+                                    } else if (index == 20) {
+                                        "......"
+                                    } else {
+                                        null
+                                    }
+                                }.joinToString("\n")
+                        )
+                        .setPositiveButton(R.string.yes) { _, _ ->
+                            for (profile in toClear) {
+                                adapter.groupFragments[DataStore.selectedGroup]?.adapter?.apply {
+                                    val index = configurationIdList.indexOf(profile.id)
+                                    if (index >= 0) {
+                                        configurationIdList.removeAt(index)
+                                        configurationList.remove(profile.id)
+                                        notifyItemRemoved(index)
+                                    }
+                                }
+                            }
+                            runOnDefaultDispatcher {
+                                for (profile in toClear) {
+                                    ProfileManager.deleteProfile2(profile.groupId, profile.id)
+                                }
+                            }
+                        }
+                        .setNegativeButton(R.string.no, null)
+                        .showLiquid()
+                }
+            }
+        }
     }
 
     inner class TestDialog {
@@ -1161,55 +1253,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             } else if (!::configurationListView.isInitialized) {
                 onViewCreated(requireView(), null)
             }
-            checkOrderMenu()
             configurationListView.requestFocus()
-        }
-
-        fun checkOrderMenu() {
-            if (select) return
-
-            val pf = requireParentFragment() as? ToolbarFragment ?: return
-            val menu = pf.toolbar.menu
-            val origin = menu.findItem(R.id.action_order_origin)
-            val byName = menu.findItem(R.id.action_order_by_name)
-            val byDelay = menu.findItem(R.id.action_order_by_delay)
-            when (proxyGroup.order) {
-                GroupOrder.ORIGIN -> {
-                    origin.isChecked = true
-                }
-
-                GroupOrder.BY_NAME -> {
-                    byName.isChecked = true
-                }
-
-                GroupOrder.BY_DELAY -> {
-                    byDelay.isChecked = true
-                }
-            }
-
-            fun updateTo(order: Int) {
-                if (proxyGroup.order == order) return
-                runOnDefaultDispatcher {
-                    proxyGroup.order = order
-                    GroupManager.updateGroup(proxyGroup)
-                }
-            }
-
-            origin.setOnMenuItemClickListener {
-                it.isChecked = true
-                updateTo(GroupOrder.ORIGIN)
-                true
-            }
-            byName.setOnMenuItemClickListener {
-                it.isChecked = true
-                updateTo(GroupOrder.BY_NAME)
-                true
-            }
-            byDelay.setOnMenuItemClickListener {
-                it.isChecked = true
-                updateTo(GroupOrder.BY_DELAY)
-                true
-            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -1527,8 +1571,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         val profileAccess = Mutex()
         val reloadAccess = Mutex()
 
-        inner class ConfigurationHolder(val view: View) : RecyclerView.ViewHolder(view),
-            PopupMenu.OnMenuItemClickListener {
+        inner class ConfigurationHolder(val view: View) : RecyclerView.ViewHolder(view) {
 
             lateinit var entity: ProxyEntity
 
@@ -1718,36 +1761,85 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
 
                     fun showShare(anchor: View) {
-                        val popup = PopupMenu(requireContext(), anchor)
-                        popup.menuInflater.inflate(R.menu.profile_share_menu, popup.menu)
+                        if (!isAdded) return
+                        val safeRun: (() -> Unit) -> Unit = { action ->
+                            try {
+                                currentName = entity.displayName()!!
+                                action()
+                            } catch (e: Exception) {
+                                Logs.w(e)
+                                (activity as MainActivity).snackbar(e.readableMessage).show()
+                            }
+                        }
 
-                        when {
-                            !proxyEntity.haveStandardLink() -> {
-                                popup.menu.findItem(R.id.action_group_qr).subMenu?.removeItem(R.id.action_standard_qr)
-                                popup.menu.findItem(R.id.action_group_clipboard).subMenu?.removeItem(
-                                    R.id.action_standard_clipboard
+                        val menuItems = mutableListOf<LiquidMenuItem>()
+                        if (proxyEntity.haveLink()) {
+                            val qrChildren = mutableListOf<LiquidMenuItem>()
+                            val clipChildren = mutableListOf<LiquidMenuItem>()
+                            if (proxyEntity.haveStandardLink()) {
+                                qrChildren += LiquidMenuItem(
+                                    title = getString(R.string.standard),
+                                    onClick = { safeRun { showCode(entity.toStdLink()) } }
+                                )
+                                clipChildren += LiquidMenuItem(
+                                    title = getString(R.string.standard),
+                                    onClick = { safeRun { export(entity.toStdLink()) } }
                                 )
                             }
-
-                            !proxyEntity.haveLink() -> {
-                                popup.menu.removeItem(R.id.action_group_qr)
-                                popup.menu.removeItem(R.id.action_group_clipboard)
-                            }
+                            qrChildren += LiquidMenuItem(
+                                title = "SN Link",
+                                onClick = { safeRun { showCode(entity.requireBean().toUniversalLink()) } }
+                            )
+                            clipChildren += LiquidMenuItem(
+                                title = "SN Link",
+                                onClick = { safeRun { export(entity.requireBean().toUniversalLink()) } }
+                            )
+                            menuItems += LiquidMenuItem(
+                                title = getString(R.string.share_qr_nfc),
+                                children = qrChildren
+                            )
+                            menuItems += LiquidMenuItem(
+                                title = getString(R.string.action_export_clipboard),
+                                children = clipChildren
+                            )
                         }
-
-                        if (proxyEntity.nekoBean != null) {
-                            popup.menu.removeItem(R.id.action_group_configuration)
+                        if (proxyEntity.nekoBean == null) {
+                            menuItems += LiquidMenuItem(
+                                title = getString(R.string.menu_configuration),
+                                children = listOf(
+                                    LiquidMenuItem(
+                                        title = getString(R.string.action_export_clipboard),
+                                        onClick = { safeRun { export(entity.exportConfig().first) } }
+                                    ),
+                                    LiquidMenuItem(
+                                        title = getString(R.string.action_export_file),
+                                        onClick = {
+                                            safeRun {
+                                                val cfg = entity.exportConfig()
+                                                DataStore.serverConfig = cfg.first
+                                                startFilesForResult(
+                                                    (parentFragment as ConfigurationFragment).exportConfig, cfg.second
+                                                )
+                                            }
+                                        }
+                                    )
+                                )
+                            )
                         }
-
-                        popup.setOnMenuItemClickListener(this@ConfigurationHolder)
-                        popup.showLiquidFrom(anchor)
+                        if (menuItems.isNotEmpty()) {
+                            LiquidMenuPopup.show(requireContext(), anchor, menuItems, widthDp = 210f)
+                        }
                     }
 
                     if (!(select || proxyEntity.type == ProxyEntity.TYPE_CHAIN)) {
                         onMainDispatcher {
+                            if (entity.id != proxyEntity.id || !isAdded) return@onMainDispatcher
+                            val iconInk = LiquidGlass.inkSecondary(requireContext())
+                            editButton.setColorFilter(iconInk)
+                            removeButton.setColorFilter(iconInk)
                             shareLayer.setBackgroundColor(Color.TRANSPARENT)
                             shareButton.setImageResource(R.drawable.ic_social_share)
-                            shareButton.setColorFilter(Color.GRAY)
+                            shareButton.setColorFilter(iconInk)
                             shareButton.isVisible = true
 
                             shareLayout.setOnClickListener {
@@ -1768,34 +1860,6 @@ class ConfigurationFragment @JvmOverloads constructor(
                 val success = SagerNet.trySetPrimaryClip(link)
                 (activity as MainActivity).snackbar(if (success) R.string.action_export_msg else R.string.action_export_err)
                     .show()
-            }
-
-            override fun onMenuItemClick(item: MenuItem): Boolean {
-                try {
-                    currentName = entity.displayName()!!
-                    when (item.itemId) {
-                        R.id.action_standard_qr -> showCode(entity.toStdLink())
-                        R.id.action_standard_clipboard -> export(entity.toStdLink())
-                        R.id.action_universal_qr -> showCode(entity.requireBean().toUniversalLink())
-                        R.id.action_universal_clipboard -> export(
-                            entity.requireBean().toUniversalLink()
-                        )
-
-                        R.id.action_config_export_clipboard -> export(entity.exportConfig().first)
-                        R.id.action_config_export_file -> {
-                            val cfg = entity.exportConfig()
-                            DataStore.serverConfig = cfg.first
-                            startFilesForResult(
-                                (parentFragment as ConfigurationFragment).exportConfig, cfg.second
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    Logs.w(e)
-                    (activity as MainActivity).snackbar(e.readableMessage).show()
-                    return true
-                }
-                return true
             }
         }
 

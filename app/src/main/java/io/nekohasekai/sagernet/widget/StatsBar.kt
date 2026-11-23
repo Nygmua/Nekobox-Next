@@ -73,12 +73,18 @@ class StatsBar @JvmOverloads constructor(
         statusText = findViewById(R.id.status)
         txText = findViewById(R.id.tx)
         rxText = findViewById(R.id.rx)
+        txText.fontFeatureSettings = "tnum"
+        rxText.fontFeatureSettings = "tnum"
         super.setOnClickListener(l)
     }
 
-    private fun setStatus(text: CharSequence) {
+    private fun setStatus(text: CharSequence, colorRes: Int? = null) {
         if (!::statusText.isInitialized) return
         statusText.text = text
+        statusText.setTextColor(
+            if (colorRes != null) context.getColour(colorRes)
+            else io.nekohasekai.sagernet.ui.theme.LiquidGlass.inkPrimary(context)
+        )
         TooltipCompat.setTooltipText(this, text)
     }
 
@@ -94,7 +100,7 @@ class StatsBar @JvmOverloads constructor(
                     performShow()
                     playJellyPop(0.75f)
                 }
-                setStatus(app.getText(R.string.vpn_connected))
+                setStatus(app.getText(R.string.vpn_connected), R.color.material_green_500)
             }
         } else {
             postWhenStarted {
@@ -108,7 +114,11 @@ class StatsBar @JvmOverloads constructor(
                         BaseService.State.Stopping -> R.string.stopping
                         else -> R.string.not_connected
                     }
-                )
+                ),
+                when (state) {
+                    BaseService.State.Connecting -> R.color.material_amber_500
+                    else -> null
+                }
             )
         }
     }
@@ -144,7 +154,12 @@ class StatsBar @JvmOverloads constructor(
                             } else {
                                 R.string.connection_test_available_http
                             }, elapsed
-                        )
+                        ),
+                        when {
+                            elapsed < 180 -> R.color.material_green_500
+                            elapsed < 450 -> R.color.material_amber_500
+                            else -> R.color.material_orange_500
+                        }
                     )
                 }
 
@@ -155,7 +170,8 @@ class StatsBar @JvmOverloads constructor(
                     setStatus(
                         app.getText(
                             if (DataStore.serviceState.connected) R.string.vpn_connected else R.string.not_connected
-                        )
+                        ),
+                        if (DataStore.serviceState.connected) R.color.material_green_500 else null
                     )
 
                     activity.snackbar(

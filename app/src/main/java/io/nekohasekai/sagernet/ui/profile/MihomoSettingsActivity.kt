@@ -136,7 +136,20 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             }
 
         val serverCat = category(R.string.proxy_cat)
-        val protocol = serverCat.menu("protocol", R.string.protocol, MihomoProfileForm.protocols)
+        val protocol = serverCat.menu("protocol", R.string.protocol, MihomoProfileForm.protocols).apply {
+            entries = MihomoProfileForm.protocols.map { proto ->
+                when (proto) {
+                    "trusttunnel" -> "TrustTunnel"
+                    "sudoku" -> "Sudoku"
+                    "shadowquic" -> "ShadowQUIC"
+                    "masque" -> "MASQUE"
+                    "snell" -> "Snell"
+                    "wireguard" -> "AmneziaWG (WireGuard)"
+                    "ssr" -> "ShadowsocksR (SSR)"
+                    else -> proto
+                }
+            }.toTypedArray()
+        }
         protocol.isEnabled = DataStore.editingId == 0L
         serverCat.text("server", R.string.server_address)
         serverCat.text("port", R.string.server_port).setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
@@ -147,6 +160,7 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val snellPsk = serverCat.text("psk", R.string.protocol_snell_psk, secret = true)
         val privateKey = serverCat.text("privateKey", R.string.ssh_private_key, secret = true)
         val publicKey = serverCat.text("publicKey", R.string.wireguard_public_key)
+        val awgPsk = serverCat.text("awgPsk", R.string.wireguard_psk, secret = true)
 
         val protoCat = category(R.string.protocol_advanced)
         val udp = protoCat.toggle("udp", R.string.protocol_mihomo_udp)
@@ -196,6 +210,34 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val snellObfsHost = protoCat.text("snellObfsHost", R.string.protocol_xray_host)
         val reuse = protoCat.toggle("reuse", R.string.protocol_snell_reuse)
 
+        // AmneziaWG specific
+        val awgJc = protoCat.text("awgJc", R.string.protocol_awg_jc).apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
+        val awgJmin = protoCat.text("awgJmin", R.string.protocol_awg_jmin).apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
+        val awgJmax = protoCat.text("awgJmax", R.string.protocol_awg_jmax).apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
+        val awgS1 = protoCat.text("awgS1", R.string.protocol_awg_s1).apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
+        val awgS2 = protoCat.text("awgS2", R.string.protocol_awg_s2).apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
+        val awgH1 = protoCat.text("awgH1", R.string.protocol_awg_h1)
+        val awgH2 = protoCat.text("awgH2", R.string.protocol_awg_h2)
+        val awgH3 = protoCat.text("awgH3", R.string.protocol_awg_h3)
+        val awgH4 = protoCat.text("awgH4", R.string.protocol_awg_h4)
+
+        // ShadowsocksR specific
+        val ssrCipher = protoCat.menu("ssrCipher", R.string.protocol_ssr_cipher, MihomoProfileForm.ssrCiphers)
+        val ssrProtocol = protoCat.menu("ssrProtocol", R.string.protocol_ssr_protocol, MihomoProfileForm.ssrProtocols)
+        val ssrProtocolParam = protoCat.text("ssrProtocolParam", R.string.protocol_ssr_protocol_param)
+        val ssrObfs = protoCat.menu("ssrObfs", R.string.protocol_ssr_obfs, MihomoProfileForm.ssrObfsList)
+        val ssrObfsParam = protoCat.text("ssrObfsParam", R.string.protocol_ssr_obfs_param)
+
         val tlsCat = category(R.string.security_settings)
         val sni = tlsCat.text("sni", R.string.sni)
         val alpn = tlsCat.text("alpn", R.string.alpn)
@@ -210,15 +252,18 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             val isSQ = proto == "shadowquic"
             val isMasque = proto == "masque"
             val isSnell = proto == "snell"
+            val isAwg = proto == "wireguard"
+            val isSsr = proto == "ssr"
 
             username.isVisible = isTT || isSQ
-            password.isVisible = isTT || isSQ
+            password.isVisible = isTT || isSQ || isSsr
             sudokuKey.isVisible = isSudoku
             snellPsk.isVisible = isSnell
-            privateKey.isVisible = isMasque
-            publicKey.isVisible = isMasque
+            privateKey.isVisible = isMasque || isAwg
+            publicKey.isVisible = isMasque || isAwg
+            awgPsk.isVisible = isAwg
 
-            udp.isVisible = isTT || isMasque || isSnell
+            udp.isVisible = isTT || isMasque || isSnell || isAwg || isSsr
             quic.isVisible = isTT
             healthCheck.isVisible = isTT
             cc.isVisible = isTT || isSQ || isMasque
@@ -233,9 +278,18 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
                 httpMask, httpMaskMode, httpMaskTls, httpMaskHost, pathRoot, multiplex
             ).forEach { it.isVisible = isSudoku }
 
-            listOf(ip, ipv6, uri, mtu, remoteDns, dns).forEach { it.isVisible = isMasque }
+            listOf(ip, ipv6, mtu, remoteDns, dns).forEach { it.isVisible = isMasque || isAwg }
+            uri.isVisible = isMasque
 
             listOf(snellVersion, snellMode, snellObfs, snellObfsHost, reuse).forEach { it.isVisible = isSnell }
+
+            listOf(
+                awgJc, awgJmin, awgJmax, awgS1, awgS2, awgH1, awgH2, awgH3, awgH4
+            ).forEach { it.isVisible = isAwg }
+
+            listOf(
+                ssrCipher, ssrProtocol, ssrProtocolParam, ssrObfs, ssrObfsParam
+            ).forEach { it.isVisible = isSsr }
 
             tlsCat.isVisible = isTT || isSQ || isMasque
             sni.isVisible = isTT || isSQ || isMasque

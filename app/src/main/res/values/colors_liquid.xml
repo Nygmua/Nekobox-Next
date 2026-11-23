@@ -9,10 +9,8 @@
     <color name="liquid_glass_sheen_top">#ADFFFFFF</color>
     <color name="liquid_glass_sheen_mid">#24FFFFFF</color>
     <color name="liquid_glass_stroke">#F0FFFFFF</color>
-    <color name="liquid_glass_stroke_subtle">#1C0F172A</color>
 
     <color name="liquid_drawer_fill">#EEFAFBFD</color>
-    <color name="liquid_squircle_fill">#24FFFFFF</color>
     <color name="liquid_squircle_bg">#120F172A</color>
     <color name="liquid_squircle_stroke">#D4FFFFFF</color>
     <color name="liquid_tab_pill">#F5FFFFFF</color>

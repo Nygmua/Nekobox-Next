@@ -56,6 +56,8 @@
     <string name="action_shadowquic">ShadowQUIC（Mihomo）</string>
     <string name="action_masque">MASQUE（Mihomo）</string>
     <string name="action_snell">Snell（Mihomo）</string>
+    <string name="action_amneziawg">AmneziaWG（Mihomo）</string>
+    <string name="action_ssr">ShadowsocksR（Mihomo）</string>
     <string name="protocol_mihomo_invalid">Mihomo 无法加载此节点。请检查服务器、凭据和协议参数。</string>
     <string name="protocol_mihomo_udp">启用 UDP 转发</string>
     <string name="protocol_mihomo_cwnd">初始拥塞窗口（CWND）</string>
@@ -83,6 +85,20 @@
     <string name="protocol_snell_version">Snell 协议版本</string>
     <string name="protocol_snell_mode">Snell v6 模式</string>
     <string name="protocol_snell_reuse">启用连接复用</string>
+    <string name="protocol_awg_jc">AmneziaWG 垃圾包数量（Jc）</string>
+    <string name="protocol_awg_jmin">AmneziaWG 垃圾包最小长度（Jmin）</string>
+    <string name="protocol_awg_jmax">AmneziaWG 垃圾包最大长度（Jmax）</string>
+    <string name="protocol_awg_s1">握手初始化填充长度（S1）</string>
+    <string name="protocol_awg_s2">握手响应填充长度（S2）</string>
+    <string name="protocol_awg_h1">初始化包魔数头（H1）</string>
+    <string name="protocol_awg_h2">响应包魔数头（H2）</string>
+    <string name="protocol_awg_h3">负载包魔数头（H3）</string>
+    <string name="protocol_awg_h4">传输包魔数头（H4）</string>
+    <string name="protocol_ssr_cipher">加密算法</string>
+    <string name="protocol_ssr_protocol">SSR 协议插件</string>
+    <string name="protocol_ssr_protocol_param">SSR 协议参数</string>
+    <string name="protocol_ssr_obfs">SSR 混淆插件</string>
+    <string name="protocol_ssr_obfs_param">SSR 混淆参数</string>
     <string-array name="protocol_network_entries">
         <item>TCP 和 UDP</item>
         <item>仅 TCP</item>

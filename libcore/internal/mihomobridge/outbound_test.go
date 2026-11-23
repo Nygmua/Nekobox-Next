@@ -51,6 +51,16 @@ func TestValidateNewMihomoProtocols(t *testing.T) {
 	mihomobridge.Install(nil)
 
 	privKey, pubKey := testECDSAP256Keys(t)
+	wgPrivRaw := make([]byte, 32)
+	wgPubRaw := make([]byte, 32)
+	if _, err := rand.Read(wgPrivRaw); err != nil {
+		t.Fatalf("generate wg private key: %v", err)
+	}
+	if _, err := rand.Read(wgPubRaw); err != nil {
+		t.Fatalf("generate wg public key: %v", err)
+	}
+	wgPrivB64 := base64.StdEncoding.EncodeToString(wgPrivRaw)
+	wgPubB64 := base64.StdEncoding.EncodeToString(wgPubRaw)
 	sudokuPriv, _, err := sudoku.GenKeyPair()
 	if err != nil {
 		t.Fatalf("generate sudoku keypair: %v", err)
@@ -165,6 +175,58 @@ func TestValidateNewMihomoProtocols(t *testing.T) {
 					"mode": "http",
 					"host": "bing.com",
 				},
+			},
+		},
+		{
+			name: "amneziawg",
+			proxy: map[string]any{
+				"name":        "awg-node",
+				"type":        "wireguard",
+				"server":      "127.0.0.1",
+				"port":        51820,
+				"ip":          "10.8.0.2",
+				"private-key": wgPrivB64,
+				"public-key":  wgPubB64,
+				"mtu":         1280,
+				"udp":         true,
+				"amnezia-wg-option": map[string]any{
+					"jc":   4,
+					"jmin": 40,
+					"jmax": 70,
+					"s1":   20,
+					"s2":   30,
+					"h1":   "100001",
+					"h2":   "200002",
+					"h3":   "300003",
+					"h4":   "400004",
+				},
+			},
+		},
+		{
+			name: "ssr",
+			proxy: map[string]any{
+				"name":           "ssr-legacy",
+				"type":           "ssr",
+				"server":         "127.0.0.1",
+				"port":           8388,
+				"cipher":         "aes-256-cfb",
+				"password":       "secret-pass",
+				"obfs":           "tls1.2_ticket_auth",
+				"obfs-param":     "cloudfront.com",
+				"protocol":       "auth_aes128_md5",
+				"protocol-param": "1001:token",
+				"udp":            true,
+			},
+		},
+		{
+			name: "ssh",
+			proxy: map[string]any{
+				"name":     "ssh-mihomo",
+				"type":     "ssh",
+				"server":   "127.0.0.1",
+				"port":     22,
+				"username": "root",
+				"password": "secret",
 			},
 		},
 	}

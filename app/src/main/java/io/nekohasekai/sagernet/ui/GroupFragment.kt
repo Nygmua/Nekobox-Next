@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.*
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -24,12 +23,13 @@ import io.nekohasekai.sagernet.databinding.LayoutGroupItemBinding
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.ui.motion.LiquidMenuItem
+import io.nekohasekai.sagernet.ui.motion.LiquidMenuPopup
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachLiquidJellyScroll
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
-import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquidFrom
 import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
@@ -322,8 +322,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
     }
 
     inner class GroupHolder(binding: LayoutGroupItemBinding) :
-        RecyclerView.ViewHolder(binding.root),
-        PopupMenu.OnMenuItemClickListener {
+        RecyclerView.ViewHolder(binding.root) {
 
         lateinit var proxyGroup: ProxyGroup
         val groupName = binding.groupName
@@ -335,41 +334,61 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         val updateButton = binding.groupUpdate
         val subscriptionUpdateProgress = binding.subscriptionUpdateProgress
 
-        override fun onMenuItemClick(item: MenuItem): Boolean {
+        private fun exportLink(link: String) {
+            val success = SagerNet.trySetPrimaryClip(link)
+            activity.snackbar(if (success) R.string.action_export_msg else R.string.action_export_err)
+                .show()
+        }
 
-            fun export(link: String) {
-                val success = SagerNet.trySetPrimaryClip(link)
-                activity.snackbar(if (success) R.string.action_export_msg else R.string.action_export_err)
-                    .show()
+        private fun showOptionsMenu(anchor: View) {
+            selectedGroup = proxyGroup
+            val items = mutableListOf<LiquidMenuItem>()
+            if (proxyGroup.type == GroupType.SUBSCRIPTION) {
+                items += LiquidMenuItem(
+                    title = getString(R.string.share_subscription),
+                    children = listOf(
+                        LiquidMenuItem(
+                            title = getString(R.string.action_export_clipboard),
+                            onClick = { exportLink(proxyGroup.toUniversalLink()) }
+                        ),
+                        LiquidMenuItem(
+                            title = getString(R.string.share_qr_nfc),
+                            onClick = {
+                                QRCodeDialog(
+                                    proxyGroup.toUniversalLink(), proxyGroup.displayName()
+                                ).showAllowingStateLoss(parentFragmentManager)
+                            }
+                        )
+                    )
+                )
             }
-
-            when (item.itemId) {
-                R.id.action_universal_qr -> {
-                    QRCodeDialog(
-                        proxyGroup.toUniversalLink(), proxyGroup.displayName()
-                    ).showAllowingStateLoss(parentFragmentManager)
-                }
-
-                R.id.action_universal_clipboard -> {
-                    export(proxyGroup.toUniversalLink())
-                }
-
-                R.id.action_export_clipboard -> {
-                    runOnDefaultDispatcher {
-                        val profiles = SagerDatabase.proxyDao.getByGroup(selectedGroup.id)
-                        val links = profiles.joinToString("\n") { it.toStdLink(compact = true) }
-                        onMainDispatcher {
-                            SagerNet.trySetPrimaryClip(links)
-                            snackbar(getString(R.string.copy_toast_msg)).show()
+            items += LiquidMenuItem(
+                title = getString(R.string.action_export),
+                children = listOf(
+                    LiquidMenuItem(
+                        title = getString(R.string.action_export_clipboard),
+                        onClick = {
+                            runOnDefaultDispatcher {
+                                val profiles = SagerDatabase.proxyDao.getByGroup(selectedGroup.id)
+                                val links = profiles.joinToString("\n") { it.toStdLink(compact = true) }
+                                onMainDispatcher {
+                                    SagerNet.trySetPrimaryClip(links)
+                                    snackbar(getString(R.string.copy_toast_msg)).show()
+                                }
+                            }
                         }
-                    }
-                }
-
-                R.id.action_export_file -> {
-                    startFilesForResult(exportProfiles, "profiles_${proxyGroup.displayName()}.txt")
-                }
-
-                R.id.action_clear -> {
+                    ),
+                    LiquidMenuItem(
+                        title = getString(R.string.action_export_file),
+                        onClick = {
+                            startFilesForResult(exportProfiles, "profiles_${proxyGroup.displayName()}.txt")
+                        }
+                    )
+                )
+            )
+            items += LiquidMenuItem(
+                title = getString(R.string.clear_profiles),
+                onClick = {
                     MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
                         .setMessage(R.string.clear_profiles_message)
                         .setPositiveButton(R.string.yes) { _, _ ->
@@ -378,11 +397,10 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                             }
                         }
                         .setNegativeButton(android.R.string.cancel, null)
-                        .showLiquid()
+                        .showLiquid(anchor)
                 }
-            }
-
-            return true
+            )
+            LiquidMenuPopup.show(requireContext(), anchor, items, widthDp = 210f)
         }
 
 
@@ -411,16 +429,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             }
 
             optionsButton.setOnClickListener {
-                selectedGroup = proxyGroup
-
-                val popup = PopupMenu(requireContext(), it)
-                popup.menuInflater.inflate(R.menu.group_action_menu, popup.menu)
-
-                if (proxyGroup.type != GroupType.SUBSCRIPTION) {
-                    popup.menu.removeItem(R.id.action_share_subscription)
-                }
-                popup.setOnMenuItemClickListener(this)
-                popup.showLiquidFrom(it)
+                showOptionsMenu(it)
             }
 
             if (proxyGroup.id in GroupUpdater.updating) {

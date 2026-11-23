@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cag_interface_motion">界面与动效</string>
+    <string name="liquid_jelly_mode">液态果冻动效强度</string>
+    <string name="liquid_dialog_blur">弹窗背景毛玻璃模糊</string>
+    <string name="liquid_dialog_blur_summary">在对话框与菜单后方启用实时高斯模糊（Android 12+）</string>
+    <string name="liquid_ambient_glow">主题环境流光底色</string>
+    <string name="liquid_ambient_glow_summary">在液态玻璃卡片后方渲染柔和的主题色光晕</string>
+    <string name="liquid_scroll_effect">列表弹性滚动动效</string>
+    <string name="liquid_scroll_effect_summary">滚动列表时启用丝滑果冻入场与越界弹性回弹</string>
+    <string name="liquid_haptics">灵动触感微震反馈</string>
+    <string name="liquid_haptics_summary">弹出菜单或对话框时提供细腻的轻触震动反馈</string>
+    <string name="connection_test_concurrent">批量测速并发线程数</string>
+    <string name="connection_test_concurrent_summary">同时测试 %d 个节点</string>
+    <string name="dashboard_url">MetaCubeXD 面板地址</string>
+
+    <string-array name="liquid_jelly_mode_entries">
+        <item>关闭</item>
+        <item>柔和</item>
+        <item>标准</item>
+        <item>灵动 Q 弹</item>
+    </string-array>
+</resources>

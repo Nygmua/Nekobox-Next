@@ -3,7 +3,6 @@ package io.nekohasekai.sagernet.ui.theme
 
 import android.app.Dialog
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Rect
@@ -12,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
+import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -20,7 +20,6 @@ import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SwitchCompat
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
@@ -40,6 +39,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.animatePopFromOrigin
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.attachJellyTouch
@@ -79,6 +79,94 @@ object LiquidGlass {
 
     fun inkPrimary(context: Context): Int = ContextCompat.getColor(context, R.color.liquid_ink_primary)
     fun inkSecondary(context: Context): Int = ContextCompat.getColor(context, R.color.liquid_ink_secondary)
+
+    fun isDialogBlurEnabled(): Boolean = runCatching { DataStore.liquidDialogBlur }.getOrDefault(true)
+
+    fun isAmbientGlowEnabled(): Boolean = runCatching { DataStore.liquidAmbientGlow }.getOrDefault(true)
+
+    /**
+     * Ambient Apple Liquid Glass frosted canvas with whisper-subtle theme-tinted radial
+     * glow pools so translucent glass surfaces refract realistic color depth behind them.
+     */
+    fun createAmbientCanvas(context: Context): Drawable {
+        if (isAmoledBlack(context)) return ColorDrawable(Color.BLACK)
+        val dark = isDark(context)
+        val accent = accentColor(context)
+        val baseColors = if (dark) {
+            intArrayOf(Color.parseColor("#080D18"), Color.parseColor("#0F182B"), Color.parseColor("#070B14"))
+        } else {
+            intArrayOf(Color.parseColor("#EEF3FC"), Color.parseColor("#F7FAFF"), Color.parseColor("#EAEFFA"))
+        }
+        val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, baseColors)
+        if (!isAmbientGlowEnabled()) return base
+        val topGlow = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(accent, if (dark) 36 else 22),
+                Color.TRANSPARENT
+            )
+        ).apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(context, 360f)
+            setGradientCenter(0.14f, 0.08f)
+        }
+        val bottomGlow = GradientDrawable(
+            GradientDrawable.Orientation.BR_TL,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(accent, if (dark) 26 else 16),
+                Color.TRANSPARENT
+            )
+        ).apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(context, 320f)
+            setGradientCenter(0.88f, 0.90f)
+        }
+        return LayerDrawable(arrayOf(base, topGlow, bottomGlow))
+    }
+
+    /**
+     * Shrinks FastScrollRecyclerView thumb height & width by 50% (52dp -> 26dp, 8dp -> 4dp)
+     * into a sleek Apple-style translucent pill scrollbar, and polishes native RecyclerView scrollbars.
+     */
+    fun RecyclerView.applyLiquidCompactScrollbar() {
+        val accent = accentColor(context)
+        val dark = isDark(context)
+        if (this is FastScrollRecyclerView) {
+            setThumbColor(ColorUtils.setAlphaComponent(accent, if (dark) 220 else 200))
+            setThumbInactiveColor(ColorUtils.setAlphaComponent(accent, if (dark) 115 else 95))
+            setTrackColor(Color.TRANSPARENT)
+            setAutoHideEnabled(true)
+            setAutoHideDelay(850)
+            runCatching {
+                val sbField = FastScrollRecyclerView::class.java.getDeclaredField("mScrollbar")
+                sbField.isAccessible = true
+                val scroller = sbField.get(this) ?: return@runCatching
+                val cls = scroller.javaClass
+                cls.getDeclaredField("mThumbHeight").apply {
+                    isAccessible = true
+                    setInt(scroller, dpPx(context, 26f))
+                }
+                cls.getDeclaredField("mThumbWidth").apply {
+                    isAccessible = true
+                    setInt(scroller, dpPx(context, 4f))
+                }
+                cls.getDeclaredField("mTrackWidth").apply {
+                    isAccessible = true
+                    setInt(scroller, dpPx(context, 2f))
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val thumb = ContextCompat.getDrawable(context, R.drawable.bg_liquid_scrollbar_thumb)?.mutate()
+                if (thumb != null) {
+                    DrawableCompat.setTint(thumb, ColorUtils.setAlphaComponent(accent, if (dark) 130 else 105))
+                    verticalScrollbarThumbDrawable = thumb
+                }
+                scrollBarSize = dpPx(context, 6f)
+                scrollBarFadeDuration = 320
+            }
+        }
+    }
 
     /** Creates a multi-layer frosted Liquid Glass drawable with specular top refraction & crisp rim. */
     fun createGlassDrawable(
@@ -329,12 +417,6 @@ object LiquidGlass {
         })
     }
 
-    /** Creates an oval/squircle translucent tint color list for subtle icon pills. */
-    fun pillTint(context: Context): ColorStateList {
-        val accent = accentColor(context)
-        return ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, if (isDark(context)) 62 else 32))
-    }
-
     /**
      * Applies Liquid Glass backdrop blur (API 31+), touch-centered radial spring pop-out,
      * and tactile jelly buttons to any Dialog or AlertDialog.
@@ -351,7 +433,7 @@ object LiquidGlass {
         if (applyGlassBackground) {
             win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDialogBlurEnabled()) {
             runCatching {
                 win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 win.attributes = win.attributes.apply {
@@ -394,13 +476,6 @@ object LiquidGlass {
         dialog.setOnShowListener { dialog.applyLiquidDialogWindow(anchor = anchor) }
         dialog.show()
         return dialog
-    }
-
-    /** Shows a PopupMenu with crisp jelly bounce on the anchor and captured touch origin. */
-    fun PopupMenu.showLiquidFrom(anchor: View) {
-        LiquidOrigin.capture(anchor)
-        anchor.playJellyPop(0.9f)
-        show()
     }
 
     /** Styles a Snackbar as a floating Liquid Glass capsule with jelly pop-in. */

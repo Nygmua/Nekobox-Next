@@ -143,6 +143,11 @@ func extractAssetName(name string, useOfficialAssets bool) error {
 			return fmt.Errorf("open yacd.zip: %v", err)
 		}
 		os.RemoveAll(dstName)
+		if stale, globErr := filepath.Glob(internalAssetsPath + "/Yacd-*"); globErr == nil {
+			for _, oldDir := range stale {
+				_ = os.RemoveAll(oldDir)
+			}
+		}
 		if err := extracZip(f, internalAssetsPath); err != nil {
 			return err
 		}

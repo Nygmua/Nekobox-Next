@@ -146,6 +146,9 @@
                 <data android:scheme="shadowquic" />
                 <data android:scheme="masque" />
                 <data android:scheme="snell" />
+                <data android:scheme="amneziawg" />
+                <data android:scheme="awg" />
+                <data android:scheme="ssr" />
 
             </intent-filter>
 

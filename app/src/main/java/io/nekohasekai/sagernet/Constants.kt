@@ -151,6 +151,15 @@ object Key {
 
     const val APP_TLS_VERSION = "appTLSVersion"
     const val ENABLE_CLASH_API = "enableClashAPI"
+    const val YACD_URL = "yacdURL"
+    const val CONNECTION_TEST_CONCURRENT_MENU = "connectionTestConcurrentMenu"
+
+    // Liquid Glass & Motion
+    const val LIQUID_JELLY_MODE = "liquidJellyMode"
+    const val LIQUID_DIALOG_BLUR = "liquidDialogBlur"
+    const val LIQUID_HAPTICS = "liquidHaptics"
+    const val LIQUID_SCROLL_EFFECT = "liquidScrollEffect"
+    const val LIQUID_AMBIENT_GLOW = "liquidAmbientGlow"
 }
 
 object TunImplementation {

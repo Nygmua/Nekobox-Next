@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.group
 
 import io.nekohasekai.sagernet.fmt.mieru.parseClashMieru
+import io.nekohasekai.sagernet.fmt.mihomo.isAmneziaWgConf
+import io.nekohasekai.sagernet.fmt.mihomo.parseAmneziaWgConf
 import io.nekohasekai.sagernet.fmt.mihomo.parseClashMihomoProxy
 import io.nekohasekai.sagernet.fmt.proxyBoolean
 import io.nekohasekai.sagernet.fmt.xray.parseXrayOutbound
@@ -656,9 +658,13 @@ object RawUpdater : GroupUpdater() {
             } catch (e: YAMLException) {
                 Logs.w(e)
             }
-        } else if (text.contains("[Interface]")) {
-            // wireguard
+        } else if (text.contains("[Interface]", ignoreCase = true)) {
+            // AmneziaWG / WireGuard .conf
             try {
+                if (isAmneziaWgConf(text)) {
+                    proxies.addAll(parseAmneziaWgConf(text, fileName.removeSuffix(".conf")))
+                    return proxies
+                }
                 proxies.addAll(parseWireGuard(text).map {
                     if (fileName.isNotBlank()) it.name = fileName.removeSuffix(".conf")
                     it

@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.util.Linkify
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -50,6 +49,14 @@ import org.json.JSONObject
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
+    companion object {
+        private const val REPO_URL = "https://github.com/shixiaoheia/Nekobox-Next"
+        private const val SOURCE_URL = "https://github.com/shixiaoheia/Nekobox-Next/tree/main"
+        private const val RELEASES_URL = "https://github.com/shixiaoheia/Nekobox-Next/releases"
+        private const val API_RELEASES = "https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases"
+        private const val API_LATEST = "https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest"
+    }
+
     private var bindingRef: LayoutAboutBinding? = null
 
     private val requestIgnoreBatteryOptimizations = registerForActivityResult(
@@ -74,26 +81,31 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
         binding.titleCard.applyLiquidGlassCard(selected = false)
         binding.titleCard.attachJellyTouch(squashX = 0.94f, squashY = 0.91f)
-        binding.titleCard.setOnClickListener { it.playJellyPop(0.85f) }
+        binding.titleCard.setOnClickListener {
+            it.playJellyPop(0.85f)
+            ctx.launchCustomTab(REPO_URL)
+        }
 
         binding.actionsCard.applyLiquidGlassCard(selected = false)
         binding.licenseCard.applyLiquidGlassCard(selected = false)
         binding.licenseCard.attachJellyTouch(squashX = 0.95f, squashY = 0.92f)
+        binding.licenseCard.setOnClickListener {
+            it.playJellyPop(0.8f)
+            ctx.launchCustomTab(SOURCE_URL)
+        }
 
         binding.aboutVersionPill.text = SagerNet.appVersionNameForDisplay
         binding.aboutVersionPill.setTextColor(accent)
         binding.aboutVersionPill.applyLiquidPillBadge(accent)
         binding.aboutCoreVersions.text = Libcore.versionBox()
+        binding.license.text = buildString {
+            appendLine("NekoBox-Next · GNU General Public License v3.0")
+            appendLine()
+            appendLine("Repository & Source Code:")
+            append(REPO_URL)
+        }
 
         populateActions(binding)
-
-        runOnDefaultDispatcher {
-            val license = ctx.assets.open("LICENSE").bufferedReader().readText()
-            onMainDispatcher {
-                binding.license.text = license
-                Linkify.addLinks(binding.license, Linkify.EMAIL_ADDRESSES or Linkify.WEB_URLS)
-            }
-        }
     }
 
     override fun onDestroyView() {
@@ -178,27 +190,43 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         }
 
         addActionRow(
+            R.drawable.ic_baseline_sanitizer_24,
+            getString(R.string.github),
+            "github.com/shixiaoheia/Nekobox-Next"
+        ) {
+            ctx.launchCustomTab(REPO_URL)
+        }
+
+        addActionRow(
+            R.drawable.ic_action_description,
+            "Source Code",
+            "github.com/shixiaoheia/Nekobox-Next/tree/main"
+        ) {
+            ctx.launchCustomTab(SOURCE_URL)
+        }
+
+        addActionRow(
+            R.drawable.ic_baseline_layers_24,
+            "Releases",
+            "github.com/shixiaoheia/Nekobox-Next/releases"
+        ) {
+            ctx.launchCustomTab(RELEASES_URL)
+        }
+
+        addActionRow(
             R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_release),
-            "GitHub Releases"
+            "shixiaoheia/Nekobox-Next"
         ) { anchor ->
             checkUpdate(false, anchor)
         }
 
         addActionRow(
-            R.drawable.ic_baseline_layers_24,
+            R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_preview),
-            "GitHub Pre-releases"
+            "shixiaoheia/Nekobox-Next"
         ) { anchor ->
             checkUpdate(true, anchor)
-        }
-
-        addActionRow(
-            R.drawable.ic_baseline_sanitizer_24,
-            getString(R.string.github),
-            "github.com/shixiaoheia/Nekobox-Next"
-        ) {
-            ctx.launchCustomTab("https://github.com/shixiaoheia/Nekobox-Next")
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -248,11 +276,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                     trySocks5(DataStore.mixedPort)
                 }
                 val response = client.newRequest().apply {
-                    if (checkPreview) {
-                        setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases")
-                    } else {
-                        setURL("https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest")
-                    }
+                    setURL(if (checkPreview) API_RELEASES else API_LATEST)
                 }.execute()
                 val body = Util.getStringBox(response.contentString).trim()
                 val release = if (body.startsWith("[")) {

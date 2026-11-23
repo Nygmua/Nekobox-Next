@@ -57,7 +57,7 @@ abstract class ThemedActivity : AppCompatActivity {
 
         if (!isDialog) {
             applySeamlessEdgeToEdge()
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LiquidGlass.isDialogBlurEnabled()) {
             runCatching {
                 window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 window.attributes = window.attributes.apply { blurBehindRadius = 40 }
@@ -104,6 +104,7 @@ abstract class ThemedActivity : AppCompatActivity {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark
         }
+        window.setBackgroundDrawable(LiquidGlass.createAmbientCanvas(this))
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {

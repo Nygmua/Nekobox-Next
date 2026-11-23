@@ -162,7 +162,14 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.GVISOR }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
 
-    var yacdURL by configurationStore.string("yacdURL") { "http://127.0.0.1:9090/ui" }
+    var yacdURL by configurationStore.string(Key.YACD_URL) { "http://127.0.0.1:9090/ui" }
+
+    // Liquid Glass & Motion
+    var liquidJellyMode by configurationStore.stringToInt(Key.LIQUID_JELLY_MODE) { 2 }
+    var liquidDialogBlur by configurationStore.boolean(Key.LIQUID_DIALOG_BLUR) { true }
+    var liquidHaptics by configurationStore.boolean(Key.LIQUID_HAPTICS) { true }
+    var liquidScrollEffect by configurationStore.boolean(Key.LIQUID_SCROLL_EFFECT) { true }
+    var liquidAmbientGlow by configurationStore.boolean(Key.LIQUID_AMBIENT_GLOW) { true }
 
     // protocol
 

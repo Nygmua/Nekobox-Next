@@ -41,7 +41,6 @@ import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.alert
-import io.nekohasekai.sagernet.ktx.isPlay
 import io.nekohasekai.sagernet.ktx.isPreview
 import io.nekohasekai.sagernet.ktx.launchCustomTab
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
@@ -106,6 +105,7 @@ class MainActivity : ThemedActivity(),
         )
         binding.fab.setOnClickListener {
             it.playJellyPop(1.15f)
+            io.nekohasekai.sagernet.ui.motion.LiquidMotion.run { it.performSubtleHaptic() }
             if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(
                 null
             )
@@ -131,10 +131,8 @@ class MainActivity : ThemedActivity(),
             it.playJellyPop(0.85f)
             if (DataStore.serviceState.connected) binding.stats.testConnection()
         }
-        if (themeResId == R.style.Theme_SagerNet_Black) {
-            binding.drawerLayout.setBackgroundColor(android.graphics.Color.BLACK)
-            binding.coordinator.setBackgroundColor(android.graphics.Color.BLACK)
-        }
+        binding.drawerLayout.background = LiquidGlass.createAmbientCanvas(this)
+        binding.coordinator.background = LiquidGlass.createAmbientCanvas(this)
         binding.drawerLayout.attachLiquidDrawerMotion(binding.coordinator, navigation)
 
         setContentView(binding.root)
