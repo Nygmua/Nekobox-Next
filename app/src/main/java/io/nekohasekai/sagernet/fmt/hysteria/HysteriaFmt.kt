@@ -138,6 +138,9 @@ fun HysteriaBean.toUri(): String {
         if (certificatePublicKeySha256.isNotBlank()) {
             builder.addQueryParameter("spki-sha256", certificatePublicKeySha256.spkiPins().joinToString(","))
         }
+        pinSHA256.normalizedHysteria2Pin().takeIf(String::isNotEmpty)?.let {
+            builder.addQueryParameter("pinSHA256", it)
+        }
         if (echConfig.isNotBlank()) builder.addQueryParameter("ech", echConfig.echConfigBase64())
         if (disableMtuDiscovery) builder.addQueryParameter("disable-path-mtu-discovery", "1")
         if (streamReceiveWindow > 0) builder.addQueryParameter("stream-receive-window", "$streamReceiveWindow")
@@ -328,6 +331,7 @@ fun buildSingBoxOutboundHysteriaBean(
                 }
             }
             password = bean.authPayload
+            pin_sha256 = bean.pinSHA256.normalizedHysteria2Pin().takeIf(String::isNotEmpty)
             disable_path_mtu_discovery = bean.disableMtuDiscovery.takeIf { it }
             stream_receive_window = bean.streamReceiveWindow.takeIf { it > 0 }?.toLong()
             connection_receive_window = bean.connectionReceiveWindow.takeIf { it > 0 }?.toLong()

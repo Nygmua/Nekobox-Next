@@ -10,6 +10,8 @@
     <string name="protocol_disable_path_mtu">禁用 QUIC 路径 MTU 探测</string>
     <string name="protocol_spki_pins">TLS 公钥 SHA-256 指纹</string>
     <string name="protocol_spki_pins_hint">填写 Base64 或十六进制 SPKI 哈希，多个指纹用逗号分隔。使用指纹时请将 CA 证书留空。</string>
+    <string name="protocol_hysteria2_pin">服务器证书指纹（pinSHA256）</string>
+    <string name="protocol_hysteria2_pin_hint">请输入 64 个十六进制字符的证书指纹，可以带冒号或短横线。</string>
     <string name="protocol_ech_hint">填写 Base64 或 ECH CONFIGS PEM 格式的配置列表。</string>
     <string name="protocol_hysteria_ports">服务器端口</string>
     <string name="protocol_hysteria_ports_hint">可填写单个端口，或填写 443,20000-21000 这样的端口列表。</string>

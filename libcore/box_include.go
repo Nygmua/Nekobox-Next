@@ -2,6 +2,7 @@ package libcore
 
 import (
 	"context"
+	"libcore/internal/hysteriapin"
 	"libcore/internal/xraybridge"
 	"log"
 
@@ -22,6 +23,7 @@ func init() {
 
 func boxContext(ctx context.Context, localTransport LocalDNSTransport) context.Context {
 	outbounds := include.OutboundRegistry()
+	hysteriapin.Register(outbounds)
 	xraybridge.Register(outbounds)
 	dnsTransports := include.DNSTransportRegistry()
 	if localTransport != nil {

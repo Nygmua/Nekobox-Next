@@ -13,7 +13,7 @@ Xray 专用传输自动使用 Xray。VLESS、VMess、Trojan、Shadowsocks、SOCK
 ## 协议设置
 
 - **TUIC v5** 的编辑页支持 UDP 转发模式、0-RTT、心跳、数据包大小、路径 MTU 探测、TLS 公钥指纹和 TCP/UDP 选择。支持 URI、Clash/Mihomo YAML 和常用 sing-box 出站 JSON 的节点导入。
-- **Hysteria 2** 支持多端口 URI、跳端口间隔、Salamander、Gecko、ECH 和 BBR 模式。证书公钥指纹使用 SPKI SHA-256。官方 URI 的叶证书 `pinSHA256` 目前会明确拒绝导入。
+- **Hysteria 2** 支持多端口 URI、跳端口间隔、Salamander、Gecko、ECH 和 BBR 模式。原生出站支持分享链接导入、导出和手动填写叶证书指纹 `pinSHA256`。常规 TLS 证书校验仍按原有设置执行，SPKI 公钥指纹可单独配置。
 - **WireGuard** 的编辑页支持 AllowedIPs、预共享密钥、保活间隔和本地监听端口。支持 wg-quick 配置和 Clash/Mihomo 节点。
 - **Xray** 的手动添加页可编辑 VLESS、VMess 和 Trojan 的 XHTTP、mKCP、WebSocket、gRPC、HTTPUpgrade、TLS 和 REALITY 设置。Mihomo 的 VLESS XHTTP 节点可以直接导入并编辑。
 

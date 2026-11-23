@@ -10,6 +10,8 @@
     <string name="protocol_disable_path_mtu">Disable QUIC path MTU discovery</string>
     <string name="protocol_spki_pins">TLS public key SHA-256 pins</string>
     <string name="protocol_spki_pins_hint">SPKI hashes in Base64 or hexadecimal. Separate multiple pins with commas and leave CA certificates empty.</string>
+    <string name="protocol_hysteria2_pin">Server certificate fingerprint (pinSHA256)</string>
+    <string name="protocol_hysteria2_pin_hint">Enter a 64-digit hexadecimal certificate fingerprint. Colons or hyphens are allowed.</string>
     <string name="protocol_ech_hint">Enter the ECH config list in Base64 or ECH CONFIGS PEM format.</string>
     <string name="protocol_hysteria_ports">Server ports</string>
     <string name="protocol_hysteria_ports_hint">Enter one port or a list such as 443,20000-21000.</string>

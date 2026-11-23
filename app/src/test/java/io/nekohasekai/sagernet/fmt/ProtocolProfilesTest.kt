@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.fmt
 
+import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria2
 import io.nekohasekai.sagernet.fmt.hysteria.toUri
@@ -12,6 +13,7 @@ import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxOutboundWireguardBean
 import io.nekohasekai.sagernet.fmt.wireguard.parseClashWireGuard
 import io.nekohasekai.sagernet.fmt.xray.XrayProfileForm
 import io.nekohasekai.sagernet.fmt.xray.parseMihomoXrayProfile
+import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -73,8 +75,45 @@ class ProtocolProfilesTest {
         assertEquals("gecko", (outbound["obfs"] as Map<*, *>)["type"])
     }
 
+    @Test
+    fun hysteria2CertificatePinSurvivesLinkAndStorageRoundTrip() {
+        val formattedPin = List(16) { "AB:12" }.joinToString("%3A")
+        val expectedPin = "ab12".repeat(16)
+        for (scheme in listOf("hy2", "hysteria2")) {
+            val node = parseHysteria2("$scheme://pass@example.test/?insecure=1&pinSHA256=$formattedPin").clone()
+            assertEquals(expectedPin, node.pinSHA256)
+            assertEquals("", node.certificatePublicKeySha256)
+            val shared = node.toUri()
+            assertTrue(shared.contains("pinSHA256=$expectedPin"))
+            val outbound = buildSingBoxOutboundHysteriaBean(parseHysteria2(shared), false).asMap()
+            assertEquals(expectedPin, outbound["pin_sha256"])
+            val tls = outbound["tls"] as Map<*, *>
+            assertEquals(true, tls["insecure"])
+            assertNull(tls["certificate_public_key_sha256"])
+        }
+    }
+
+    @Test
+    fun hysteria2ManualCertificatePinKeepsCertificateVerification() {
+        val pin = "cd34".repeat(16)
+        val node = HysteriaBean().applyDefaultValues().apply {
+            serverAddress = "example.test"
+            authPayload = "pass"
+            pinSHA256 = List(16) { "CD-34" }.joinToString("-")
+            caText = "fixture CA"
+        }.clone()
+        val outbound = buildSingBoxOutboundHysteriaBean(node, false).asMap()
+        assertEquals(pin, outbound["pin_sha256"])
+        val tls = outbound["tls"] as Map<*, *>
+        assertEquals(false, tls["insecure"])
+        assertEquals("fixture CA", tls["certificate"])
+        assertEquals(pin, parseHysteria2(node.toUri()).pinSHA256)
+        node.pinSHA256 = ""
+        assertNull(buildSingBoxOutboundHysteriaBean(node, false).asMap()["pin_sha256"])
+    }
+
     @Test(expected = IllegalArgumentException::class)
-    fun leafCertificatePinIsNotTreatedAsSpki() {
+    fun hysteria2RejectsMalformedCertificatePin() {
         parseHysteria2("hy2://pass@example.test/?insecure=1&pinSHA256=0123456789abcdef")
     }
 

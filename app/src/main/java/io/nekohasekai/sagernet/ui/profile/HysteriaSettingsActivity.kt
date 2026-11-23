@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.ui.profile
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
@@ -9,6 +10,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
+import io.nekohasekai.sagernet.fmt.hysteria.normalizedHysteria2Pin
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import moe.matsuri.nb4a.proxy.PreferenceBinding
 import moe.matsuri.nb4a.proxy.PreferenceBindingManager
@@ -21,7 +23,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         for (field in listOf("hopIntervalMax", "geckoMinPacketSize", "geckoMaxPacketSize")) {
             add(PreferenceBinding(Type.TextToInt, field))
         }
-        for (field in listOf("obfsType", "bbrProfile", "network", "certificatePublicKeySha256", "echConfig")) {
+        for (field in listOf("obfsType", "bbrProfile", "network", "certificatePublicKeySha256", "pinSHA256", "echConfig")) {
             add(PreferenceBinding(Type.Text, field))
         }
     }
@@ -70,6 +72,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         disableMtuDiscovery = DataStore.serverDisableMtuDiscovery
         hopInterval = DataStore.serverHopInterval
         advanced.fromCacheAll(this)
+        pinSHA256 = pinSHA256.normalizedHysteria2Pin()
         if (protocolVersion == 2) protocol = HysteriaBean.PROTOCOL_UDP
     }
 
@@ -146,6 +149,14 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         }
         findPreference<EditTextPreference>("hopIntervalMax")!!
             .setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+
+        findPreference<EditTextPreference>("pinSHA256")!!.setOnPreferenceChangeListener { _, value ->
+            runCatching { (value as String).normalizedHysteria2Pin() }.onFailure {
+                Toast.makeText(
+                    this@HysteriaSettingsActivity, R.string.protocol_hysteria2_pin_hint, Toast.LENGTH_LONG
+                ).show()
+            }.isSuccess
+        }
     }
 
 }

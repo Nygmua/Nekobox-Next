@@ -6,6 +6,15 @@ import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val portRangePattern = Regex("([0-9]+)(?:[-:]([0-9]+))?")
+private val pinSHA256Pattern = Regex("[0-9a-f]{64}")
+
+internal fun String.normalizedHysteria2Pin(): String {
+    val input = trim()
+    if (input.isEmpty()) return ""
+    val pin = input.replace(":", "").replace("-", "").lowercase()
+    require(pinSHA256Pattern.matches(pin)) { "Hysteria 2 pinSHA256 must contain 64 hexadecimal digits" }
+    return pin
+}
 
 internal fun normalizedHysteriaPortRanges(ports: String): List<String> =
     ports.split(',', '\n').filter(String::isNotBlank).also {
@@ -34,9 +43,6 @@ fun parseHysteria2(url: String): HysteriaBean {
         authority.dropLast(authorityPorts.length) + first + rest.substring(end)
     } else rest
     val link = "https://$normalized".toHttpUrlOrNull() ?: error("Invalid Hysteria 2 link")
-    require(link.option("pinSHA256", "pin-sha256").isNullOrBlank()) {
-        "Hysteria 2 leaf-certificate pins are not sing-box SPKI pins"
-    }
     return HysteriaBean().apply {
         protocolVersion = 2
         serverAddress = link.host
@@ -89,6 +95,7 @@ private fun HysteriaBean.readHysteria2Options(get: (Array<out String>) -> String
     bbrProfile = option("bbr-profile", "bbr_profile")
     network = option("network")
     certificatePublicKeySha256 = option("spki-sha256", "certificate_public_key_sha256")
+    pinSHA256 = option("pinSHA256", "pin-sha256", "pin_sha256").orEmpty().normalizedHysteria2Pin()
     echConfig = option("ech")
     disableMtuDiscovery = option("disable-path-mtu-discovery", "disable_path_mtu_discovery").proxyBoolean()
     streamReceiveWindow = number("stream-receive-window", "stream_receive_window")

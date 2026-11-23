@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"libcore/internal/hysteriapin"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -136,7 +137,10 @@ func startBox(t *testing.T, config object) *box.Box {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := include.Context(context.Background())
+	outbounds := include.OutboundRegistry()
+	hysteriapin.Register(outbounds)
+	ctx := box.Context(context.Background(), include.InboundRegistry(), outbounds, include.EndpointRegistry(),
+		include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 	options, err := SJSON.UnmarshalExtendedContext[option.Options](ctx, raw)
 	if err != nil {
 		t.Fatal(err)

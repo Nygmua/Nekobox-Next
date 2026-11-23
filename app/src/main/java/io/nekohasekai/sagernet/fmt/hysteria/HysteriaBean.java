@@ -39,6 +39,7 @@ public class HysteriaBean extends AbstractBean {
     public String network;
     public String certificatePublicKeySha256;
     public String echConfig;
+    public String pinSHA256;
 
     // HY1
 
@@ -94,11 +95,12 @@ public class HysteriaBean extends AbstractBean {
         if (network == null) network = "";
         if (certificatePublicKeySha256 == null) certificatePublicKeySha256 = "";
         if (echConfig == null) echConfig = "";
+        if (pinSHA256 == null) pinSHA256 = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(8);
+        output.writeInt(9);
         super.serialize(output);
 
         output.writeInt(protocolVersion);
@@ -128,6 +130,7 @@ public class HysteriaBean extends AbstractBean {
         output.writeString(network);
         output.writeString(certificatePublicKeySha256);
         output.writeString(echConfig);
+        output.writeString(pinSHA256);
     }
 
     @Override
@@ -181,6 +184,9 @@ public class HysteriaBean extends AbstractBean {
             network = input.readString();
             certificatePublicKeySha256 = input.readString();
             echConfig = input.readString();
+        }
+        if (version >= 9) {
+            pinSHA256 = input.readString();
         }
     }
 

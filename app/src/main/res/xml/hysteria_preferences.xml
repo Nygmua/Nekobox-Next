@@ -140,6 +140,11 @@
             app:title="@string/protocol_spki_pins"
             app:summary="@string/protocol_spki_pins_hint" />
         <EditTextPreference
+            app:key="pinSHA256"
+            app:title="@string/protocol_hysteria2_pin"
+            app:dialogMessage="@string/protocol_hysteria2_pin_hint"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
             app:key="echConfig"
             app:title="@string/protocol_xray_ech"
             app:summary="@string/protocol_ech_hint" />

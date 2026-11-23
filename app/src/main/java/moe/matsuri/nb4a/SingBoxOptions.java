@@ -4370,6 +4370,8 @@ public class SingBoxOptions {
 
         public String hop_interval_max;
 
+        public String pin_sha256;
+
         public String bbr_profile;
 
         public Boolean disable_path_mtu_discovery;

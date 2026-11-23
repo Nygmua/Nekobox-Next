@@ -36,7 +36,17 @@ func ParseShareLink(link string) (string, error) {
 			return "", err
 		}
 	} else if parsed, err := url.Parse(link); err == nil {
-		query := parsed.Query()
+		query, queryErr := url.ParseQuery(parsed.RawQuery)
+		if scheme == "hy2" || scheme == "hysteria2" {
+			if queryErr != nil {
+				return "", errors.New("invalid query in Hysteria 2 share link")
+			}
+			for _, field := range []string{"pinSHA256", "pin-sha256", "pin_sha256"} {
+				if query.Get(field) != "" {
+					return "", errors.New("Hysteria 2 pinSHA256 requires the native Hysteria 2 outbound")
+				}
+			}
+		}
 		if mask := query.Get("finalmask"); mask != "" && !query.Has("fm") {
 			query.Set("fm", mask)
 			parsed.RawQuery = query.Encode()
