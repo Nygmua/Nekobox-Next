@@ -88,11 +88,18 @@
 
                         </com.google.android.material.chip.ChipGroup>
 
-                        <LinearLayout
+                        <com.google.android.material.chip.ChipGroup
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:orientation="horizontal">
+                            app:chipSpacingHorizontal="8dp">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/auto_select_proxy_apps"
+                                style="@style/Widget.MaterialComponents.Chip.Action"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/app_rules_auto_select" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/show_system_apps"
@@ -102,7 +109,15 @@
                                 android:layout_marginEnd="8dp"
                                 android:text="@string/show_system_apps" />
 
-                        </LinearLayout>
+                        </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:id="@+id/app_rule_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="?attr/appTextSecondary"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
 
                         <LinearLayout
                             android:id="@+id/search_box"

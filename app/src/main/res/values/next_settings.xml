@@ -24,4 +24,16 @@
     <string name="meta_rules_proxy">Proxy</string>
     <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
     <string name="meta_rules_refresh_view">Refresh status</string>
+    <string name="app_rules_auto_select">Auto-select apps</string>
+    <string name="app_rules_auto_proxy">Automatically proxy listed apps</string>
+    <string name="app_rules_auto_bypass">Automatically bypass listed apps</string>
+    <string name="app_rules_manual_preset">Select once, then edit manually</string>
+    <string name="app_rules_manual">Select apps manually</string>
+    <string name="app_rules_refresh">Update rules now</string>
+    <string name="app_rules_refreshing">Checking app rules…</string>
+    <string name="app_rules_builtin">Using built-in app rules</string>
+    <string name="app_rules_updated_at">App rules last updated %1$s</string>
+    <string name="app_rules_refresh_success">App rules checked</string>
+    <string name="app_rules_refresh_failure">Some sources are unavailable. Using the last valid rules.</string>
+    <string name="app_rules_managed">Switch to manual selection to edit this list.</string>
 </resources>

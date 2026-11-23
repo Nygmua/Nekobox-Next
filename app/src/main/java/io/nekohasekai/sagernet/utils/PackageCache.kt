@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
 import kotlinx.coroutines.runBlocking
@@ -15,8 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object PackageCache {
 
+    @Volatile
     lateinit var installedPackages: Map<String, PackageInfo>
     lateinit var installedPluginPackages: Map<String, PackageInfo>
+    @Volatile
     lateinit var installedApps: Map<String, ApplicationInfo>
     lateinit var packageMap: Map<String, Int>
     val uidMap = HashMap<Int, HashSet<String>>()
@@ -30,6 +33,7 @@ object PackageCache {
         app.listenForPackageChanges(false) {
             reload()
             labelMap.clear()
+            DataStore.vpnService?.onAutomaticRulesChanged()
         }
         loaded.unlock()
     }

@@ -341,6 +341,7 @@ object LiquidMotion {
         enableGlow: Boolean = true,
         leftIcon: View? = null,
     ) {
+        if (LiquidGlass.isClassic()) return
         if (leftIcon != null) setTag(TAG_LEFT_ICON, leftIcon)
         if (getTag(TAG_JELLY_ATTACHED) == true) return
         setTag(TAG_JELLY_ATTACHED, true)

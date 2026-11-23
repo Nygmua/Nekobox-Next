@@ -303,11 +303,16 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
     private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
         val mode = DataStore.appRoutingMode
-        isProxyApps.isChecked = mode == AppRoutingMode.MANUAL
+        isProxyApps.isChecked = mode.isPerApp
         metaAutoRouting.isChecked = mode == AppRoutingMode.META
         isProxyApps.isEnabled = vpn
         metaAutoRouting.isEnabled = vpn
-        editProxyApps.isVisible = vpn && mode == AppRoutingMode.MANUAL
+        editProxyApps.isVisible = vpn && mode.isPerApp
+        editProxyApps.summary = when (mode) {
+            AppRoutingMode.AUTO_PROXY -> getString(R.string.app_rules_auto_proxy)
+            AppRoutingMode.AUTO_BYPASS -> getString(R.string.app_rules_auto_bypass)
+            else -> null
+        }
     }
 
     private fun openAppList() {

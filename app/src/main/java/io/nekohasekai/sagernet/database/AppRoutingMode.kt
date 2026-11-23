@@ -1,7 +1,10 @@
 package io.nekohasekai.sagernet.database
 
 enum class AppRoutingMode {
-    META, MANUAL, OFF;
+    META, MANUAL, OFF, AUTO_PROXY, AUTO_BYPASS;
+
+    val isAutomatic get() = this == AUTO_PROXY || this == AUTO_BYPASS
+    val isPerApp get() = this == MANUAL || isAutomatic
 
     companion object {
         fun restore(savedMode: String?, legacyManual: Boolean?): AppRoutingMode =

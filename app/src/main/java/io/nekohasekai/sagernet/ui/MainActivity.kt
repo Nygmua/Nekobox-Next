@@ -70,7 +70,12 @@ class MainActivity : ThemedActivity(),
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        binding = LayoutMainBinding.inflate(layoutInflater)
+        val classic = LiquidGlass.isClassic()
+        binding = if (classic) {
+            LayoutMainBinding.bind(layoutInflater.inflate(R.layout.layout_main_classic, null, false))
+        } else {
+            LayoutMainBinding.inflate(layoutInflater)
+        }
         binding.fab.initProgress(binding.fabProgress)
         if (themeResId !in intArrayOf(
                 R.style.Theme_SagerNet_Black
@@ -110,15 +115,8 @@ class MainActivity : ThemedActivity(),
                 null
             )
         }
-        binding.stats.applyLiquidFloatingBar()
-        val classic = LiquidGlass.isClassic()
+        if (!classic) binding.stats.applyLiquidFloatingBar()
         val baseDockBottom = LiquidGlass.dpPx(this, if (classic) 0f else 14f)
-        if (classic) {
-            binding.stats.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                marginStart = 0
-                marginEnd = 0
-            }
-        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.stats) { v, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
@@ -471,7 +469,7 @@ class MainActivity : ThemedActivity(),
         when (key) {
             Key.SERVICE_MODE -> onBinderDied()
             Key.APP_ROUTING_MODE, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
-                if (DataStore.serviceState.canStop) {
+                if (DataStore.serviceState.canStop && !DataStore.appRoutingMode.isAutomatic) {
                     snackbar(getString(R.string.need_reload)).setAction(R.string.apply) {
                         SagerNet.reloadService()
                     }.show()

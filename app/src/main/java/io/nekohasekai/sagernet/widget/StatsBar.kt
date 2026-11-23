@@ -17,6 +17,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,18 +74,19 @@ class StatsBar @JvmOverloads constructor(
         statusText = findViewById(R.id.status)
         txText = findViewById(R.id.tx)
         rxText = findViewById(R.id.rx)
-        txText.fontFeatureSettings = "tnum"
-        rxText.fontFeatureSettings = "tnum"
+        if (!LiquidGlass.isClassic()) {
+            txText.fontFeatureSettings = "tnum"
+            rxText.fontFeatureSettings = "tnum"
+        }
         super.setOnClickListener(l)
     }
 
     private fun setStatus(text: CharSequence, colorRes: Int? = null) {
         if (!::statusText.isInitialized) return
         statusText.text = text
-        statusText.setTextColor(
-            if (colorRes != null) context.getColour(colorRes)
-            else io.nekohasekai.sagernet.ui.theme.LiquidGlass.inkPrimary(context)
-        )
+        if (!LiquidGlass.isClassic()) {
+            statusText.setTextColor(if (colorRes != null) context.getColour(colorRes) else LiquidGlass.inkPrimary(context))
+        }
         TooltipCompat.setTooltipText(this, text)
     }
 

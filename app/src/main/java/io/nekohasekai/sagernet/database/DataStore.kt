@@ -153,13 +153,18 @@ object DataStore : OnPreferenceDataStoreChangeListener {
             configurationStore.getBoolean(Key.PROXY_APPS)
         )
         set(value) {
-            if (value != appRoutingMode) configurationStore.putString(Key.APP_ROUTING_MODE, value.name)
+            val previous = appRoutingMode
+            if (value == previous) return
+            configurationStore.putString(Key.APP_ROUTING_MODE, value.name)
+            if (previous.isAutomatic != value.isAutomatic) {
+                io.nekohasekai.sagernet.utils.AutomaticAppRules.schedule(value.isAutomatic)
+            }
         }
     var proxyApps: Boolean
-        get() = appRoutingMode == AppRoutingMode.MANUAL
+        get() = appRoutingMode.isPerApp
         set(value) {
-            if (value) appRoutingMode = AppRoutingMode.MANUAL
-            else if (proxyApps) appRoutingMode = AppRoutingMode.OFF
+            if (value == proxyApps) return
+            appRoutingMode = if (value) AppRoutingMode.MANUAL else AppRoutingMode.OFF
         }
     var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
     var individual by configurationStore.string(Key.INDIVIDUAL)

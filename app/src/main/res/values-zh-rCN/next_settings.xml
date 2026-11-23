@@ -24,4 +24,16 @@
     <string name="meta_rules_proxy">代理</string>
     <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
     <string name="meta_rules_refresh_view">刷新状态</string>
+    <string name="app_rules_auto_select">自动选择应用</string>
+    <string name="app_rules_auto_proxy">自动代理名单内应用</string>
+    <string name="app_rules_auto_bypass">自动绕过名单内应用</string>
+    <string name="app_rules_manual_preset">一次性自动勾选，可手动修改</string>
+    <string name="app_rules_manual">手动选择应用</string>
+    <string name="app_rules_refresh">立即更新规则</string>
+    <string name="app_rules_refreshing">正在检查应用规则…</string>
+    <string name="app_rules_builtin">正在使用内置应用规则</string>
+    <string name="app_rules_updated_at">应用规则上次更新于 %1$s</string>
+    <string name="app_rules_refresh_success">应用规则已检查</string>
+    <string name="app_rules_refresh_failure">部分规则源暂不可用，继续使用上次有效规则。</string>
+    <string name="app_rules_managed">切换到手动选择即可编辑名单。</string>
 </resources>

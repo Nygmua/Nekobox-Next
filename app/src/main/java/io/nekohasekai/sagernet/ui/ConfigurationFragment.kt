@@ -1355,9 +1355,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                 parent: ViewGroup,
                 viewType: Int,
             ): ConfigurationHolder {
+                val layout = if (LiquidGlass.isClassic()) R.layout.layout_profile_classic else R.layout.layout_profile
                 return ConfigurationHolder(
                     LayoutInflater.from(parent.context)
-                        .inflate(R.layout.layout_profile, parent, false)
+                        .inflate(layout, parent, false)
                 )
             }
 
@@ -1593,6 +1594,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 entity = proxyEntity
                 val cardView = view as? MaterialCardView
+                val classic = LiquidGlass.isClassic()
                 view.attachJellyTouch(
                     squashX = 0.92f,
                     squashY = 0.88f,
@@ -1605,13 +1607,13 @@ class ConfigurationFragment @JvmOverloads constructor(
                 shareLayout.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
                 removeButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
 
-                if (select) {
-                    view.setOnClickListener {
+                val selectNode = if (select) {
+                    View.OnClickListener {
                         it.playJellyPop(0.8f)
                         (requireActivity() as SelectCallback).returnProfile(proxyEntity.id)
                     }
                 } else {
-                    view.setOnClickListener {
+                    View.OnClickListener {
                         it.playJellyPop(0.8f)
                         runOnDefaultDispatcher {
                             var update: Boolean
@@ -1623,7 +1625,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 onMainDispatcher {
                                     selectedView.visibility = View.VISIBLE
                                     selectedView.playJellyPop(1.0f)
-                                    cardView?.applyLiquidGlassCard(selected = true)
+                                    if (!classic) cardView?.applyLiquidGlassCard(selected = true)
                                 }
                             }
 
@@ -1644,6 +1646,9 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                     }
                 }
+
+                view.setOnClickListener(selectNode)
+                if (classic) view.findViewById<View>(R.id.content_lin).setOnClickListener(selectNode)
 
                 profileName.text = proxyEntity.displayName()
                 profileType.text = proxyEntity.displayType()
@@ -1757,7 +1762,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         editButton.isEnabled = !started
                         removeButton.isEnabled = !started
                         selectedView.visibility = if (selected) View.VISIBLE else View.INVISIBLE
-                        cardView?.applyLiquidGlassCard(selected = selected)
+                        if (!classic) cardView?.applyLiquidGlassCard(selected = selected)
                     }
 
                     fun showShare(anchor: View) {
