@@ -92,17 +92,43 @@ abstract class ThemedActivity : AppCompatActivity {
 
     @Suppress("DEPRECATION")
     private fun applySeamlessEdgeToEdge() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
+        val classic = LiquidGlass.isClassic()
         val dark = LiquidGlass.isDark(this) || themeResId == R.style.Theme_SagerNet_Black
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !dark && !LiquidGlass.isClassic()
-            isAppearanceLightNavigationBars = !dark
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (classic) {
+            val primary = runCatching {
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(R.attr.colorPrimary, tv, true)
+                if (tv.type in android.util.TypedValue.TYPE_FIRST_COLOR_INT..android.util.TypedValue.TYPE_LAST_COLOR_INT) tv.data
+                else androidx.core.content.ContextCompat.getColor(this, tv.resourceId)
+            }.getOrDefault(Color.BLACK)
+            val primaryDark = runCatching {
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(R.attr.colorPrimaryDark, tv, true)
+                if (tv.type in android.util.TypedValue.TYPE_FIRST_COLOR_INT..android.util.TypedValue.TYPE_LAST_COLOR_INT) tv.data
+                else androidx.core.content.ContextCompat.getColor(this, tv.resourceId)
+            }.getOrDefault(primary)
+            window.statusBarColor = if (Build.VERSION.SDK_INT >= 35) Color.TRANSPARENT else primaryDark
+            window.navigationBarColor = Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = LiquidGlass.isColorLight(if (Build.VERSION.SDK_INT >= 35) primary else primaryDark)
+                isAppearanceLightNavigationBars = !dark
+            }
+        } else {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
         }
         window.setBackgroundDrawable(LiquidGlass.createAmbientCanvas(this))
     }

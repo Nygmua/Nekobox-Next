@@ -31,6 +31,7 @@ func boxContext(ctx context.Context, localTransport LocalDNSTransport) context.C
 	mihomobridge.RegisterRouting(outbounds)
 	ctx = mihomobridge.WithRuleCache(ctx, internalAssetsPath)
 	dnsTransports := include.DNSTransportRegistry()
+	mihomobridge.RegisterDNS(dnsTransports)
 	if localTransport != nil {
 		dns.RegisterTransport(dnsTransports, C.DNSTypeLocal, func(ctx context.Context, logger sblog.ContextLogger, tag string, options option.LocalDNSServerOptions) (adapter.DNSTransport, error) {
 			return newPlatformTransport(localTransport, tag, options), nil

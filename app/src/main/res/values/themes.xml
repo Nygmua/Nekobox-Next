@@ -130,23 +130,50 @@
     </style>
 
     <style name="ThemeOverlay.SagerNet.Classic" parent="">
-        <item name="android:windowBackground">?attr/colorSurface</item>
-        <item name="appCanvasBackground">?attr/colorSurface</item>
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <item name="android:statusBarColor">?attr/colorPrimaryDark</item>
+        <item name="android:navigationBarColor">?attr/colorPrimaryDark</item>
+        <item name="appCanvasBackground">?android:attr/colorBackground</item>
         <item name="appCardBackground">?attr/colorSurface</item>
         <item name="appControlBackground">?attr/selectableItemBackgroundBorderless</item>
         <item name="appDrawerBackground">?attr/colorSurface</item>
-        <item name="appSelectionBackground">?attr/colorMaterial100</item>
+        <item name="appSelectionBackground">?selectedColorPrimary</item>
         <item name="appTextPrimary">?android:attr/textColorPrimary</item>
         <item name="appTextSecondary">?android:attr/textColorSecondary</item>
         <item name="appToolbarHeight">?attr/actionBarSize</item>
+        <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
+        <item name="tabTextColor">#99FFFFFF</item>
+        <item name="tabSelectedTextColor">@color/white</item>
+        <item name="tabIndicatorColor">@color/white</item>
+        <item name="tabRippleColor">@color/white</item>
+        <item name="whiteOrTextPrimary">@color/white</item>
+        <item name="itemShapeAppearance">@style/ShapeAppearance.MaterialComponents.MediumComponent</item>
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MaterialComponents.SmallComponent</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialComponents.MediumComponent</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.MaterialComponents.LargeComponent</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.AppCompat.Dialog.Alert</item>
+        <item name="dialogCornerRadius">4dp</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog.Classic</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog.Classic</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
         <item name="popupMenuStyle">@style/Widget.AppCompat.PopupMenu</item>
         <item name="actionOverflowMenuStyle">@style/Widget.AppCompat.PopupMenu.Overflow</item>
+        <item name="android:popupMenuStyle">@style/Widget.AppCompat.PopupMenu</item>
+    </style>
+
+    <style name="ThemeOverlay.SagerNet.Classic.Dialog" parent="ThemeOverlay.SagerNet.Classic">
+        <item name="android:windowBackground">?attr/colorSurface</item>
+    </style>
+
+    <style name="ThemeOverlay.MaterialComponents.MaterialAlertDialog.Classic" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="buttonBarPositiveButtonStyle">
+            @style/Widget.MaterialComponents.Button.TextButton.Dialog.Primary
+        </item>
+        <item name="buttonBarNegativeButtonStyle">
+            @style/Widget.MaterialComponents.Button.TextButton.Dialog.Primary
+        </item>
+        <item name="buttonBarNeutralButtonStyle">
+            @style/Widget.MaterialComponents.Button.TextButton.Dialog.Flush.Primary
+        </item>
     </style>
 
     <style name="AppearanceFoundation.Title" parent="TextAppearance.AppCompat.Title">

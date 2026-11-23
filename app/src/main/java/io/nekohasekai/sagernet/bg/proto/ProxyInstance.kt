@@ -3,7 +3,6 @@ package io.nekohasekai.sagernet.bg.proto
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.ServiceNotification
-import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.ktx.Logs
@@ -17,7 +16,13 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
 
     var lastSelectorGroupId = -1L
     var displayProfileName = ServiceNotification.genTitle(profile)
-    private var lastAppRouting: Triple<AppRoutingMode, Boolean, String>? = null
+    private data class RoutingSnapshot(
+        val metaAutoRouting: Boolean,
+        val proxyApps: Boolean,
+        val bypass: Boolean,
+        val individual: String,
+    )
+    private var lastAppRouting: RoutingSnapshot? = null
 
     // for TrafficLooper
     var looper: TrafficLooper? = null
@@ -33,11 +38,12 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
 
     fun hasChangedAppRouting() = lastAppRouting != appRouting()
 
-    private fun appRouting(): Triple<AppRoutingMode, Boolean, String> {
-        val mode = DataStore.appRoutingMode
-        return if (mode == AppRoutingMode.MANUAL) Triple(mode, DataStore.bypass, DataStore.individual)
-        else Triple(mode, false, "")
-    }
+    private fun appRouting(): RoutingSnapshot = RoutingSnapshot(
+        metaAutoRouting = DataStore.metaAutoRouting,
+        proxyApps = DataStore.proxyApps,
+        bypass = if (DataStore.proxyApps) DataStore.bypass else false,
+        individual = if (DataStore.proxyApps) DataStore.individual else "",
+    )
 
     // only use this in temporary instance
     fun buildConfigTmp() {

@@ -345,6 +345,13 @@ public class SingBoxOptions {
 
     }
 
+    public static class DNSServer_MihomoOptions extends DNSServerOptions {
+        public String type;
+        public String direct;
+        public String remote;
+        public String routing;
+    }
+
     public static class DNSClientOptions extends SingBoxOption {
 
         public String strategy;

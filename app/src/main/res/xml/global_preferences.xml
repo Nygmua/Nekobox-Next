@@ -149,23 +149,24 @@
 
     <PreferenceCategory app:title="@string/cag_route">
         <SwitchPreference
-            app:icon="@drawable/ic_navigation_apps"
-            app:key="proxyApps"
-            app:persistent="false"
-            app:summary="@string/proxied_apps_summary"
-            app:title="@string/proxied_apps" />
-        <SwitchPreference
             app:icon="@drawable/ic_baseline_legend_toggle_24"
             app:key="metaAutoRouting"
             app:persistent="false"
             app:title="@string/meta_auto_routing"
             app:summary="@string/meta_auto_routing_summary" />
         <Preference
+            app:icon="@drawable/ic_baseline_info_24"
             app:key="metaRoutingStatus"
             app:title="@string/meta_rules_status"
             app:summary="@string/meta_rules_status_summary" />
-        <Preference
+        <SwitchPreference
             app:icon="@drawable/ic_navigation_apps"
+            app:key="proxyApps"
+            app:persistent="false"
+            app:summary="@string/proxied_apps_summary"
+            app:title="@string/proxied_apps" />
+        <Preference
+            app:icon="@drawable/ic_action_settings"
             app:key="editProxyApps"
             app:title="@string/edit_proxy_apps" />
         <SwitchPreference

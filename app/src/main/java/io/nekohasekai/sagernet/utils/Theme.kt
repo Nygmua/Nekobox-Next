@@ -44,7 +44,7 @@ object Theme {
     fun applyDialog(context: Context) {
         context.setTheme(getDialogTheme())
         if (DataStore.classicUi) {
-            context.theme.applyStyle(R.style.ThemeOverlay_SagerNet_Classic, true)
+            context.theme.applyStyle(R.style.ThemeOverlay_SagerNet_Classic_Dialog, true)
         }
     }
 

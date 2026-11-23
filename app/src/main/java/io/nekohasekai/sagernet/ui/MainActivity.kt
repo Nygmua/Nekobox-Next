@@ -56,6 +56,7 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import android.view.ViewGroup
 import moe.matsuri.nb4a.utils.Util
 
@@ -119,8 +120,12 @@ class MainActivity : ThemedActivity(),
         val baseDockBottom = LiquidGlass.dpPx(this, if (classic) 0f else 14f)
         ViewCompat.setOnApplyWindowInsetsListener(binding.stats) { v, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = baseDockBottom + navBottom
+            if (classic) {
+                v.updatePadding(bottom = navBottom)
+            } else {
+                v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    bottomMargin = baseDockBottom + navBottom
+                }
             }
             insets
         }
@@ -468,8 +473,8 @@ class MainActivity : ThemedActivity(),
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         when (key) {
             Key.SERVICE_MODE -> onBinderDied()
-            Key.APP_ROUTING_MODE, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
-                if (DataStore.serviceState.canStop && !DataStore.appRoutingMode.isAutomatic) {
+            Key.META_AUTO_ROUTING, Key.PROXY_APPS, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
+                if (DataStore.serviceState.canStop) {
                     snackbar(getString(R.string.need_reload)).setAction(R.string.apply) {
                         SagerNet.reloadService()
                     }.show()

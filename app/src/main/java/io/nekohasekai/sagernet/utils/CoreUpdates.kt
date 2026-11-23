@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.utils
 
 import android.os.Build
+import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.fmt.LOCALHOST
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -11,6 +13,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 internal object CoreUpdates {
@@ -69,7 +73,22 @@ internal object CoreUpdates {
 
     private fun get(url: String): String {
         val request = Request.Builder().url(url).header("User-Agent", "Nekobox-Next").build()
-        return client.newCall(request).execute().use { response ->
+        val activeClient = if (runCatching { DataStore.serviceState.started }.getOrDefault(false)) {
+            client.newBuilder()
+                .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOCALHOST, DataStore.mixedPort)))
+                .build()
+        } else {
+            client
+        }
+        return try {
+            execute(activeClient, request)
+        } catch (e: IOException) {
+            if (activeClient !== client) execute(client, request) else throw e
+        }
+    }
+
+    private fun execute(httpClient: OkHttpClient, request: Request): String {
+        return httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val body = requireNotNull(response.body)
             val source = body.source()

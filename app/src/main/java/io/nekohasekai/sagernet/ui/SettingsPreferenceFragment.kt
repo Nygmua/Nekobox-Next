@@ -15,7 +15,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
-import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
@@ -38,6 +37,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
     private lateinit var isProxyApps: SwitchPreference
     private lateinit var metaAutoRouting: SwitchPreference
+    private lateinit var metaRoutingStatus: Preference
     private lateinit var editProxyApps: Preference
 
     private lateinit var globalCustomConfig: EditConfigPreference
@@ -142,10 +142,6 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             metedNetwork.remove()
         }
         bindAppRouting()
-        findPreference<Preference>("metaRoutingStatus")!!.setOnPreferenceClickListener {
-            showMetaRoutingStatus()
-            true
-        }
         findPreference<Preference>(Key.CORE_UPDATES)!!.setOnPreferenceClickListener {
             checkCoreUpdates(it)
             true
@@ -281,18 +277,26 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     private fun bindAppRouting() {
         isProxyApps = findPreference(Key.PROXY_APPS)!!
         metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
+        metaRoutingStatus = findPreference("metaRoutingStatus")!!
         editProxyApps = findPreference("editProxyApps")!!
         isProxyApps.setOnPreferenceChangeListener { _, value ->
             val enable = value as Boolean
-            DataStore.appRoutingMode = if (enable) AppRoutingMode.MANUAL else AppRoutingMode.OFF
+            DataStore.proxyApps = enable
+            if (enable) {
+                DataStore.dirty = true
+                openAppList()
+            }
             refreshAppRouting()
-            if (enable) openAppList()
             false
         }
         metaAutoRouting.setOnPreferenceChangeListener { _, value ->
-            DataStore.appRoutingMode = if (value as Boolean) AppRoutingMode.META else AppRoutingMode.OFF
+            DataStore.metaAutoRouting = value as Boolean
             refreshAppRouting()
             false
+        }
+        metaRoutingStatus.setOnPreferenceClickListener {
+            showMetaRoutingStatus()
+            true
         }
         editProxyApps.setOnPreferenceClickListener {
             openAppList()
@@ -302,16 +306,23 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     }
 
     private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
-        val mode = DataStore.appRoutingMode
-        isProxyApps.isChecked = mode.isPerApp
-        metaAutoRouting.isChecked = mode == AppRoutingMode.META
+        val proxyAppsEnabled = DataStore.proxyApps
+        val metaEnabled = DataStore.metaAutoRouting
+        isProxyApps.isChecked = proxyAppsEnabled
+        metaAutoRouting.isChecked = metaEnabled
         isProxyApps.isEnabled = vpn
         metaAutoRouting.isEnabled = vpn
-        editProxyApps.isVisible = vpn && mode.isPerApp
-        editProxyApps.summary = when (mode) {
-            AppRoutingMode.AUTO_PROXY -> getString(R.string.app_rules_auto_proxy)
-            AppRoutingMode.AUTO_BYPASS -> getString(R.string.app_rules_auto_bypass)
-            else -> null
+        metaRoutingStatus.isVisible = vpn && metaEnabled
+        editProxyApps.isVisible = vpn && proxyAppsEnabled
+        val selectedCount = DataStore.individual.lineSequence().count { it.isNotBlank() }
+        editProxyApps.summary = if (selectedCount > 0) {
+            getString(
+                if (DataStore.bypass) R.string.edit_proxy_apps_summary_bypass
+                else R.string.edit_proxy_apps_summary_proxy,
+                selectedCount
+            )
+        } else {
+            getString(if (DataStore.bypass) R.string.bypass_apps else R.string.route_proxy)
         }
     }
 

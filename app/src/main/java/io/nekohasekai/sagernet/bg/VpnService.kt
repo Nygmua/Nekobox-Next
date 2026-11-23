@@ -10,19 +10,13 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import io.nekohasekai.sagernet.*
-import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.VpnRequestActivity
-import io.nekohasekai.sagernet.utils.AutomaticAppRules
+import io.nekohasekai.sagernet.utils.DefaultAppRouting
 import io.nekohasekai.sagernet.utils.Subnet
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import android.net.VpnService as BaseVpnService
 
 class VpnService : BaseVpnService(),
@@ -41,34 +35,12 @@ class VpnService : BaseVpnService(),
     var conn: ParcelFileDescriptor? = null
 
     private var metered = false
-    @Volatile
-    private var automaticSelection: Pair<AppRoutingMode, Set<String>>? = null
-    private var automaticReloadJob: Job? = null
 
     override var upstreamInterfaceName: String? = null
 
     override suspend fun startProcesses() {
         DataStore.vpnService = this
         super.startProcesses() // launch proxy instance
-    }
-
-    override suspend fun lateInit() {
-        super.lateInit()
-        onAutomaticRulesChanged()
-    }
-
-    fun onAutomaticRulesChanged() {
-        val applied = automaticSelection ?: return
-        if (!data.state.connected || DataStore.appRoutingMode != applied.first) return
-        automaticReloadJob?.cancel()
-        automaticReloadJob = data.binder.launch {
-            delay(750)
-            val packages = withContext(Dispatchers.IO) { AutomaticAppRules.selectedPackages(applied.first) }
-            if (data.state.connected && automaticSelection == applied && DataStore.appRoutingMode == applied.first &&
-                packages != applied.second) {
-                stopRunner(restart = true)
-            }
-        }
     }
 
     override var wakeLock: PowerManager.WakeLock? = null
@@ -81,8 +53,6 @@ class VpnService : BaseVpnService(),
 
     @Suppress("EXPERIMENTAL_API_USAGE")
     override fun killProcesses() {
-        automaticReloadJob?.cancel()
-        automaticSelection = null
         conn?.close()
         conn = null
         super.killProcesses()
@@ -159,10 +129,11 @@ class VpnService : BaseVpnService(),
 
         // app route
         val packageName = packageName
-        val routingMode = DataStore.appRoutingMode
-        val proxyApps = routingMode.isPerApp
-        val automaticApps = if (routingMode.isAutomatic) AutomaticAppRules.selectedPackages(routingMode) else null
-        var bypass = if (routingMode.isAutomatic) routingMode == AppRoutingMode.AUTO_BYPASS else DataStore.bypass
+        val proxyApps = DataStore.proxyApps
+        var bypass = DataStore.bypass
+        if (proxyApps && bypass) {
+            DefaultAppRouting.ensureDefaultBypassInitialized()
+        }
         val workaroundSYSTEM = false /* DataStore.tunImplementation == TunImplementation.SYSTEM */
         val needBypassRootUid = workaroundSYSTEM || data.proxy!!.config.trafficMap.values.any {
             it[0].hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP
@@ -182,7 +153,7 @@ class VpnService : BaseVpnService(),
                 }
             }
             if (proxyApps) {
-                individual.addAll(automaticApps ?: DataStore.individual.lineSequence().filter { it.isNotBlank() }.toList())
+                individual.addAll(DataStore.individual.lineSequence().filter { it.isNotBlank() }.toList())
                 if (bypass && needBypassRootUid) {
                     val individualNew = allApps.toMutableList()
                     individualNew.removeAll(individual)
@@ -214,9 +185,7 @@ class VpnService : BaseVpnService(),
                 }
             }
 
-            if (automaticApps != null) {
-                Logs.d("Automatic app rules applied to ${added.size} packages")
-            } else if (bypass) {
+            if (bypass) {
                 Logs.d("Add bypass: ${added.joinToString(", ")}")
             } else {
                 Logs.d("Add allow: ${added.joinToString(", ")}")
@@ -230,7 +199,6 @@ class VpnService : BaseVpnService(),
         metered = DataStore.meteredNetwork
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(metered)
         conn = builder.establish() ?: throw NullConnectionException()
-        automaticSelection = automaticApps?.let { routingMode to it }
 
         return conn!!.fd
     }

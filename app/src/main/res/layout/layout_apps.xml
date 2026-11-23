@@ -23,7 +23,7 @@
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="?attr/appToolbarHeight"
                 android:background="?attr/appCardBackground"
                 android:theme="@style/ThemeOverlay.AppCompat.DayNight.ActionBar"
                 android:touchscreenBlocksFocus="false"
@@ -115,6 +115,8 @@
                             android:id="@+id/app_rule_status"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:textColor="?attr/appTextSecondary"
                             android:textSize="12sp"
                             android:visibility="gone" />

@@ -30,8 +30,10 @@ const (
 	rawRuleBase    = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/"
 	maxRuleBytes   = 2 << 20
 	maxCacheBytes  = 12 << 20
-	updateInterval = 24 * time.Hour
-	retryInterval  = time.Hour
+	updateInterval    = 24 * time.Hour
+	retryInterval     = time.Hour
+	rateLimitInterval = 6 * time.Hour
+	initialCheckDelay = 15 * time.Second
 )
 
 //go:embed rules/*.mrs rules/revision.txt
@@ -62,24 +64,34 @@ type routingPolicy struct {
 	updatedAt     time.Time
 }
 
+func (p *routingPolicy) matchDomain(host string) (direct bool, matched bool, rule string) {
+	if host == "" {
+		return false, false, ""
+	}
+	meta := MC.Metadata{Host: strings.ToLower(strings.TrimSuffix(host, "."))}
+	var helper MC.RuleMatchHelper
+	switch {
+	case p.privateDomain.Match(&meta, helper):
+		return true, true, "GEOSITE,private"
+	case p.outsideChina.Match(&meta, helper):
+		return false, true, "GEOSITE,geolocation-!cn"
+	case p.chinaDomain.Match(&meta, helper):
+		return true, true, "GEOSITE,cn"
+	default:
+		return false, false, ""
+	}
+}
+
 func (p *routingPolicy) match(meta *MC.Metadata, fakeIP bool) (bool, string) {
 	ip := meta.DstIP
 	if !fakeIP && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
 		return true, "PRIVATE-IP"
 	}
+	if direct, matched, rule := p.matchDomain(meta.Host); matched {
+		return direct, rule
+	}
 	var helper MC.RuleMatchHelper
-	if meta.Host != "" {
-		host := *meta
-		host.Host = strings.ToLower(strings.TrimSuffix(meta.Host, "."))
-		switch {
-		case p.privateDomain.Match(&host, helper):
-			return true, "GEOSITE,private"
-		case p.outsideChina.Match(&host, helper):
-			return false, "GEOSITE,geolocation-!cn"
-		case p.chinaDomain.Match(&host, helper):
-			return true, "GEOSITE,cn"
-		}
-	} else if !fakeIP && ip.IsValid() && p.chinaIP.Match(meta, helper) {
+	if !fakeIP && ip.IsValid() && p.chinaIP.Match(meta, helper) {
 		return true, "GEOIP,cn"
 	}
 	return false, "MATCH"
@@ -145,18 +157,26 @@ func (s ruleSnapshot) policy() (*routingPolicy, error) {
 	}, nil
 }
 
-var bundledPolicy = sync.OnceValues(func() (*routingPolicy, error) {
+func bundledSnapshot() (ruleSnapshot, error) {
 	revision, err := bundledRules.ReadFile("rules/revision.txt")
 	if err != nil {
-		return nil, err
+		return ruleSnapshot{}, err
 	}
 	snapshot := ruleSnapshot{Revision: strings.TrimSpace(string(revision)), Files: make(map[string][]byte)}
 	for _, rule := range ruleFiles {
 		data, err := bundledRules.ReadFile("rules/" + rule.name)
 		if err != nil {
-			return nil, err
+			return ruleSnapshot{}, err
 		}
 		snapshot.Files[rule.name] = data
+	}
+	return snapshot, nil
+}
+
+var bundledPolicy = sync.OnceValues(func() (*routingPolicy, error) {
+	snapshot, err := bundledSnapshot()
+	if err != nil {
+		return nil, err
 	}
 	return snapshot.policy()
 })
@@ -224,6 +244,12 @@ func updateRuleCache(ctx context.Context, client *http.Client, path, revisionURL
 		return nil, fmt.Errorf("invalid upstream rule revision")
 	}
 	if revision.SHA == currentRevision {
+		now := time.Now()
+		if err := os.Chtimes(path, now, now); err != nil && os.IsNotExist(err) {
+			if snapshot, snapErr := bundledSnapshot(); snapErr == nil && snapshot.Revision == currentRevision {
+				_ = saveRuleCache(path, snapshot)
+			}
+		}
 		return nil, nil
 	}
 	snapshot := ruleSnapshot{Revision: revision.SHA, Files: make(map[string][]byte)}
@@ -276,9 +302,9 @@ func (o *routingOutbound) refreshRules(ctx context.Context, file string) {
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 25 * time.Second}
 	current := o.policy.Load()
-	delay := time.Duration(0)
+	delay := initialCheckDelay
 	if !current.updatedAt.IsZero() {
-		delay = min(time.Until(current.updatedAt.Add(updateInterval)), updateInterval)
+		delay = max(min(time.Until(current.updatedAt.Add(updateInterval)), updateInterval), initialCheckDelay)
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
@@ -294,13 +320,23 @@ func (o *routingOutbound) refreshRules(ctx context.Context, file string) {
 		}
 		if err != nil {
 			o.logger.WarnContext(ctx, "Mihomo rule refresh: ", err)
-			timer.Reset(retryInterval)
+			msg := err.Error()
+			if strings.Contains(msg, "403") || strings.Contains(msg, "429") {
+				timer.Reset(rateLimitInterval)
+			} else {
+				timer.Reset(retryInterval)
+			}
 			continue
 		}
 		if policy != nil {
 			current = policy
 			o.policy.Store(policy)
 			o.logger.InfoContext(ctx, "Mihomo rule cache updated")
+		} else if current != nil {
+			refreshed := *current
+			refreshed.updatedAt = time.Now()
+			current = &refreshed
+			o.policy.Store(&refreshed)
 		}
 		timer.Reset(updateInterval)
 	}

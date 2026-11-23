@@ -64,6 +64,31 @@ object LiquidGlass {
 
     fun isClassic(): Boolean = runCatching { DataStore.classicUi }.getOrDefault(false)
 
+    fun isColorLight(color: Int): Boolean = ColorUtils.calculateLuminance(color) > 0.55
+
+    fun classicOnPrimary(context: Context): Int {
+        val primary = runCatching { context.getColorAttr(R.attr.colorPrimary) }.getOrDefault(Color.BLACK)
+        return if (isColorLight(primary)) Color.BLACK else Color.WHITE
+    }
+
+    fun classicWindowBackgroundColor(context: Context): Int = when {
+        isAmoledBlack(context) -> Color.BLACK
+        isDark(context) -> Color.parseColor("#121212")
+        else -> Color.parseColor("#FAFAFA")
+    }
+
+    fun classicCardSurfaceColor(context: Context): Int = when {
+        isAmoledBlack(context) -> Color.parseColor("#141414")
+        isDark(context) -> Color.parseColor("#1E1E1E")
+        else -> Color.WHITE
+    }
+
+    private val round20OutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(v: View, outline: Outline) {
+            outline.setRoundRect(0, 0, v.width, v.height, dp(v.context, 20f))
+        }
+    }
+
     fun dp(context: Context, value: Float): Float = value * context.resources.displayMetrics.density
     fun dpPx(context: Context, value: Float): Int = dp(context, value).toInt()
 
@@ -101,7 +126,7 @@ object LiquidGlass {
      */
     fun createAmbientCanvas(context: Context): Drawable {
         if (isAmoledBlack(context)) return ColorDrawable(Color.BLACK)
-        if (isClassic()) return ColorDrawable(context.getColorAttr(R.attr.colorSurface))
+        if (isClassic()) return ColorDrawable(classicWindowBackgroundColor(context))
         val dark = isDark(context)
         val accent = accentColor(context)
         val baseColors = if (dark) {
@@ -299,7 +324,15 @@ object LiquidGlass {
         cornerRadiusDp: Float = 11f,
         tintGlyph: Boolean = true,
     ) {
-        if (isClassic()) return
+        if (isClassic()) {
+            background = null
+            val padPx = dpPx(context, 6f)
+            setPadding(padPx, padPx, padPx, padPx)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageTintList = if (tintGlyph) ColorStateList.valueOf(inkSecondary(context)) else null
+            clipToOutline = false
+            return
+        }
         val sizePx = dpPx(context, sizeDp)
         val padPx = dpPx(context, paddingDp)
         layoutParams = (layoutParams ?: ViewGroup.LayoutParams(sizePx, sizePx)).apply {
@@ -438,8 +471,10 @@ object LiquidGlass {
     /** Styles a MaterialCardView as a continuous-corner Apple Liquid Glass card. */
     fun MaterialCardView.applyLiquidGlassCard(selected: Boolean = false, cornerRadiusDp: Float = 24f) {
         if (isClassic()) {
+            setCardBackgroundColor(classicCardSurfaceColor(context))
             radius = dp(context, 4f)
-            cardElevation = dp(context, 1f)
+            cardElevation = dp(context, 2f)
+            strokeWidth = 0
             return
         }
         radius = dp(context, cornerRadiusDp)
@@ -453,7 +488,10 @@ object LiquidGlass {
 
     /** Styles a compact pill badge (protocol type, latency tag, etc.) in translucent oval glass. */
     fun View.applyLiquidPillBadge(tintColor: Int) {
-        if (isClassic()) return
+        if (isClassic()) {
+            background = null
+            return
+        }
         val dark = isDark(context)
         val fill = ColorUtils.setAlphaComponent(tintColor, if (dark) 52 else 28)
         val stroke = ColorUtils.setAlphaComponent(tintColor, if (dark) 128 else 82)
@@ -547,9 +585,11 @@ object LiquidGlass {
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         if (toolbar != null) {
             if (classic) {
-                toolbar.background = null
-                toolbar.setTitleTextColor(Color.WHITE)
-                toolbar.setSubtitleTextColor(ColorUtils.setAlphaComponent(Color.WHITE, 192))
+                val primary = context.getColorAttr(R.attr.colorPrimary)
+                val onPrimary = classicOnPrimary(context)
+                toolbar.setBackgroundColor(primary)
+                toolbar.setTitleTextColor(onPrimary)
+                toolbar.setSubtitleTextColor(ColorUtils.setAlphaComponent(onPrimary, 192))
                 toolbar.applyLiquidToolbarPolish()
                 return
             }
@@ -580,14 +620,28 @@ object LiquidGlass {
     /** Styles TabLayout as a crisp Apple-style Liquid Glass segmented pill bar with clear ink contrast. */
     fun TabLayout.applyLiquidTabBar() {
         if (isClassic()) {
-            setBackgroundColor(context.getColorAttr(R.attr.colorSurface))
+            val primary = context.getColorAttr(R.attr.colorPrimary)
+            val onPrimary = classicOnPrimary(context)
+            val onPrimaryMuted = ColorUtils.setAlphaComponent(onPrimary, 0x99)
+            (layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                marginStart = 0
+                marginEnd = 0
+                topMargin = 0
+                bottomMargin = 0
+                layoutParams = this
+            }
+            setBackgroundColor(primary)
+            elevation = dp(context, 4f)
+            isTabIndicatorFullWidth = false
             setSelectedTabIndicator(GradientDrawable().apply {
-                setColor(accentColor(context))
-                setSize(0, dpPx(context, 2f))
+                setColor(onPrimary)
+                setSize(0, dpPx(context, 2.5f))
             })
             setSelectedTabIndicatorGravity(TabLayout.INDICATOR_GRAVITY_BOTTOM)
-            setSelectedTabIndicatorColor(accentColor(context))
-            setTabTextColors(inkSecondary(context), accentColor(context))
+            setSelectedTabIndicatorColor(onPrimary)
+            tabRippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(onPrimary, 48))
+            setTabTextColors(onPrimaryMuted, onPrimary)
             return
         }
         val dark = isDark(context)
@@ -788,7 +842,7 @@ object LiquidGlass {
     /** Attaches crisp Light/Dark icon tint & jelly touch feedback to Toolbar navigation & action buttons. */
     fun Toolbar.applyLiquidToolbarPolish() {
         post {
-            val ink = if (isClassic()) Color.WHITE else inkPrimary(context)
+            val ink = if (isClassic()) classicOnPrimary(context) else inkPrimary(context)
             navigationIcon?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), ink) }
             overflowIcon?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), ink) }
             for (i in 0 until menu.size()) {
@@ -831,7 +885,8 @@ object LiquidGlass {
         if (isClassic()) return
         if (getTag(R.id.liquid_tag_pref_styled) == true) return
         setTag(R.id.liquid_tag_pref_styled, true)
-        clipToPadding = true
+        clipToPadding = false
+        attachLiquidJellyScroll()
 
         val sidePad = dpPx(context, 12f)
         val topPad = dpPx(context, 8f)
@@ -898,11 +953,7 @@ object LiquidGlass {
         )
         view.setPadding(padH, padV, padH, padV)
         view.elevation = dp(context, 2f)
-        view.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, outline: Outline) {
-                outline.setRoundRect(0, 0, v.width, v.height, r)
-            }
-        }
+        view.outlineProvider = round20OutlineProvider
         view.clipToOutline = true
         (view as? ViewGroup)?.clipChildren = false
 

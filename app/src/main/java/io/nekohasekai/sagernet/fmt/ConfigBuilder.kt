@@ -3,7 +3,6 @@ package io.nekohasekai.sagernet.fmt
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.VpnService
-import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
@@ -138,7 +137,7 @@ fun buildConfig(
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
     val isVPN = DataStore.serviceMode == Key.MODE_VPN
-    val useMetaRouting = isVPN && !forTest && !forExport && DataStore.appRoutingMode == AppRoutingMode.META
+    val useMetaRouting = isVPN && !forTest && !forExport && DataStore.metaAutoRouting
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
     val remoteDns = DataStore.remoteDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
@@ -745,11 +744,13 @@ fun buildConfig(
                     tag = "dns-fake"
                     strategy = "ipv4_only"
                 })
-                dns.rules.add(DNSRule_DefaultOptions().apply {
-                    inbound = listOf("tun-in")
-                    server = "dns-fake"
-                    disable_cache = true
-                })
+                if (!useMetaRouting) {
+                    dns.rules.add(DNSRule_DefaultOptions().apply {
+                        inbound = listOf("tun-in")
+                        server = "dns-fake"
+                        disable_cache = true
+                    })
+                }
             }
             // avoid loopback
             dns.rules.add(0, DNSRule_DefaultOptions().apply {
@@ -777,6 +778,31 @@ fun buildConfig(
                 inbound = listOf("tun-in")
                 outbound = metaTag
             })
+            dns.servers.add(DNSServer_MihomoOptions().apply {
+                type = "mihomo-dns"
+                tag = "dns-meta"
+                direct = "dns-direct"
+                remote = "dns-remote"
+                routing = metaTag
+            })
+            dns.final_ = "dns-meta"
+            autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { dns.strategy = it }
+            if (useFakeDns) {
+                dns.servers.add(DNSServer_MihomoOptions().apply {
+                    type = "mihomo-dns"
+                    tag = "dns-meta-tun"
+                    direct = "dns-direct"
+                    remote = "dns-fake"
+                    routing = metaTag
+                })
+                dns.rules.add(DNSRule_DefaultOptions().apply {
+                    inbound = listOf("tun-in")
+                    server = "dns-meta-tun"
+                    disable_cache = true
+                })
+            }
         }
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {

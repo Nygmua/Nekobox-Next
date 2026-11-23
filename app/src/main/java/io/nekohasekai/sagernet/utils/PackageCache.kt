@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
 import kotlinx.coroutines.runBlocking
@@ -33,7 +32,6 @@ object PackageCache {
         app.listenForPackageChanges(false) {
             reload()
             labelMap.clear()
-            DataStore.vpnService?.onAutomaticRulesChanged()
         }
         loaded.unlock()
     }

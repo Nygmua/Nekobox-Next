@@ -17,7 +17,9 @@ import (
 	"time"
 
 	MC "github.com/metacubex/mihomo/constant"
+	mDNS "github.com/miekg/dns"
 	box "github.com/sagernet/sing-box"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/include"
 	"github.com/sagernet/sing-box/option"
 	SJSON "github.com/sagernet/sing/common/json"
@@ -37,6 +39,8 @@ func TestBundledMihomoRoutingPolicy(t *testing.T) {
 		{host: "github.com", ip: "114.114.114.114"},
 		{host: "local-placeholder.invalid", direct: true},
 		{host: "neko-routing-fixture-37ff1e4d.com"},
+		{host: "neko-unlisted-domestic-37ff1e4d.com", ip: "114.114.114.114", direct: true},
+		{host: "neko-unlisted-domestic-37ff1e4d.com", ip: "114.114.114.114", fake: true, direct: false},
 		{ip: "114.114.114.114", direct: true},
 		{ip: "8.8.8.8"},
 		{ip: "192.168.1.2", direct: true},
@@ -113,6 +117,85 @@ func TestMihomoRuleRefreshKeepsLastValidCache(t *testing.T) {
 		t.Fatal(err)
 	} else if cached.revision != revision || cached.updatedAt.IsZero() {
 		t.Fatal("the cache did not retain its rule identity and update time")
+	}
+
+	// Unchanged bundled revision should still persist a cache file so restarts do not re-query immediately.
+	invalid.Store(false)
+	freshPath := filepath.Join(t.TempDir(), "fresh-mihomo.json")
+	if policy, err := updateRuleCache(context.Background(), server.Client(), freshPath, server.URL+"/ref", server.URL+"/", revision); err != nil || policy != nil {
+		t.Fatalf("unexpected fresh unchanged refresh: policy=%v, err=%v", policy, err)
+	}
+	if cached, err := readRuleCache(freshPath); err != nil || cached.revision != revision || cached.updatedAt.IsZero() {
+		t.Fatalf("unchanged revision did not persist bundled cache timestamp: cached=%v, err=%v", cached, err)
+	}
+}
+
+type stubDNSTransport struct {
+	adapter.DNSTransport
+	tag string
+}
+
+func (s *stubDNSTransport) Tag() string { return s.tag }
+
+func TestMihomoDNSSplitSelection(t *testing.T) {
+	direct := &stubDNSTransport{tag: "dns-direct"}
+	remote := &stubDNSTransport{tag: "dns-remote"}
+	transport := &routingDNSTransport{direct: direct, remote: remote}
+	query := func(domain string) string {
+		msg := new(mDNS.Msg)
+		msg.SetQuestion(mDNS.Fqdn(domain), mDNS.TypeA)
+		return transport.selectTransport(msg).Tag()
+	}
+	if got := query("www.taobao.com"); got != "dns-direct" {
+		t.Fatalf("CN domain used %s, want dns-direct", got)
+	}
+	if got := query("local-placeholder.invalid"); got != "dns-direct" {
+		t.Fatalf("private domain used %s, want dns-direct", got)
+	}
+	if got := query("github.com"); got != "dns-remote" {
+		t.Fatalf("foreign domain used %s, want dns-remote", got)
+	}
+	if got := query("neko-routing-fixture-37ff1e4d.com"); got != "dns-remote" {
+		t.Fatalf("unknown domain used %s, want dns-remote", got)
+	}
+}
+
+func TestMihomoDNSTransportRegistration(t *testing.T) {
+	outbounds := include.OutboundRegistry()
+	RegisterRouting(outbounds)
+	dnsTransports := include.DNSTransportRegistry()
+	RegisterDNS(dnsTransports)
+	ctx := box.Context(context.Background(), include.InboundRegistry(), outbounds, include.EndpointRegistry(),
+		dnsTransports, include.ServiceRegistry(), include.CertificateProviderRegistry())
+	config := `{"log":{"disabled":true},
+		"dns":{
+			"servers":[
+				{"type":"local","tag":"dns-direct"},
+				{"type":"local","tag":"dns-remote"},
+				{"type":"mihomo-dns","tag":"dns-meta","direct":"dns-direct","remote":"dns-remote","routing":"meta-auto"}
+			],
+			"final":"dns-meta"
+		},
+		"outbounds":[
+			{"type":"direct","tag":"direct"},
+			{"type":"block","tag":"proxy"},
+			{"type":"mihomo-routing","tag":"meta-auto","proxy":"proxy","direct":"direct"}
+		],
+		"route":{"final":"meta-auto"}}`
+	options, err := SJSON.UnmarshalExtendedContext[option.Options](ctx, []byte(config))
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, err := box.New(box.Options{Context: ctx, Options: options})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { instance.Close() })
+	if err := instance.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := instance.Outbound().Outbound("meta-auto"); !ok {
+		t.Fatal("meta-auto outbound was not registered")
 	}
 }
 

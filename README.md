@@ -2,7 +2,7 @@
 
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?include_prereleases&label=Pre-release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
+[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
 
 **Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。本项目在保留原版轻量高效与旧配置向下兼容的基础上，集成了最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构、全新 **MetaCubeXD** 面板、近乎全覆盖的主流与前沿代理协议，并打造了 **Apple Liquid Glass 3.0 液态玻璃视觉与弹性果冻交互系统**。
 
@@ -53,10 +53,16 @@
 - **批量测速并发线程数快捷选择**（`1 / 3 / 5 / 8 / 12 / 16`）：一键调整节点批量测速并发度，与测速 URL 弹窗内设置双向同步。
 - **MetaCubeXD 面板地址**：开启 Clash API 后可直接自定义本地或远程面板地址（留空自动还原默认 `http://127.0.0.1:9090/ui`）。
 
-### 5. 稳定性与关键 Bug 修复
+### 5. Meta 智能分流（含本地 DNS 分流）、可自由编辑的分应用代理与怀旧界面
+- **默认 Meta 核心自动分流 + 本地 DNS 分流**：新安装默认启用「Meta 自动分流」（内置 [MetaCubeX 官方 MRS 规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)），通过新增的 `mihomo-dns` 传输层让局域网与中国大陆域名走本地 `dns-direct`（确保国内直连命中本地最优 CDN），海外域名走远端 DNS / FakeDNS；未命中域名列表但解析为中国大陆 IP 的流量仍会回落匹配 `GEOIP,cn` 直连。连接 VPN 后每 24 小时通过当前节点增量检查规则版本，版本未变化时自动记录检查时间戳并避免重复触发 GitHub API 限流。
+- **回归原版自由勾选的分应用代理（默认自动绕过中国大陆应用）**：分应用代理与 Meta 自动分流相互独立、协同工作。首次使用默认开启「绕过模式」并自动勾选已安装的中国大陆应用直接绕过 VPN，其余应用（含海外应用）走 Meta 分流；进入「设置 → 路由设置 → 选择应用」可清晰查看已绕过/已代理的应用数量，点击任意应用即可随时自由勾选或取消，并支持一键「自动选择应用」。
+- **1:1 还原原版 NekoBox 怀旧界面**：在「设置 → 界面与动效 → 怀旧界面」可一键切换回原版 NekoBox 的实色顶栏、同色主标签栏、纯白/深灰实色卡片、底部深色状态栏白字与经典 Material 控件与弹窗，完整兼容浅色/深色/纯黑及黄色等所有主题色。
+- **内核更新检查 & 性能优化**：支持在「设置 → 内核更新」对照 sing-box / Xray / Mihomo 已安装版本、上游最新版本与本仓库正式版（代理连接时自动经本地代理拉取并支持直连回退）；流量统计采用批量二进制 `QueryTrafficStats` 接口降低 JNI 开销，Xray 内核仅在首个需要它的连接发起时按需懒加载。
+
+### 6. 稳定性与关键 Bug 修复
 - **关于页检查更新优化**：修复仓库仅有预发布版本时点击「检查正式版更新」弹出原始 `HTTP 404` JSON 错误的问题，改为友好提示并支持一键跳转检查预览版更新；修复预览版版本号比对逻辑。
 - **资源解压与安全加固**：修复 `libcore` 的 `Unzip` 在压缩包不含显式目录项时解压失败及 Zip-Slip 风险，补齐 `Unxz` 文件句柄释放，升级面板自动清理旧版 `Yacd-*` 目录。
-- **界面与交互 Bug 修复**：修复路由规则向上跨行拖拽顺序错乱、`MTUPreference` 空输入崩溃、STUN 测速异常时遮罩不消失、深浅色 Tab 选中文字与胶囊对比度异常、JVM 单测反射初始化崩溃等问题，并清理未使用的旧菜单/布局与死代码。
+- **界面与交互 Bug 修复**：修复怀旧模式下 13 个页面卡片背景透明、主标签栏和底部状态栏配色偏离原版、设置页列表果冻滚动丢失、路由规则跨行拖拽错乱、`MTUPreference` 空输入崩溃、STUN 测速异常遮罩不消失等问题。
 
 ---
 
@@ -69,21 +75,11 @@
 
 ## 构建说明 / Build
 
-「设置 → 内核更新」对照三个内核的已安装版本、上游正式版本和本仓库正式版的依赖版本。检测到更新的兼容 APK 后，可按设备架构下载安装。三个内核随 APK 一起更新。
-
-「设置 → 界面与动效 → 怀旧界面」可切换原版的实色顶栏、平面设置列表和 Material 控件，当前功能仍在同一套页面中。
-
-普通 VPN 配置在新安装时默认启用 Meta 自动分流。应用自定义路由优先，其余流量使用 Mihomo 匹配局域网和中国大陆的域名及 IP，再选择直连或当前节点。手动分应用代理和 Meta 自动分流互斥，已有手动列表可继续使用。内置 [MetaCubeX 官方 MRS 初始规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)，VPN 连接时每天通过当前节点检查并更新规则。下载或解析失败时继续使用上次成功的规则。
-
-「设置 → 路由设置 → Meta 分流诊断」显示最近一次自动分流命中的规则、直连或代理结果，以及上次成功更新规则的时间。VPN 当前会话的连接记录保存在服务内存中。
-
-普通 VPN 使用 sing-box 管理隧道，Xray 在第一个需要它的连接发起时才启动。屏幕关闭后，支持空闲清理的出站和 DNS 连接池会释放闲置连接；开启流量统计时每 30 秒或按更长的原设间隔采集一次，关闭统计时等屏幕点亮再刷新。到期的 Meta 规则下载在屏幕点亮后补跑。
-
 ### GitHub 发布构建
 
-GitHub 发布变体使用历史安装包名 `moe.nb4a.debug`、固定证书和关闭调试的构建类型。版本号来自 `nb4a.properties`。构建时通过 `NEKOBOX_SIGNING_STORE`、`NEKOBOX_SIGNING_STORE_PASSWORD`、`NEKOBOX_SIGNING_KEY_ALIAS`、`NEKOBOX_SIGNING_KEY_PASSWORD` 指定私有签名文件与对应凭据，再运行 `:app:assembleOssDistribution`。GitHub Actions 读取 `APK_SIGNING_STORE_BASE64` 和对应的三个签名凭据 secrets。
+GitHub 发布变体使用历史安装包名 `moe.nb4a.debug`、固定证书和关闭调试的构建类型（支持从旧版直接覆盖升级）。版本号来自 `nb4a.properties`。构建时通过 `NEKOBOX_SIGNING_STORE`、`NEKOBOX_SIGNING_STORE_PASSWORD`、`NEKOBOX_SIGNING_KEY_ALIAS`、`NEKOBOX_SIGNING_KEY_PASSWORD` 指定签名文件与凭据，再运行 `:app:assembleOssDistribution`。GitHub Actions 读取 `APK_SIGNING_STORE_BASE64` 和对应的三个签名凭据 secrets。
 
-发布脚本核验四个 ABI、签名、包名、调试标记和递增的 `versionCode`，生成包含 APK SHA-256 的清单。正式发布使用 Release Build 工作流的 `publish` 开关。
+发布脚本 `buildScript/verify_github_apks.py` 自动核验四个 ABI、签名、包名、非调试标记与递增的 `versionCode`，并生成包含 APK SHA-256 的 `release-manifest.json`。
 
 构建环境：Go 1.27.4、JDK 17、Android SDK 35、Build Tools 35.0.1、NDK r28b。配置好 `ANDROID_HOME` 与 `ANDROID_NDK_HOME` 后：
 

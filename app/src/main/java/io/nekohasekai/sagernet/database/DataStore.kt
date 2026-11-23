@@ -147,26 +147,31 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var ipv6Mode by configurationStore.stringToInt(Key.IPV6_MODE) { IPv6Mode.DISABLE }
 
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
-    var appRoutingMode: AppRoutingMode
-        get() = AppRoutingMode.restore(
-            configurationStore.getString(Key.APP_ROUTING_MODE),
-            configurationStore.getBoolean(Key.PROXY_APPS)
+    var metaAutoRouting: Boolean
+        get() = resolveMetaAutoRouting(
+            saved = configurationStore.getBoolean(Key.META_AUTO_ROUTING),
+            legacyMode = configurationStore.getString(Key.APP_ROUTING_MODE)
         )
         set(value) {
-            val previous = appRoutingMode
-            if (value == previous) return
-            configurationStore.putString(Key.APP_ROUTING_MODE, value.name)
-            if (previous.isAutomatic != value.isAutomatic) {
-                io.nekohasekai.sagernet.utils.AutomaticAppRules.schedule(value.isAutomatic)
-            }
+            configurationStore.putBoolean(Key.META_AUTO_ROUTING, value)
         }
     var proxyApps: Boolean
-        get() = appRoutingMode.isPerApp
+        get() = resolveProxyApps(
+            saved = configurationStore.getBoolean(Key.PROXY_APPS),
+            legacyMode = configurationStore.getString(Key.APP_ROUTING_MODE)
+        )
         set(value) {
-            if (value == proxyApps) return
-            appRoutingMode = if (value) AppRoutingMode.MANUAL else AppRoutingMode.OFF
+            configurationStore.putBoolean(Key.PROXY_APPS, value)
         }
-    var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
+    var proxyAppsInitialized by configurationStore.boolean(Key.PROXY_APPS_INITIALIZED)
+    var bypass: Boolean
+        get() = resolveBypassMode(
+            saved = configurationStore.getBoolean(Key.BYPASS_MODE),
+            legacyMode = configurationStore.getString(Key.APP_ROUTING_MODE)
+        )
+        set(value) {
+            configurationStore.putBoolean(Key.BYPASS_MODE, value)
+        }
     var individual by configurationStore.string(Key.INDIVIDUAL)
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
 
@@ -280,5 +285,29 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var rulesFirstCreate by profileCacheStore.boolean("rulesFirstCreate")
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
+    }
+}
+
+internal fun resolveMetaAutoRouting(saved: Boolean?, legacyMode: String?): Boolean {
+    if (saved != null) return saved
+    return when (legacyMode) {
+        "OFF" -> false
+        else -> true
+    }
+}
+
+internal fun resolveProxyApps(saved: Boolean?, legacyMode: String?): Boolean {
+    if (saved != null) return saved
+    return when (legacyMode) {
+        "OFF" -> false
+        else -> true
+    }
+}
+
+internal fun resolveBypassMode(saved: Boolean?, legacyMode: String?): Boolean {
+    if (saved != null) return saved
+    return when (legacyMode) {
+        "AUTO_PROXY" -> false
+        else -> true
     }
 }

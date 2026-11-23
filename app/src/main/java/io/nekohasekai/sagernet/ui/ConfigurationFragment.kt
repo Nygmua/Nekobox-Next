@@ -1699,6 +1699,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 } else if (proxyEntity.status == 1) {
                     val latencyColor = requireContext().getColour(
                         when {
+                            classic -> R.color.material_green_500
                             proxyEntity.ping < 180 -> R.color.material_green_500
                             proxyEntity.ping < 450 -> R.color.material_amber_500
                             else -> R.color.material_orange_500

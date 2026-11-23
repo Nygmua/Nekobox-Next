@@ -3,7 +3,6 @@ package io.nekohasekai.sagernet.ui
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Outline
@@ -19,7 +18,6 @@ import android.view.ViewOutlineProvider
 import android.widget.Filter
 import android.widget.Filterable
 import androidx.annotation.UiThread
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.util.contains
 import androidx.core.util.set
@@ -30,19 +28,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
-import io.nekohasekai.sagernet.Action
-import io.nekohasekai.sagernet.database.AppRoutingMode
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutAppsBinding
 import io.nekohasekai.sagernet.databinding.LayoutAppsItemBinding
 import io.nekohasekai.sagernet.ktx.crossFadeFrom
-import io.nekohasekai.sagernet.ktx.broadcastReceiver
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
@@ -55,7 +50,7 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassChip
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
-import io.nekohasekai.sagernet.utils.AutomaticAppRules
+import io.nekohasekai.sagernet.utils.DefaultAppRouting
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.ListListener
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +58,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 import kotlin.coroutines.coroutineContext
 
 class AppManagerActivity : ThemedActivity() {
@@ -97,23 +90,25 @@ class AppManagerActivity : ThemedActivity() {
         private var lastSelected: Boolean? = null
 
         init {
-            val iconRadius = LiquidGlass.dp(binding.root.context, 10f)
-            binding.itemicon.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, v.width, v.height, iconRadius)
+            if (!LiquidGlass.isClassic()) {
+                val iconRadius = LiquidGlass.dp(binding.root.context, 10f)
+                binding.itemicon.outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, iconRadius)
+                    }
                 }
+                binding.itemicon.clipToOutline = true
+                binding.content.bindLiquidLeftIcon(binding.itemicon)
+                binding.content.attachJellyTouch(
+                    squashX = 0.94f,
+                    squashY = 0.90f,
+                    popVelocityX = 2.9f,
+                    popVelocityY = 3.5f,
+                    tiltDegrees = 1.8f,
+                    cornerRadiusDp = 20f,
+                    leftIcon = binding.itemicon
+                )
             }
-            binding.itemicon.clipToOutline = true
-            binding.content.bindLiquidLeftIcon(binding.itemicon)
-            binding.content.attachJellyTouch(
-                squashX = 0.94f,
-                squashY = 0.90f,
-                popVelocityX = 2.9f,
-                popVelocityY = 3.5f,
-                tiltDegrees = 1.8f,
-                cornerRadiusDp = 20f,
-                leftIcon = binding.itemicon
-            )
             binding.root.setOnClickListener(this)
         }
 
@@ -137,13 +132,10 @@ class AppManagerActivity : ThemedActivity() {
         }
 
         override fun onClick(v: View?) {
-            if (DataStore.appRoutingMode.isAutomatic) {
-                Snackbar.make(binding.root, R.string.app_rules_managed, Snackbar.LENGTH_SHORT).show()
-                return
-            }
             val enabling = !isProxiedApp(item)
             if (!enabling) proxiedUids.delete(item.uid) else proxiedUids[item.uid] = true
             binding.itemicon.playIconSpring(1.05f, if (enabling) 1f else -1f)
+            DataStore.proxyAppsInitialized = true
             DataStore.individual = apps.filter { isProxiedApp(it) }
                 .joinToString("\n") { it.packageName }
             updateSelectedSubtitle()
@@ -213,10 +205,7 @@ class AppManagerActivity : ThemedActivity() {
     private lateinit var binding: LayoutAppsBinding
     private val proxiedUids = SparseBooleanArray()
     private var loader: Job? = null
-    private var ruleRefresh: Job? = null
-    private var updatingModeControls = false
     private var packageChanges: BroadcastReceiver? = null
-    private val rulesChanged = broadcastReceiver { _, _ -> loadApps() }
     private var apps = emptyList<ProxiedApp>()
     private val appsAdapter = AppsAdapter()
 
@@ -238,21 +227,17 @@ class AppManagerActivity : ThemedActivity() {
         loader = lifecycleScope.launch {
             loading.crossFadeFrom(binding.list)
             val adapter = binding.list.adapter as AppsAdapter
-            val mode = DataStore.appRoutingMode
-            val (loaded, selected, updatedAt) = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 val list = adapter.reload()
-                if (mode.isAutomatic) {
-                    Triple(list, AutomaticAppRules.selectedPackages(mode).joinToString("\n"), AutomaticAppRules.lastUpdatedAt(mode))
-                } else {
-                    Triple(list, DataStore.individual, 0L)
+                if (DataStore.bypass) {
+                    DefaultAppRouting.ensureDefaultBypassInitialized()
                 }
+                list
             }
-            initProxiedUids(selected)
+            initProxiedUids(DataStore.individual)
             apps = loaded.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
             updateSelectedSubtitle()
-            binding.appRuleStatus.isVisible = mode.isAutomatic
-            binding.appRuleStatus.text = if (updatedAt == 0L) getString(R.string.app_rules_builtin)
-            else getString(R.string.app_rules_updated_at, DateFormat.getDateTimeInstance().format(Date(updatedAt)))
+            updateModeHint()
             adapter.filter.filter(binding.search.text?.toString() ?: "")
             if (apps.isEmpty()) {
                 binding.list.visibility = View.GONE
@@ -298,27 +283,41 @@ class AppManagerActivity : ThemedActivity() {
             binding.search.setText("")
         }
 
-        refreshModeControls()
+        fun refreshModeChips() {
+            binding.appProxyModeDisable.applyLiquidGlassChip(binding.appProxyModeDisable.isChecked)
+            binding.appProxyModeOn.applyLiquidGlassChip(binding.appProxyModeOn.isChecked)
+            binding.appProxyModeBypass.applyLiquidGlassChip(binding.appProxyModeBypass.isChecked)
+        }
+
+        binding.bypassGroup.check(if (DataStore.bypass) R.id.appProxyModeBypass else R.id.appProxyModeOn)
+        refreshModeChips()
+        updateModeHint()
         binding.bypassGroup.setOnCheckedChangeListener { _, checkedId ->
-            if (updatingModeControls) return@setOnCheckedChangeListener
+            refreshModeChips()
             when (checkedId) {
                 R.id.appProxyModeDisable -> {
                     DataStore.proxyApps = false
                     finish()
                 }
 
-                R.id.appProxyModeOn, R.id.appProxyModeBypass -> {
-                    val bypass = checkedId == R.id.appProxyModeBypass
-                    if (DataStore.appRoutingMode.isAutomatic) {
-                        changeSelectionMode(if (bypass) AppRoutingMode.AUTO_BYPASS else AppRoutingMode.AUTO_PROXY)
-                    } else {
-                        DataStore.bypass = bypass
-                        refreshModeControls()
-                    }
+                R.id.appProxyModeOn -> {
+                    DataStore.bypass = false
+                    updateSelectedSubtitle()
+                    updateModeHint()
+                }
+
+                R.id.appProxyModeBypass -> {
+                    DataStore.bypass = true
+                    updateSelectedSubtitle()
+                    updateModeHint()
                 }
             }
         }
-        binding.autoSelectProxyApps.setOnClickListener { showAppRuleOptions() }
+        binding.autoSelectProxyApps.applyLiquidGlassChip(false)
+        binding.autoSelectProxyApps.setOnClickListener {
+            it.playJellyPop(0.85f)
+            selectProxyApp()
+        }
 
         binding.list.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
         binding.list.itemAnimator = DefaultItemAnimator()
@@ -345,96 +344,25 @@ class AppManagerActivity : ThemedActivity() {
         updateSelectedSubtitle()
         instance = this
         packageChanges = listenForPackageChanges(false) { loadApps() }
-        ContextCompat.registerReceiver(this, rulesChanged, IntentFilter(Action.APP_RULES_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         loadApps()
-        if (DataStore.appRoutingMode.isAutomatic) {
-            ruleRefresh = lifecycleScope.launch { AutomaticAppRules.refresh() }
-        }
     }
 
-    private fun isBypassSelection(): Boolean = when (DataStore.appRoutingMode) {
-        AppRoutingMode.AUTO_BYPASS -> true
-        AppRoutingMode.AUTO_PROXY -> false
-        else -> DataStore.bypass
-    }
-
-    private fun refreshModeControls() {
-        val mode = DataStore.appRoutingMode
-        updatingModeControls = true
-        try {
-            binding.bypassGroup.check(if (isBypassSelection()) R.id.appProxyModeBypass else R.id.appProxyModeOn)
-        } finally {
-            updatingModeControls = false
-        }
-        binding.appProxyModeDisable.applyLiquidGlassChip(binding.appProxyModeDisable.isChecked)
-        binding.appProxyModeOn.applyLiquidGlassChip(binding.appProxyModeOn.isChecked)
-        binding.appProxyModeBypass.applyLiquidGlassChip(binding.appProxyModeBypass.isChecked)
-        binding.autoSelectProxyApps.applyLiquidGlassChip(mode.isAutomatic)
-        binding.autoSelectProxyApps.setText(
-            when (mode) {
-                AppRoutingMode.AUTO_PROXY -> R.string.app_rules_auto_proxy
-                AppRoutingMode.AUTO_BYPASS -> R.string.app_rules_auto_bypass
-                else -> R.string.app_rules_auto_select
-            }
+    private fun updateModeHint() {
+        binding.appRuleStatus.isVisible = true
+        binding.appRuleStatus.setText(
+            if (DataStore.bypass) R.string.app_proxy_hint_bypass
+            else R.string.app_proxy_hint_proxy
         )
-        invalidateOptionsMenu()
-    }
-
-    private fun changeSelectionMode(mode: AppRoutingMode) {
-        val changed = mode != DataStore.appRoutingMode
-        DataStore.appRoutingMode = mode
-        refreshModeControls()
-        loadApps()
-        if (changed && mode.isAutomatic && DataStore.serviceState.canStop) SagerNet.reloadService()
-    }
-
-    private fun showAppRuleOptions() {
-        val options = arrayOf(
-            getString(R.string.app_rules_auto_proxy),
-            getString(R.string.app_rules_auto_bypass),
-            getString(R.string.app_rules_manual_preset),
-            getString(R.string.app_rules_manual),
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.app_rules_auto_select)
-            .setItems(options) { _, choice ->
-                when (choice) {
-                    0 -> changeSelectionMode(AppRoutingMode.AUTO_PROXY)
-                    1 -> changeSelectionMode(AppRoutingMode.AUTO_BYPASS)
-                    2 -> applyRulePreset()
-                    3 -> changeSelectionMode(AppRoutingMode.MANUAL)
-                }
-            }
-            .setNeutralButton(R.string.app_rules_refresh) { _, _ ->
-                if (ruleRefresh?.isActive != true) ruleRefresh = lifecycleScope.launch {
-                    Snackbar.make(binding.root, R.string.app_rules_refreshing, Snackbar.LENGTH_SHORT).show()
-                    val success = AutomaticAppRules.refresh(force = true)
-                    loadApps()
-                    Snackbar.make(
-                        binding.root,
-                        if (success) R.string.app_rules_refresh_success else R.string.app_rules_refresh_failure,
-                        Snackbar.LENGTH_LONG
-                    ).show()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .showLiquid()
-    }
-
-    private fun applyRulePreset() {
-        val bypass = isBypassSelection()
-        val sourceMode = if (bypass) AppRoutingMode.AUTO_BYPASS else AppRoutingMode.AUTO_PROXY
-        lifecycleScope.launch {
-            val selected = withContext(Dispatchers.IO) { AutomaticAppRules.selectedPackages(sourceMode) }
-            DataStore.bypass = bypass
-            DataStore.individual = selected.sorted().joinToString("\n")
-            changeSelectionMode(AppRoutingMode.MANUAL)
-        }
     }
 
     private fun updateSelectedSubtitle() {
-        val count = proxiedUids.size()
-        supportActionBar?.subtitle = if (count > 0) getString(R.string.selected_apps_count, count) else null
+        val checkedCount = apps.count { isProxiedApp(it) }
+        val totalCount = apps.size
+        supportActionBar?.subtitle = when {
+            totalCount == 0 -> null
+            DataStore.bypass -> getString(R.string.app_proxy_subtitle_bypass, checkedCount, (totalCount - checkedCount).coerceAtLeast(0))
+            else -> getString(R.string.app_proxy_subtitle_proxy, checkedCount)
+        }
     }
 
     private var sysApps = true
@@ -442,14 +370,6 @@ class AppManagerActivity : ThemedActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.per_app_proxy_menu, menu)
         return true
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val editable = !DataStore.appRoutingMode.isAutomatic
-        menu.findItem(R.id.action_invert_selections).isEnabled = editable
-        menu.findItem(R.id.action_clear_selections).isEnabled = editable
-        menu.findItem(R.id.action_import_clipboard).isEnabled = editable
-        return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -464,6 +384,7 @@ class AppManagerActivity : ThemedActivity() {
                             proxiedUids[app.uid] = true
                         }
                     }
+                    DataStore.proxyAppsInitialized = true
                     DataStore.individual = apps.filter { isProxiedApp(it) }
                         .joinToString("\n") { it.packageName }
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
@@ -472,13 +393,13 @@ class AppManagerActivity : ThemedActivity() {
                         appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
                     }
                 }
-
                 return true
             }
 
             R.id.action_clear_selections -> {
                 runOnDefaultDispatcher {
                     proxiedUids.clear()
+                    DataStore.proxyAppsInitialized = true
                     DataStore.individual = ""
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
                     onMainDispatcher {
@@ -486,13 +407,12 @@ class AppManagerActivity : ThemedActivity() {
                         appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
                     }
                 }
+                return true
             }
 
             R.id.action_export_clipboard -> {
                 val success =
-                    SagerNet.trySetPrimaryClip(
-                        "${isBypassSelection()}\n" + apps.filter { isProxiedApp(it) }.joinToString("\n") { it.packageName }
-                    )
+                    SagerNet.trySetPrimaryClip("${DataStore.bypass}\n${DataStore.individual}")
                 Snackbar.make(
                     binding.list,
                     if (success) R.string.action_export_msg else R.string.action_export_err,
@@ -507,17 +427,18 @@ class AppManagerActivity : ThemedActivity() {
                 if (!proxiedAppString.isNullOrEmpty()) {
                     val i = proxiedAppString.indexOf('\n')
                     try {
-                        val (enabled, apps) = if (i < 0) {
+                        val (enabled, importedApps) = if (i < 0) {
                             proxiedAppString to ""
                         } else proxiedAppString.substring(
                             0, i
                         ) to proxiedAppString.substring(i + 1)
                         binding.bypassGroup.check(if (enabled.toBoolean()) R.id.appProxyModeBypass else R.id.appProxyModeOn)
-                        DataStore.individual = apps
+                        DataStore.proxyAppsInitialized = true
+                        DataStore.individual = importedApps
                         Snackbar.make(
                             binding.list, R.string.action_import_msg, Snackbar.LENGTH_LONG
                         ).show()
-                        initProxiedUids(apps)
+                        initProxiedUids(importedApps)
                         updateSelectedSubtitle()
                         appsAdapter.notifyItemRangeChanged(0, appsAdapter.itemCount, SWITCH)
                         return true
@@ -530,6 +451,28 @@ class AppManagerActivity : ThemedActivity() {
         return super.onOptionsItemSelected(item)
     }
 
+    private fun selectProxyApp() {
+        val bypass = DataStore.bypass
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.confirm)
+            .setMessage(if (bypass) R.string.auto_select_bypass_china_message else R.string.auto_select_proxy_apps_message)
+            .setPositiveButton(R.string.yes) { _, _ ->
+                lifecycleScope.launch {
+                    val selected = withContext(Dispatchers.IO) {
+                        DefaultAppRouting.autoSelectPackages(bypass)
+                    }
+                    DataStore.proxyAppsInitialized = true
+                    DataStore.individual = selected.sorted().joinToString("\n")
+                    initProxiedUids(DataStore.individual)
+                    apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
+                    updateSelectedSubtitle()
+                    appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .showLiquid()
+    }
+
     override fun supportNavigateUpTo(upIntent: Intent) =
         super.supportNavigateUpTo(upIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
 
@@ -540,7 +483,6 @@ class AppManagerActivity : ThemedActivity() {
     override fun onDestroy() {
         instance = null
         packageChanges?.let { unregisterReceiver(it) }
-        unregisterReceiver(rulesChanged)
         loader?.cancel()
         super.onDestroy()
     }
