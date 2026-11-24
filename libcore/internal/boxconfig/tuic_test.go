@@ -45,10 +45,10 @@ func TestTUICV5Transports(t *testing.T) {
 	port := socket.LocalAddr().(*net.UDPAddr).Port
 	socket.Close()
 	startBox(t, object{
-		"log": object{"level": "debug"},
+		"log": object{"disabled": true},
 		"inbounds": []object{{
 			"type": "tuic", "listen": "127.0.0.1", "listen_port": port,
-			"congestion_control": "new_reno", "zero_rtt_handshake": false, "heartbeat": "250ms",
+			"congestion_control": "new_reno", "zero_rtt_handshake": true, "heartbeat": "250ms",
 			"users": []object{{"uuid": id, "password": "fixture"}},
 			"tls": object{
 				"enabled":     true,
@@ -64,7 +64,7 @@ func TestTUICV5Transports(t *testing.T) {
 			outbound := object{
 				"type": "tuic", "server": "127.0.0.1", "server_port": port,
 				"uuid": id, "password": "fixture", "congestion_control": "new_reno",
-				"zero_rtt_handshake": false, "heartbeat": "250ms",
+				"zero_rtt_handshake": true, "heartbeat": "250ms",
 				"initial_packet_size": 1280, "disable_path_mtu_discovery": true,
 				"tls": object{
 					"enabled": true, "server_name": "example.com",
@@ -76,12 +76,11 @@ func TestTUICV5Transports(t *testing.T) {
 			} else {
 				outbound["udp_relay_mode"] = mode
 			}
-			instance := startBox(t, object{"log": object{"level": "debug"}, "outbounds": []object{outbound}})
+			instance := startBox(t, object{"log": object{"disabled": true}, "outbounds": []object{outbound}})
 			dialer := instance.Outbound().Default()
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			httpTransport := httpServer.Client().Transport.(*http.Transport).Clone()
-			httpTransport.DisableKeepAlives = true
 			httpTransport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 				return dialer.DialContext(ctx, network, M.ParseSocksaddr(addr))
 			}
