@@ -205,11 +205,32 @@ internal object AppUpdater {
     internal fun parseManifest(raw: String): ReleaseManifest? = runCatching {
         val json = JSONObject(raw)
         val assets = mutableListOf<ManifestAsset>()
+        // Official verify_github_apks.py schema: "apks": { "<abi>": { "name", "size", "sha256" } }
+        val apksObj = json.optJSONObject("apks")
+        if (apksObj != null) {
+            val keys = apksObj.keys()
+            while (keys.hasNext()) {
+                val abi = keys.next().trim()
+                val item = apksObj.optJSONObject(abi) ?: continue
+                val file = item.optString("name").ifBlank { item.optString("file") }.trim()
+                if (file.isEmpty()) continue
+                val sha = item.optString("sha256").trim().takeIf { sha256Pattern.matches(it) }?.lowercase()
+                assets.add(
+                    ManifestAsset(
+                        abi = abi,
+                        file = file,
+                        sha256 = sha,
+                        size = item.optLong("size", 0L),
+                    )
+                )
+            }
+        }
+        // Fallback array schema: "assets": [ { "abi", "file"/"name", "size", "sha256" } ]
         val array = json.optJSONArray("assets")
         if (array != null) {
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
-                val file = item.optString("file").trim()
+                val file = item.optString("file").ifBlank { item.optString("name") }.trim()
                 val abi = item.optString("abi").trim()
                 if (file.isEmpty()) continue
                 val sha = item.optString("sha256").trim().takeIf { sha256Pattern.matches(it) }?.lowercase()

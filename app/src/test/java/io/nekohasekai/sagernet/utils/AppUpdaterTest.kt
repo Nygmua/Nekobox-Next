@@ -19,14 +19,13 @@ class AppUpdaterTest {
               "version_code": 280,
               "package": "moe.nb4a.debug",
               "signer_sha256": "1ceb5edeb82dd3e7517bf2b1da696f96110f23e66ade410200c76b5389ef82c2",
-              "assets": [
-                {
-                  "abi": "arm64-v8a",
-                  "file": "Nekobox-Next-1.5.2-arm64-v8a.apk",
+              "apks": {
+                "arm64-v8a": {
+                  "name": "NekoBox-1.5.2-arm64-v8a.apk",
                   "size": 58123456,
                   "sha256": "$sha"
                 }
-              ]
+              }
             }
         """.trimIndent()
         val manifest = AppUpdater.parseManifest(manifestRaw)
@@ -45,14 +44,14 @@ class AppUpdaterTest {
               "prerelease": false,
               "assets": [
                 {
-                  "name": "Nekobox-Next-1.5.2-arm64-v8a.apk",
-                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/Nekobox-Next-1.5.2-arm64-v8a.apk",
+                  "name": "NekoBox-1.5.2-arm64-v8a.apk",
+                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
                   "size": 58123456,
                   "state": "uploaded"
                 },
                 {
-                  "name": "Nekobox-Next-1.5.2-armeabi-v7a.apk",
-                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/Nekobox-Next-1.5.2-armeabi-v7a.apk",
+                  "name": "NekoBox-1.5.2-armeabi-v7a.apk",
+                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-armeabi-v7a.apk",
                   "size": 54123456,
                   "state": "uploaded"
                 }
@@ -73,9 +72,9 @@ class AppUpdaterTest {
         )
         assertNotNull(info)
         assertTrue(info!!.hasUpdate)
-        assertEquals("Nekobox-Next-1.5.2-arm64-v8a.apk", info.apkName)
+        assertEquals("NekoBox-1.5.2-arm64-v8a.apk", info.apkName)
         assertEquals(
-            "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/Nekobox-Next-1.5.2-arm64-v8a.apk",
+            "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
             info.apkUrl
         )
         assertEquals(sha, info.expectedSha256)
