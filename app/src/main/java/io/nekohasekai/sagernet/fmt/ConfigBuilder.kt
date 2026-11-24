@@ -43,6 +43,8 @@ import moe.matsuri.nb4a.utils.JavaUtil.gson
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONArray
+import org.json.JSONObject
 
 const val TAG_MIXED = "mixed-in"
 
@@ -62,6 +64,7 @@ const val LOCALHOST = "127.0.0.1"
 internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boolean, useFakeDns: Boolean) {
     val metaTag = "meta-auto"
     val inboundsWithMeta = if (useHttpProxy) listOf("tun-in", TAG_MIXED) else listOf("tun-in")
+    route.find_process = true
     outbounds.add(Outbound_MihomoRoutingOptions().apply {
         type = "mihomo-routing"
         tag = metaTag
@@ -102,18 +105,48 @@ internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boo
 }
 
 internal fun sanitizeFullConfigForTest(raw: String): String = runCatching {
-    val root = org.json.JSONObject(raw)
-    root.put("inbounds", org.json.JSONArray())
+    val root = JSONObject(raw)
+    root.put("inbounds", JSONArray())
     root.optJSONObject("experimental")?.let { exp ->
         exp.remove("clash_api")
         exp.remove("cache_file")
     }
     root.optJSONObject("route")?.let { route ->
         route.remove("rules")
-        route.remove("rule_set")
+        val tags = mutableSetOf<String>()
+        collectDnsRuleSetTags(root.optJSONObject("dns")?.optJSONArray("rules"), tags)
+        val ruleSets = route.remove("rule_set") as? JSONArray
+        val retained = JSONArray()
+        if (ruleSets != null) {
+            for (i in 0 until ruleSets.length()) {
+                val ruleSet = ruleSets.optJSONObject(i) ?: continue
+                if (ruleSet.optString("tag") in tags) retained.put(ruleSet)
+            }
+        }
+        if (retained.length() > 0) route.put("rule_set", retained)
     }
     root.toString()
 }.getOrDefault(raw)
+
+private fun collectDnsRuleSetTags(rules: JSONArray?, tags: MutableSet<String>) {
+    if (rules == null) return
+    for (i in 0 until rules.length()) {
+        val rule = rules.optJSONObject(i) ?: continue
+        for ((key, prefix) in listOf("rule_set" to "", "geosite" to "geosite:", "geoip" to "geoip:", "source_geoip" to "geoip:")) {
+            val references = when (val value = rule.opt(key)) {
+                is String -> listOf(value)
+                is JSONArray -> (0 until value.length()).mapNotNull { value.opt(it) as? String }
+                else -> emptyList()
+            }
+            if (prefix.isEmpty()) {
+                tags.addAll(references)
+            } else {
+                references.mapTo(tags) { prefix + it.trim().lowercase() }
+            }
+        }
+        collectDnsRuleSetTags(rule.optJSONArray("rules"), tags)
+    }
+}
 
 class ConfigBuildResult(
     var config: String,

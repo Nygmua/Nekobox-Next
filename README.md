@@ -4,9 +4,9 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
 
-**Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 新老配置全兼容模式**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
+**Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 旧版配置迁移**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
 
-> 📢 **`v1.5.2` 重要更新**：已彻底解决此前反馈的已知问题（URL Test 测速全部显示不可用、订阅拉取与 DoH 误导入异常等），并且**现已支持应用内直接下载并一键覆盖安装更新**，老版本无痛原地升级，不再需要跳转浏览器折腾安装包！
+> **`v1.5.3` 更新**新增应用 VPN 范围状态和 Meta 连接诊断，完善上游规则更新信息，并修复自定义配置测速、旧 DNS 迁移和应用内更新校验。
 
 ## 📦 下载与安装
 
@@ -21,21 +21,27 @@
 
 ## 📝 最近版本更新（Changelog）
 
-### 🚀 `v1.5.2`（最新 · 已知问题全修复 & 应用内直装更新）
-- ✅ **已全面解决近期反馈的已知问题**：彻底修复正常节点 URL Test 全部显示「不可使用」、订阅更新直连失败及误导入报错等核心问题，并正式上线**应用内直接下载与覆盖安装**。
-- ⚡ **彻底根治 URL Test 全部显示「不可使用」的深层核心 Bug**：
-  - **消除 `sing-box 1.14` `cache.db` 独占文件锁死锁**：新增独立 `NewSingBoxTestInstance` 测速构造器，测速实例彻底关闭 `PlatformLogWriter` 与 `CacheFile`，根治 VPN 运行中（`:bg` 进程持有 `bbolt` 文件锁）或并发批量测速时所有测速实例因抢锁失败而把正常节点全部标为「不可使用」的问题；
-  - **补全 Android 14+ Conscrypt APEX 根证书池**：为 `UrlTest` 透传 `sing-box` Android `CertificateStore`（并让 `libcore` 扫描 `/apex/com.android.conscrypt/cacerts`），彻底修复 Android 14/15/16 设备使用 `https://` 测速目标时因证书链校验失败导致全部节点不可用的问题；
+### 🚀 `v1.5.3`（最新正式版）
+
+- 新装默认让全部应用进入 VPN，并在首次连接时启用 Meta 自动分流。侧边栏「分应用代理」页显示上游来源、规则版本、下载更新时间和最近检查时间。启用 Meta 的 VPN 连接会自动检查上游规则。
+- 应用列表按当前范围标明「进入 VPN」或「绕过 VPN」。切换到名单模式即可手动勾选。Meta 分流诊断显示最近由 Meta 处理的连接，包含可识别的应用、命中规则、直连或代理结果。
+- 修复完整自定义配置的 URL Test，保留 DNS 规则引用的规则集。兼容的旧 DNS 配置保留逐条规则的解析策略。混用现代 DNS 规则时，无法等价迁移的策略会记入日志。
+- 应用内安装使用发布清单或 GitHub 发布资产提供的 SHA-256。缺少可用校验值或两处校验值冲突时，提供发布页入口。
+
+### 🚀 `v1.5.2`
+- ⚡ **URL Test 修复**：
+  - **消除 `sing-box 1.14` `cache.db` 独占文件锁死锁**：新增独立 `NewSingBoxTestInstance` 测速构造器，测速实例彻底关闭 `PlatformLogWriter` 与 `CacheFile`，修复 VPN 运行中（`:bg` 进程持有 `bbolt` 文件锁）或并发批量测速时所有测速实例因抢锁失败而把正常节点全部标为「不可使用」的问题；
+  - **补全 Android 14+ Conscrypt APEX 根证书池**：为 `UrlTest` 透传 `sing-box` Android `CertificateStore`（并让 `libcore` 扫描 `/apex/com.android.conscrypt/cacerts`），修复 Android 14/15/16 设备使用 `https://` 测速目标时因证书链校验失败导致全部节点不可用的问题；
   - **修复并发 Mihomo 测速 DNS 竞态 & L3 隧道目标解析**：将 `mihomobridge` 全局 `DNSRouter` 改为并发安全栈避免并发关闭误清空；为测速配置补全经由代理的远端 DNS（并保留服务器域名强制直连防回环），修复 WireGuard / AmneziaWG / MASQUE 等 L3 节点测速因本地 DNS 污染或漫游直连 DNS 不可达而失败的问题。
 - 📥 **修复订阅更新 HTTP 客户端与 DoH 链接误导入提示**：
-  - 重构 `libcore/http.go` 直连竞速引擎：在 ECH 与 HTTP/3 之外补齐标准明文 HTTPS 直连回退通道、正确透传 15s 超时上下文、释放失败的 `http3.Transport` 避免 UDP 句柄泄漏，并去重相同 HTTP 状态报错；
+  - 重构 `libcore/http.go` 直连竞速引擎：在 ECH 与 HTTP/3 之外补齐标准 HTTPS 直连通道、正确透传 15s 超时上下文、释放失败的 `http3.Transport` 避免 UDP 句柄泄漏，并去重相同 HTTP 状态报错；
   - 自动裁剪订阅链接首尾空白；识别并拦截误从剪贴板导入的 `/dns-query` DoH 地址，当订阅链接指向 DoH 服务器时（如原报 `HTTP 400 Bad Request: no 'dns' query parameter found`）给出清晰友好的中文指引。
 - 📲 **新增应用内无痛一键更新与安装（双界面适配）**：
   - 在「关于 → 检查更新（正式版 / 预览版）」与「设置 → 内核更新」中接入内置更新器：自动匹配设备 ABI 架构、优先走代理并在失败时自动回退直连、实时显示下载进度与取消按钮、下载完成后自动校验 `release-manifest.json` 的 **SHA-256** 与包名合法性，再通过 `FileProvider` 直接拉起系统安装器完成原地覆盖升级；
   - 首次使用时若未开启「允许安装未知应用」，将一键引导至系统对应开关并在返回后**自动继续安装**；应用启动时自动清理历史安装包缓存，不占用多余空间；完整适配 **Liquid Glass 3.0** 与 **怀旧界面** 及简繁中文 / 英文。
 
 ### 🚀 `v1.5.1`
-- ⚡ **彻底修复 URL Test 测速失败问题**：
+- ⚡ **重构 URL Test 测速**：
   - 重构 `libcore` 测速引擎为单次轻量 HTTP/1.1 探针（消除原双重冷握手超时、HTTPS/HTTP2 延迟溢出及重定向异常），并将活跃连接测速超时提升至 5s；
   - 用 Go 原生 `net.UnixConn.ReadMsgUnix` 重写跨进程 `protect_path` 保护通道（超时提升至 2s），根治 VPN 连接状态下并发批量测速时的 `EAGAIN` 竞态丢包；
   - 自定义完整 JSON 配置测速时自动剥离 `inbounds` / `clash_api` 避免冲突，同时修复测速成功未清理旧错误与异常中断卡死测速状态的问题。
@@ -48,7 +54,7 @@
   - 新增 **`ip.net.coffee`** 一键路由与出口 IP 检测入口，以及清晰的官方分流使用说明。
 
 ### 🔄 `v1.5.0`
-- 🔄 **新老版本全兼容模式**：彻底修复 sing-box v1.14 现代 DNS 模式（`query_type`）与旧版 DNS 规则 `strategy` 冲突，导致域名节点或自定义分流规则启动报 `Legacy 'strategy' DNS rule action option is deprecated` 的致命问题；大幅增强 `boxconfig.Normalize`，自动无感兼容 sing-box **1.8–1.13** 历史配置与 **1.14+** 现代配置（含旧版 DNS `strategy`、旧版 DNS 地址过滤、`type: "legacy"` / `dhcp://`、内联 `geosite`/`geoip`/`source_geoip`、已移除的 `dns` 出站、`direct` 目标覆写、旧入站字段及出站 `domain_strategy`）。
+- 🔄 **旧版 sing-box 配置迁移**：修复 sing-box v1.14 现代 DNS 模式（`query_type`）与旧版 DNS 规则 `strategy` 冲突，导致域名节点或自定义分流规则启动报 `Legacy 'strategy' DNS rule action option is deprecated` 的致命问题；大幅增强 `boxconfig.Normalize`，迁移常见的 sing-box **1.8–1.13** 历史配置，并支持 **1.14+** 现代配置（含旧版 DNS `strategy`、旧版 DNS 地址过滤、`type: "legacy"` / `dhcp://`、内联 `geosite`/`geoip`/`source_geoip`、已移除的 `dns` 出站、`direct` 目标覆写、旧入站字段及出站 `domain_strategy`）。
 - 🧩 **协议与节点导入兼容加固**：修复 VLESS 历史 `flow="none"` / `-udp443`、VMess `chacha20-ietf-poly1305`、Clash 多行 HTTP `Host`、原始 Base64 ECH 配置自动封装，以及 WireGuard `.conf` / Hysteria JSON 的 IPv6 `[...]` 服务器地址导入问题。
 - 🌐 **默认开启 IPv6（支持随时关闭）**：新安装默认启用「IPv6：启用」双栈路由与 IPv6 FakeDNS（`fc00::/18`），服务器域名解析与 FakeDNS 范围均随 IPv6 模式自动联动；用户可随时在「设置 → 路由设置 → IPv6」自由切换为禁用 / 启用 / 优先 / 仅使用。
 - 🎨 **怀旧界面细节修复**：修复怀旧界面顶部 `SearchView` 搜索放大镜图标及搜索文字在粉色/亮色顶栏上发黑的问题，统一跟随 `?actionBarTheme` 并适配所有主题对比度。
@@ -66,10 +72,10 @@
 
 ## 🛠️ 本项目一共改动了什么 & 各有什么作用
 
-### 1. ⚡ 三内核最新稳定版融合与新老配置全兼容
+### 1. ⚡ 三内核融合与旧版配置迁移
 | 组件 | 当前版本 | 作用说明 |
 |---|---|---|
-| 🧱 **sing-box** | `v1.14.4` ([上游](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)) | 负责 VPN TUN 接管、分流路由、FakeDNS / DNS 路由与原生高性能协议出站；内置增强版 `boxconfig.Normalize` **新老版本全兼容引擎**，自动无缝迁移 sing-box 1.8–1.13 历史配置与节点，同时原生放行 sing-box 1.14+ 现代配置。 |
+| 🧱 **sing-box** | `v1.14.4` ([上游](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)) | 负责 VPN TUN 接管、分流路由、FakeDNS / DNS 路由与原生高性能协议出站；内置增强版 `boxconfig.Normalize`，可迁移常见的 sing-box 1.8–1.13 历史配置与节点，并支持 sing-box 1.14+ 现代配置。 |
 | 🚄 **Xray-core** | `v26.11.9` ([上游](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)) | 通过 `xraybridge` 原生承接 **XHTTP、mKCP、VLESS Encryption、FinalMask、REALITY ML-DSA-65** 等 Xray 专属传输与加密能力；VLESS / VMess / Trojan / SS / SOCKS / Hysteria 2 亦可通过链接参数 `core=xray` 按需指定 Xray 执行。 |
 | 🦊 **Mihomo (Clash.Meta)** | `v1.19.34` ([上游](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34)) | 通过 `mihomobridge` 原生承接 **AmneziaWG、ShadowsocksR、TrustTunnel、Sudoku、ShadowQUIC、MASQUE、Snell、原生 Mieru**、Meta 智能分流与 Clash 生态扩展协议，无需安装额外外置插件。 |
 | 📊 **MetaCubeXD Web 面板** | `v1.276.0` ([上游](https://github.com/MetaCubeX/metacubexd/releases/tag/v1.276.0)) | 取代旧版 Yacd，提供更现代、适配手机端触控的实时连接监控、分流观测与节点切换面板；升级时自动清理旧缓存目录。 |
@@ -87,8 +93,8 @@
 
 ### 3. 🌐 默认 IPv6、Meta 智能分流与可编辑分应用代理
 - 🌐 **默认开启 IPv6（可随时在设置中关闭）**：新安装默认启用 `IPv6（启用）` 双栈路由与 IPv6 FakeDNS（`fc00::/18`），服务器解析策略自动跟随 IPv6 模式；关闭 IPv6 时 FakeDNS 自动关闭 `inet6_range` 避免返回无效 FakeIPv6。可在「设置 → 路由设置 → IPv6」随时切换 **禁用 / 启用 / 优先 / 仅使用**。
-- 🧭 **默认 Meta 核心自动分流 + 本地 DNS 分流**：新安装默认启用「Meta 自动分流」（内置 [MetaCubeX 官方 MRS 规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)），通过 `mihomo-dns` 传输层让局域网与中国大陆域名走本地 `dns-direct`（命中本地最优 CDN），海外域名走远端 DNS / FakeDNS；未命中域名列表但解析为中国大陆 IP 的流量自动回落匹配 `GEOIP,cn` 直连。连接 VPN 后每 24 小时增量检查规则更新，未变更时记录检查时间避免触发 GitHub API 限流。
-- 📱 **独立「分应用代理」侧边栏页面与路由检测**：侧边栏在「分组」和「路由」之间新增独立「分应用代理」一级页面（同步适配液态玻璃与怀旧界面），集中管理 **VPN 应用范围（全部应用 / 仅选中 / 绕过选中）**、**Meta 自动分流开关** 与 **Meta 分流诊断**，并内置 **`ip.net.coffee`** 路由/出口 IP 一键检测与分流规则指引。新安装默认让全部应用进入 VPN 由 Meta 智能分流，旧版本升级自动保留原有勾选名单与方向。
+- 🧭 **默认 Meta 核心自动分流 + 本地 DNS 分流**：新安装默认启用「Meta 自动分流」（内置 [MetaCubeX 官方 MRS 规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)），通过 `mihomo-dns` 传输层让局域网与中国大陆域名走本地 `dns-direct`（命中本地最优 CDN），海外域名走远端 DNS / FakeDNS；未命中域名列表但解析为中国大陆 IP 的流量自动回落匹配 `GEOIP,cn` 直连。启动使用随包规则或最近一次有效缓存。连接 VPN 并启用 Meta 时，通常每 24 小时检查一次上游版本。
+- 📱 **分应用代理与诊断**：新安装默认让全部应用进入 VPN 由 Meta 分流，升级时读取现有设置。可在侧边栏查看应用的 VPN 范围，切换名单模式后手动选择。应用进入 VPN 后先匹配自定义路由规则，其余流量由启用的 Meta 按目的地址分流。在「Meta 分流诊断」可查看由 Meta 处理的近期连接。出口 IP 检测反映打开检测页的浏览器连接。
 - 🔄 **内核更新检查 & 性能优化**：支持在「设置 → 内核更新」对照 sing-box / Xray / Mihomo 已安装版本、上游最新版本与本仓库正式版（连接代理时自动经代理拉取并支持直连回退）；流量统计采用批量二进制 `QueryTrafficStats` 降低 JNI 开销，Xray 内核仅在首次需要时按需懒加载。
 
 ### 4. ✨ 双界面体系（Liquid Glass 3.0 液态玻璃 & 1:1 怀旧界面）

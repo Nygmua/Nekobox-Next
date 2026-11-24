@@ -95,8 +95,12 @@ func TestMihomoRuleRefreshKeepsLastValidCache(t *testing.T) {
 	refresh := func(current string) (*routingPolicy, error) {
 		return updateRuleCache(context.Background(), server.Client(), path, server.URL+"/ref", server.URL+"/", current)
 	}
-	if _, err := refresh(""); err != nil {
+	updatedPolicy, err := refresh("")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if updatedPolicy == nil || updatedPolicy.updatedAt.IsZero() {
+		t.Fatal("download did not record the update time")
 	}
 	if policy, err := refresh(revision); err != nil || policy != nil || ruleRequests.Load() != int32(len(ruleFiles)) {
 		t.Fatalf("unchanged revision downloaded rule files again: policy=%v, requests=%d, err=%v", policy, ruleRequests.Load(), err)
@@ -115,7 +119,7 @@ func TestMihomoRuleRefreshKeepsLastValidCache(t *testing.T) {
 	}
 	if cached, err := readRuleCache(path); err != nil {
 		t.Fatal(err)
-	} else if cached.revision != revision || cached.updatedAt.IsZero() {
+	} else if cached.revision != revision || !cached.updatedAt.Equal(updatedPolicy.updatedAt) || cached.checkedAt.Before(cached.updatedAt) {
 		t.Fatal("the cache did not retain its rule identity and update time")
 	}
 
@@ -125,7 +129,7 @@ func TestMihomoRuleRefreshKeepsLastValidCache(t *testing.T) {
 	if policy, err := updateRuleCache(context.Background(), server.Client(), freshPath, server.URL+"/ref", server.URL+"/", revision); err != nil || policy != nil {
 		t.Fatalf("unexpected fresh unchanged refresh: policy=%v, err=%v", policy, err)
 	}
-	if cached, err := readRuleCache(freshPath); err != nil || cached.revision != revision || cached.updatedAt.IsZero() {
+	if cached, err := readRuleCache(freshPath); err != nil || cached.revision != revision || !cached.updatedAt.IsZero() || cached.checkedAt.IsZero() {
 		t.Fatalf("unchanged revision did not persist bundled cache timestamp: cached=%v, err=%v", cached, err)
 	}
 }
@@ -226,25 +230,36 @@ func TestMihomoRoutingOutbound(t *testing.T) {
 	testCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	address := M.ParseSocksaddr(strings.TrimPrefix(loopback.URL, "http://"))
-	conn, err := dialer.DialContext(testCtx, "tcp", address)
+	appContext := adapter.WithContext(testCtx, &adapter.InboundContext{
+		ProcessInfo: &adapter.ConnectionOwner{UserId: 10042},
+	})
+	conn, err := dialer.DialContext(appContext, "tcp", address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	conn.Close()
-	if foreign, err := dialer.DialContext(testCtx, "tcp", M.ParseSocksaddr("github.com:443")); err == nil {
+	if foreign, err := dialer.DialContext(appContext, "tcp", M.ParseSocksaddr("github.com:443")); err == nil {
 		foreign.Close()
 		t.Fatal("foreign domain did not use the block fixture as proxy")
 	}
 	var status struct {
-		Revision string
-		Decision routingDecision
+		Source    string
+		Revision  string
+		Decisions []routingDecision
 	}
 	if err := json.Unmarshal([]byte(RoutingStatus(instance.Outbound())), &status); err != nil {
 		t.Fatal(err)
 	}
-	if status.Revision == "" || status.Decision.Destination != "github.com" ||
-		status.Decision.Rule != "GEOSITE,geolocation-!cn" || status.Decision.Direct {
+	if status.Source != ruleSource || status.Revision == "" || len(status.Decisions) != 2 {
 		t.Fatalf("unexpected routing status: %+v", status)
+	}
+	proxyAttempt, direct := status.Decisions[0], status.Decisions[1]
+	if proxyAttempt.UID != 10042 || proxyAttempt.Destination != "github.com" ||
+		proxyAttempt.Rule != "GEOSITE,geolocation-!cn" || proxyAttempt.Direct || proxyAttempt.Succeeded {
+		t.Fatalf("unexpected proxy attempt: %+v", proxyAttempt)
+	}
+	if direct.UID != 10042 || !direct.Direct || !direct.Succeeded {
+		t.Fatalf("unexpected direct connection: %+v", direct)
 	}
 	echo, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
@@ -273,5 +288,18 @@ func TestMihomoRoutingOutbound(t *testing.T) {
 	n, _, err := packets.ReadFrom(payload[:])
 	if err != nil || string(payload[:n]) != "meta" {
 		t.Fatalf("UDP reply through the direct route: %q, %v", payload[:n], err)
+	}
+}
+
+func TestRecentMihomoDecisionsKeepDistinctAppsAndBoundHistory(t *testing.T) {
+	var route routingOutbound
+	for uid := int32(10000); uid < 10020; uid++ {
+		decision := routingDecision{UID: uid, Destination: "example.org", Rule: "MATCH"}
+		route.recordDecision(decision, true)
+		route.recordDecision(decision, true)
+	}
+	history := route.recentDecisions()
+	if len(history) != recentDecisionLimit || history[0].UID != 10019 || history[len(history)-1].UID != 10008 {
+		t.Fatalf("unexpected recent decisions: %+v", history)
 	}
 }

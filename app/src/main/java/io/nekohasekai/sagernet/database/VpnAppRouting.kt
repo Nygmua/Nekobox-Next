@@ -2,7 +2,15 @@ package io.nekohasekai.sagernet.database
 
 import org.json.JSONObject
 
-internal enum class VpnAppScope { ALL, INCLUDE, BYPASS }
+internal enum class VpnAppScope {
+    ALL, INCLUDE, BYPASS;
+
+    fun includesApp(selected: Boolean): Boolean = when (this) {
+        ALL -> true
+        INCLUDE -> selected
+        BYPASS -> !selected
+    }
+}
 
 internal data class VpnAppRouting(
     val scope: VpnAppScope = VpnAppScope.ALL,

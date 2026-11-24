@@ -2,6 +2,14 @@
 
     <PreferenceCategory app:title="@string/cag_app_proxy">
         <Preference
+            app:icon="@drawable/ic_baseline_info_24"
+            app:key="routingNotice"
+            app:persistent="false"
+            app:selectable="false"
+            app:singleLineTitle="false"
+            app:summary="@string/routing_notice_summary"
+            app:title="@string/routing_notice_title" />
+        <Preference
             app:icon="@drawable/ic_navigation_apps"
             app:key="vpnAppRouting"
             app:persistent="false"
@@ -12,6 +20,12 @@
             app:persistent="false"
             app:summary="@string/meta_auto_routing_summary"
             app:title="@string/meta_auto_routing" />
+        <Preference
+            app:icon="@drawable/baseline_public_24"
+            app:key="metaRules"
+            app:persistent="false"
+            app:summary="@string/meta_rules_schedule"
+            app:title="@string/meta_rules_details" />
         <Preference
             app:icon="@drawable/ic_baseline_info_24"
             app:key="metaRoutingStatus"
@@ -27,14 +41,6 @@
             app:persistent="false"
             app:summary="@string/routing_check_site_summary"
             app:title="@string/routing_check_site_title" />
-        <Preference
-            app:icon="@drawable/ic_baseline_info_24"
-            app:key="routingNotice"
-            app:persistent="false"
-            app:selectable="false"
-            app:singleLineTitle="false"
-            app:summary="@string/routing_notice_summary"
-            app:title="@string/routing_notice_title" />
     </PreferenceCategory>
 
 </PreferenceScreen>

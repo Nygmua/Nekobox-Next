@@ -3,13 +3,14 @@ package boxconfig
 
 import (
 	"fmt"
+	"log"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 )
 
-func upgradeDNS(dns object, emptyDirectTags map[string]bool) (string, []string, error) {
+func upgradeDNS(dns object, ruleSets []any, emptyDirectTags map[string]bool) (string, []string, error) {
 	delete(dns, "independent_cache")
 	fakeIP := child(dns, "fakeip")
 	delete(dns, "fakeip")
@@ -72,28 +73,18 @@ func upgradeDNS(dns object, emptyDirectTags map[string]bool) (string, []string, 
 		dns["servers"] = servers
 	}
 
-	if final, _ := dns["final"].(string); final != "" {
-		if _, oldRcode := rcodes[final]; oldRcode {
-			return "", nil, fmt.Errorf("legacy DNS response %q must be used in a DNS rule", final)
-		}
-		if strategy := strategies[final]; strategy != "" && isEmptyValue(dns["strategy"]) {
-			dns["strategy"] = strategy
-		}
+	final, _ := dns["final"].(string)
+	if _, oldRcode := rcodes[final]; final != "" && oldRcode {
+		return "", nil, fmt.Errorf("legacy DNS response %q must be used in a DNS rule", final)
 	}
-	if isEmptyValue(dns["strategy"]) {
-		for _, tag := range []string{"dns-remote", "dns-direct"} {
-			if strategy := strategies[tag]; strategy != "" {
-				dns["strategy"] = strategy
-				break
-			}
-		}
+	if final == "" && len(servers) > 0 {
+		first, _ := servers[0].(object)
+		final, _ = first["tag"].(string)
 	}
 
-	var bootstrapServer string
-	var geoRefs []string
+	upgradedRules, bootstrapServer, geoRefs := upgradeDNSRules(
+		dns, array(dns["rules"]), ruleSets, rcodes, strategies, fakeIPTags, final)
 	if dns["rules"] != nil {
-		var upgradedRules []any
-		upgradedRules, bootstrapServer, geoRefs = upgradeDNSRules(dns, array(dns["rules"]), rcodes, strategies, fakeIPTags)
 		dns["rules"] = upgradedRules
 	}
 	return bootstrapServer, geoRefs, nil
@@ -182,14 +173,11 @@ func upgradeDNSServer(server object, address string, fakeIP object, emptyDirectT
 	return nil
 }
 
-func upgradeDNSRules(dns object, rules []any, rcodes, strategies map[string]string, fakeIPTags map[string]bool) ([]any, string, []string) {
+func upgradeDNSRules(dns object, rules, ruleSets []any, rcodes, strategies map[string]string, fakeIPTags map[string]bool, final string) ([]any, string, []string) {
 	var bootstrapServer string
 	var geoRefs []string
 
-	// Pass 1: clean outbound:"any" bootstrap rules, rcodes, legacy geo fields,
-	// and migrate per-rule / legacy-server strategy without emitting deprecated
-	// DNS rule `strategy` (which sing-box 1.14 rejects whenever any rule uses
-	// modern matchers such as `query_type`).
+	// Normalize actions before deciding whether this rule list can keep legacy strategies.
 	var pass1 []any
 	for _, item := range rules {
 		rule, ok := item.(object)
@@ -217,56 +205,94 @@ func upgradeDNSRules(dns object, rules []any, rcodes, strategies map[string]stri
 			continue
 		}
 
-		ruleStrategy, _ := rule["strategy"].(string)
-		delete(rule, "strategy")
-		if ruleStrategy == "" && server != "" && !fakeIPTags[server] {
-			ruleStrategy = strategies[server]
-		}
-
 		action, _ := rule["action"].(string)
-		if (action == "" || action == "route") && ruleStrategy != "" {
-			if isEmptyValue(dns["strategy"]) && (ruleStrategy == "prefer_ipv4" || ruleStrategy == "prefer_ipv6") {
-				dns["strategy"] = ruleStrategy
-			}
-			globalStrategy, _ := dns["strategy"].(string)
-			switch ruleStrategy {
-			case "ipv4_only":
-				if globalStrategy != "ipv4_only" {
-					if guard := buildQueryTypeBlockRule(rule, "AAAA"); guard != nil {
-						pass1 = append(pass1, guard)
-					}
-				}
-			case "ipv6_only":
-				if globalStrategy != "ipv6_only" {
-					if guard := buildQueryTypeBlockRule(rule, "A"); guard != nil {
-						pass1 = append(pass1, guard)
-					}
-				}
+		if action == "" || action == "route" || action == "evaluate" {
+			if strategy := strategies[server]; strategy != "" && !fakeIPTags[server] && isEmptyValue(rule["strategy"]) {
+				rule["strategy"] = strategy
 			}
 		}
-
 		pass1 = append(pass1, rule)
 	}
 
-	// Pass 2: if modern DNS mode is active (e.g. any rule uses query_type,
-	// ip_version, match_response, evaluate, respond, race), migrate legacy DNS
-	// address-filter rules (ip_cidr, ip_is_private, ip_accept_any, geoip:*,
-	// rule_set_ip_cidr_accept_empty) to sing-box 1.14 evaluate + match_response
-	// rules so old and new rules coexist without initialization errors.
-	if !dnsRulesUseModernMode(pass1) {
+	modernSets, opaqueSets := dnsRuleSetModes(pass1, ruleSets)
+	modern := dnsRulesUseModernMode(pass1) || modernSets
+	keepScoped := !modern && !opaqueSets
+	restoreDefaultDNSStrategy(dns, pass1, final, strategies[final], fakeIPTags, keepScoped)
+	if keepScoped {
 		return pass1, bootstrapServer, geoRefs
 	}
+
+	// Modern DNS rules cannot set lookup preferences per rule. Translate strict
+	// address-family restrictions when the match can run before a DNS response.
+	globalStrategy, _ := dns["strategy"].(string)
 	var pass2 []any
-	for _, item := range pass1 {
+	for index, item := range pass1 {
 		rule, ok := item.(object)
 		if !ok {
 			pass2 = append(pass2, item)
 			continue
 		}
-		migrated := migrateLegacyDNSAddressFilterRule(dns, rule, fakeIPTags)
-		pass2 = append(pass2, migrated...)
+		strategy, _ := rule["strategy"].(string)
+		delete(rule, "strategy")
+		if strategy != "" && strategy != "as_is" && strategy != globalStrategy {
+			if guard, preserved := scopedDNSStrategyGuard(rule, strategy, modern); preserved {
+				if guard != nil {
+					pass2 = append(pass2, guard)
+				}
+			} else {
+				log.Printf("DNS compatibility: dns.rules[%d] strategy %q cannot be preserved for this rule; check the DNS strategy in your configuration", index, strategy)
+			}
+		}
+		if modern {
+			pass2 = append(pass2, migrateLegacyDNSAddressFilterRule(dns, rule, fakeIPTags)...)
+		} else {
+			pass2 = append(pass2, rule)
+		}
 	}
 	return pass2, bootstrapServer, geoRefs
+}
+
+func restoreDefaultDNSStrategy(dns object, rules []any, final, strategy string, fakeIPTags map[string]bool, keepScoped bool) {
+	if !isEmptyValue(dns["strategy"]) || strategy == "" || strategy == "as_is" {
+		return
+	}
+	for _, item := range rules {
+		rule, _ := item.(object)
+		server, _ := rule["server"].(string)
+		if server == "" || server == final || fakeIPTags[server] {
+			continue
+		}
+		scoped, _ := rule["strategy"].(string)
+		if scoped == strategy || (keepScoped && scoped != "" && scoped != "as_is") {
+			continue
+		}
+		log.Printf("DNS compatibility: default server %q uses strategy %q; applying it globally would change other DNS rules", final, strategy)
+		return
+	}
+	dns["strategy"] = strategy
+}
+
+func scopedDNSStrategyGuard(rule object, strategy string, modern bool) (object, bool) {
+	action, _ := rule["action"].(string)
+	if !modern || (action != "" && action != "route") {
+		return nil, false
+	}
+	var blockedType string
+	switch strategy {
+	case "ipv4_only":
+		blockedType = "AAAA"
+	case "ipv6_only":
+		blockedType = "A"
+	default:
+		return nil, false
+	}
+	if types := dnsQueryTypes(rule["query_type"]); len(types) > 0 && !boolValue(rule["invert"]) {
+		if !containsQueryType(types, blockedType) {
+			return nil, true
+		}
+	}
+	guard := buildQueryTypeBlockRule(rule, blockedType)
+	return guard, guard != nil
 }
 
 func isOutboundAnyBootstrapRule(rule object) (string, bool) {
@@ -312,13 +338,6 @@ func buildQueryTypeBlockRule(rule object, blockedType string) object {
 	if ruleHasLegacyAddressFilter(rule) {
 		return nil
 	}
-	// If the rule already limits query_type and does not match blockedType, no
-	// guard rule is necessary.
-	if existingQTypes := stringsArray(rule["query_type"]); len(existingQTypes) > 0 {
-		if !containsQueryType(existingQTypes, blockedType) {
-			return nil
-		}
-	}
 	matchPart := cloneDNSMatchFields(rule)
 	if len(matchPart) == 0 {
 		return nil
@@ -341,6 +360,15 @@ func buildQueryTypeBlockRule(rule object, blockedType string) object {
 	matchPart["action"] = "predefined"
 	matchPart["rcode"] = "NOERROR"
 	return matchPart
+}
+
+func dnsQueryTypes(value any) []any {
+	switch value.(type) {
+	case float64, int:
+		return []any{value}
+	default:
+		return stringsArray(value)
+	}
 }
 
 func containsQueryType(items []any, target string) bool {
@@ -412,6 +440,37 @@ func dnsRulesUseModernMode(rules []any) bool {
 	return false
 }
 
+// File and remote rule sets may acquire query types outside this configuration.
+func dnsRuleSetModes(rules, definitions []any) (modern, opaque bool) {
+	sets := make(map[string]object)
+	for _, item := range definitions {
+		if definition, ok := item.(object); ok {
+			if tag, ok := definition["tag"].(string); ok {
+				sets[tag] = definition
+			}
+		}
+	}
+	var visit func([]any)
+	visit = func(rules []any) {
+		for _, item := range rules {
+			rule, _ := item.(object)
+			for _, ref := range stringsArray(rule["rule_set"]) {
+				tag, _ := ref.(string)
+				if definition := sets[tag]; definition != nil {
+					if definition["type"] == "inline" || (definition["type"] == nil && definition["rules"] != nil) {
+						modern = modern || dnsRulesUseModernMode(array(definition["rules"]))
+					} else {
+						opaque = true
+					}
+				}
+			}
+			visit(array(rule["rules"]))
+		}
+	}
+	visit(rules)
+	return
+}
+
 func dnsRuleTreeUsesModernMode(rule object) bool {
 	action, _ := rule["action"].(string)
 	if action == "evaluate" || action == "respond" {
@@ -427,7 +486,7 @@ func dnsRuleTreeUsesModernMode(rule object) bool {
 		len(stringsArray(rule["response_ns"])) > 0 || len(stringsArray(rule["response_extra"])) > 0 {
 		return true
 	}
-	if len(stringsArray(rule["query_type"])) > 0 {
+	if len(dnsQueryTypes(rule["query_type"])) > 0 {
 		return true
 	}
 	if v, ok := rule["ip_version"].(float64); ok && v > 0 {

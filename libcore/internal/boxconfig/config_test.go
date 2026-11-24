@@ -317,3 +317,78 @@ func TestModernSingBox114Passthrough(t *testing.T) {
 	}`
 	assertBuildsSingBox(t, modern, "")
 }
+
+func TestLegacyDNSStrategiesStayScoped(t *testing.T) {
+	base := `{
+		"dns": {
+			"servers": [{"tag": "dns-direct", "address": "127.0.0.1", "strategy": "prefer_ipv4"},
+				{"tag": "default", "address": "local"}],
+			"final": "default",
+			"rules": [
+				{"domain": "first.example", "server": "dns-direct"},
+				{"domain": "second.example", "server": "default", "strategy": "prefer_ipv6"}
+			]
+		},
+		"outbounds": [{"type": "direct", "tag": "direct"}]
+	}`
+	options, parsed := assertBuildsSingBox(t, base, "")
+	dns := parsed["dns"].(object)
+	rules := dns["rules"].([]any)
+	if dns["strategy"] != nil || rules[0].(object)["strategy"] != "prefer_ipv4" ||
+		rules[1].(object)["strategy"] != "prefer_ipv6" {
+		t.Fatalf("legacy DNS strategies were changed: %v", dns)
+	}
+	instance, err := box.New(box.Options{Context: testBoxContext(context.Background()), Options: options})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer instance.Close()
+	if err := instance.Start(); err != nil {
+		t.Fatalf("legacy DNS rules failed to start: %v", err)
+	}
+}
+
+func TestModernDNSRulesDoNotPromoteLegacyStrategies(t *testing.T) {
+	raw := `{
+		"dns": {
+			"servers": [{"tag": "default", "type": "local"}],
+			"rules": [
+				{"domain": "first.example", "server": "default", "strategy": "prefer_ipv6"},
+				{"query_type": ["A", "AAAA"], "domain": "second.example", "server": "default", "strategy": "ipv4_only"}
+			]
+		},
+		"outbounds": [{"type": "direct", "tag": "direct"}]
+	}`
+	_, parsed := assertBuildsSingBox(t, raw, "")
+	dns := parsed["dns"].(object)
+	rules := dns["rules"].([]any)
+	if dns["strategy"] != nil || len(rules) != 3 || rules[0].(object)["strategy"] != nil || rules[2].(object)["strategy"] != nil {
+		t.Fatalf("legacy DNS strategies leaked into modern rules: %v", dns)
+	}
+	guard := rules[1].(object)
+	if guard["domain"] != "second.example" || guard["action"] != "predefined" ||
+		len(array(guard["query_type"])) != 1 || array(guard["query_type"])[0] != "AAAA" {
+		t.Fatalf("strict address-family policy was not limited to its matching rule: %v", guard)
+	}
+}
+
+func TestDNSRuleSetWithQueryTypeUsesModernStrategyMigration(t *testing.T) {
+	raw := `{
+		"dns": {
+			"servers": [{"tag": "default", "type": "local"}],
+			"rules": [
+				{"domain": "first.example", "server": "default", "strategy": "prefer_ipv6"},
+				{"rule_set": "address-queries", "server": "default"}
+			]
+		},
+		"route": {"rule_set": [
+			{"type": "inline", "tag": "address-queries", "rules": [{"query_type": ["AAAA"]}]}
+		]},
+		"outbounds": [{"type": "direct", "tag": "direct"}]
+	}`
+	_, parsed := assertBuildsSingBox(t, raw, "")
+	dns := parsed["dns"].(object)
+	if dns["strategy"] != nil || dns["rules"].([]any)[0].(object)["strategy"] != nil {
+		t.Fatalf("inline rule set was not considered during strategy migration: %v", dns)
+	}
+}

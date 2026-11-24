@@ -73,6 +73,17 @@ class SettingsCompatibilityTest {
         assertEquals(VpnAppFilter(VpnAppScope.INCLUDE, setOf(own, "app.one")), include.androidFilter(own, false) { installed })
         assertEquals(VpnAppFilter(VpnAppScope.BYPASS, setOf("app.one")), bypass.androidFilter(own, false) { installed })
         assertEquals(VpnAppFilter(VpnAppScope.INCLUDE, setOf(own, "app.two")), bypass.androidFilter(own, true) { installed })
+        for (settings in listOf(all, include, bypass, include.withSelection(emptySet()))) {
+            val filter = settings.androidFilter(own, false) { installed }
+            val selectedUids = settings.selected.mapNotNull(installed::get).toSet()
+            val androidUids = filter.packages.mapNotNull(installed::get).toSet()
+            for (uid in listOf(10002, 10003)) {
+                assertEquals(
+                    filter.scope.includesApp(uid in androidUids),
+                    settings.scope.includesApp(uid in selectedUids),
+                )
+            }
+        }
     }
 
     @Test
@@ -91,6 +102,39 @@ class SettingsCompatibilityTest {
         assertFalse(Rule_DefaultOptions().apply { network = listOf("udp") }.checkEmpty())
         assertFalse(Rule_DefaultOptions().apply { protocol = listOf("dns") }.checkEmpty())
         assertFalse(Rule_DefaultOptions().apply { source_port = listOf(123) }.checkEmpty())
+    }
+
+    @Test
+    fun fullConfigSpeedTestKeepsRuleSetsUsedByDns() {
+        val config = JSONObject(
+            """
+            {
+              "inbounds": [{"type": "tun"}],
+              "experimental": {"clash_api": {}, "cache_file": {"enabled": true}},
+              "dns": {"rules": [{
+                "type": "logical", "mode": "and", "server": "local",
+                "rules": [{"rule_set": "private-dns"}, {"rule_set": ["dns-query"]}, {"geosite": ["cn"]}]
+              }]},
+              "route": {
+                "rule_set": [
+                  {"tag": "private-dns", "type": "inline", "rules": [{"domain_suffix": "example"}]},
+                  {"tag": "dns-query", "type": "inline", "rules": [{"query_type": "A"}]},
+                  {"tag": "geosite:cn", "type": "inline", "rules": [{"domain_suffix": "example.cn"}]},
+                  {"tag": "unrelated", "type": "remote", "url": "https://example.org/unused.srs"}
+                ],
+                "rules": [{"outbound": "direct"}]
+              }
+            }
+            """.trimIndent()
+        )
+        val speedTest = JSONObject(sanitizeFullConfigForTest(config.toString()))
+        assertEquals(0, speedTest.getJSONArray("inbounds").length())
+        assertEquals(0, speedTest.getJSONObject("experimental").length())
+        assertFalse(speedTest.getJSONObject("route").has("rules"))
+        assertEquals(config.getJSONObject("dns").toString(), speedTest.getJSONObject("dns").toString())
+        val retained = speedTest.getJSONObject("route").getJSONArray("rule_set")
+        assertEquals(listOf("private-dns", "dns-query", "geosite:cn"),
+            (0 until retained.length()).map { retained.getJSONObject(it).getString("tag") })
     }
 
     @Test
@@ -113,6 +157,7 @@ class SettingsCompatibilityTest {
             assertEquals("chosen-node", dispatch.proxy)
             assertEquals(TAG_BYPASS, dispatch.direct)
             assertEquals(custom, options.route.rules.first())
+            assertTrue(options.route.find_process)
             val meta = options.route.rules.last() as Rule_DefaultOptions
             assertEquals(inbounds, meta.inbound)
             assertEquals(dispatch.tag, meta.outbound)

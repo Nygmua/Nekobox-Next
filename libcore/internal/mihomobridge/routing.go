@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"path/filepath"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 )
 
 const RoutingType = "mihomo-routing"
+const recentDecisionLimit = 12
 
 type cacheKey struct{}
 
@@ -37,14 +41,15 @@ type routingOptions struct {
 
 type routingOutbound struct {
 	outbound.Adapter
-	ctx          context.Context
-	manager      adapter.OutboundManager
-	logger       log.ContextLogger
-	options      routingOptions
-	proxy        adapter.Outbound
-	direct       adapter.Outbound
-	policy       atomic.Pointer[routingPolicy]
-	lastDecision atomic.Pointer[routingDecision]
+	ctx        context.Context
+	manager    adapter.OutboundManager
+	logger     log.ContextLogger
+	options    routingOptions
+	proxy      adapter.Outbound
+	direct     adapter.Outbound
+	policy     atomic.Pointer[routingPolicy]
+	decisionMu sync.Mutex
+	decisions  []routingDecision
 }
 
 type routingDecision struct {
@@ -52,6 +57,8 @@ type routingDecision struct {
 	Rule        string `json:"rule"`
 	Direct      bool   `json:"direct"`
 	At          int64  `json:"at"`
+	UID         int32  `json:"uid"`
+	Succeeded   bool   `json:"succeeded"`
 }
 
 func newRoutingOutbound(ctx context.Context, _ adapter.Router, logger log.ContextLogger, tag string, options routingOptions) (adapter.Outbound, error) {
@@ -101,7 +108,7 @@ func (o *routingOutbound) Start(stage adapter.StartStage, scope *adapter.Scope) 
 	return nil
 }
 
-func (o *routingOutbound) outboundFor(inbound *adapter.InboundContext, dest M.Socksaddr, record bool) adapter.Outbound {
+func (o *routingOutbound) outboundFor(inbound *adapter.InboundContext, dest M.Socksaddr) (adapter.Outbound, routingDecision) {
 	policy := o.policy.Load()
 	meta := MC.Metadata{Host: dest.Fqdn, DstIP: dest.Addr.Unmap(), DstPort: dest.Port}
 	fakeIP := false
@@ -115,20 +122,81 @@ func (o *routingOutbound) outboundFor(inbound *adapter.InboundContext, dest M.So
 	if policy != nil {
 		direct, rule = policy.match(&meta, fakeIP)
 	}
-	if record {
-		destination := meta.Host
-		if destination == "" {
-			destination = dest.AddrString()
-		}
-		last := o.lastDecision.Load()
-		if last == nil || last.Destination != destination || last.Rule != rule {
-			o.lastDecision.Store(&routingDecision{destination, rule, direct, time.Now().UnixMilli()})
-		}
+	decision := routingDecision{Destination: meta.Host, Rule: rule, Direct: direct, UID: -1}
+	if decision.Destination == "" {
+		decision.Destination = dest.AddrString()
+	}
+	if inbound != nil && inbound.ProcessInfo != nil {
+		decision.UID = inbound.ProcessInfo.UserId
 	}
 	if direct {
-		return o.direct
+		return o.direct, decision
 	}
-	return o.proxy
+	return o.proxy, decision
+}
+
+func (o *routingOutbound) recordDecision(decision routingDecision, succeeded bool) {
+	decision.At = time.Now().UnixMilli()
+	decision.Succeeded = succeeded
+	o.decisionMu.Lock()
+	defer o.decisionMu.Unlock()
+
+	if count := len(o.decisions); count > 0 {
+		last := o.decisions[count-1]
+		last.At = decision.At
+		if last == decision {
+			o.decisions[count-1] = decision
+			return
+		}
+	}
+	if len(o.decisions) == recentDecisionLimit {
+		copy(o.decisions, o.decisions[1:])
+		o.decisions[len(o.decisions)-1] = decision
+		return
+	}
+	o.decisions = append(o.decisions, decision)
+}
+
+func (o *routingOutbound) recentDecisions() []routingDecision {
+	o.decisionMu.Lock()
+	defer o.decisionMu.Unlock()
+	decisions := slices.Clone(o.decisions)
+	slices.Reverse(decisions)
+	return decisions
+}
+
+func (p *routingPolicy) status(decisions []routingDecision) string {
+	status := struct {
+		Source    string            `json:"source"`
+		Revision  string            `json:"revision"`
+		UpdatedAt int64             `json:"updated_at,omitempty"`
+		CheckedAt int64             `json:"checked_at,omitempty"`
+		Decision  *routingDecision  `json:"decision,omitempty"`
+		Decisions []routingDecision `json:"decisions,omitempty"`
+	}{Source: ruleSource, Revision: p.revision, Decisions: decisions}
+	if !p.updatedAt.IsZero() {
+		status.UpdatedAt = p.updatedAt.UnixMilli()
+	}
+	if !p.checkedAt.IsZero() {
+		status.CheckedAt = p.checkedAt.UnixMilli()
+	}
+	if len(decisions) > 0 {
+		status.Decision = &decisions[0]
+	}
+	data, _ := json.Marshal(status)
+	return string(data)
+}
+
+func CachedRoutingStatus(directory string) string {
+	if directory != "" {
+		if policy, err := readRuleCache(filepath.Join(directory, ruleCacheName)); err == nil {
+			return policy.status(nil)
+		}
+	}
+	if policy, err := bundledPolicy(); err == nil {
+		return policy.status(nil)
+	}
+	return ""
 }
 
 func RoutingStatus(manager adapter.OutboundManager) string {
@@ -141,26 +209,23 @@ func RoutingStatus(manager adapter.OutboundManager) string {
 		if policy == nil {
 			continue
 		}
-		var updatedAt int64
-		if !policy.updatedAt.IsZero() {
-			updatedAt = policy.updatedAt.UnixMilli()
-		}
-		data, _ := json.Marshal(struct {
-			Revision  string           `json:"revision"`
-			UpdatedAt int64            `json:"updated_at"`
-			Decision  *routingDecision `json:"decision,omitempty"`
-		}{policy.revision, updatedAt, route.lastDecision.Load()})
-		return string(data)
+		return policy.status(route.recentDecisions())
 	}
 	return ""
 }
 
 func (o *routingOutbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
-	return o.outboundFor(adapter.ContextFrom(ctx), destination, true).DialContext(ctx, network, destination)
+	out, decision := o.outboundFor(adapter.ContextFrom(ctx), destination)
+	conn, err := out.DialContext(ctx, network, destination)
+	o.recordDecision(decision, err == nil)
+	return conn, err
 }
 
 func (o *routingOutbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
-	return o.outboundFor(adapter.ContextFrom(ctx), destination, true).ListenPacket(ctx, destination)
+	out, decision := o.outboundFor(adapter.ContextFrom(ctx), destination)
+	conn, err := out.ListenPacket(ctx, destination)
+	o.recordDecision(decision, err == nil)
+	return conn, err
 }
 
 // Count traffic under the selected node or bypass tag when the route uses the
@@ -173,14 +238,14 @@ type routingTracker struct{ adapter.ConnectionTracker }
 
 func (t routingTracker) RoutedConnection(ctx context.Context, conn net.Conn, meta adapter.InboundContext, rule adapter.Rule, next adapter.Outbound) net.Conn {
 	if route, ok := next.(*routingOutbound); ok {
-		next = route.outboundFor(&meta, meta.Destination, false)
+		next, _ = route.outboundFor(&meta, meta.Destination)
 	}
 	return t.ConnectionTracker.RoutedConnection(ctx, conn, meta, rule, next)
 }
 
 func (t routingTracker) RoutedPacketConnection(ctx context.Context, conn N.PacketConn, meta adapter.InboundContext, rule adapter.Rule, next adapter.Outbound) N.PacketConn {
 	if route, ok := next.(*routingOutbound); ok {
-		next = route.outboundFor(&meta, meta.Destination, false)
+		next, _ = route.outboundFor(&meta, meta.Destination)
 	}
 	return t.ConnectionTracker.RoutedPacketConnection(ctx, conn, meta, rule, next)
 }

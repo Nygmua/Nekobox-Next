@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync/atomic"
 	"syscall"
 
 	"github.com/matsuridayo/libneko/neko_log"
@@ -21,7 +22,9 @@ import (
 
 var boxPlatformInterfaceInstance adapter.PlatformInterface = &boxPlatformInterfaceWrapper{}
 
-type boxPlatformInterfaceWrapper struct{}
+type boxPlatformInterfaceWrapper struct {
+	tunAddresses atomic.Pointer[[]netip.Addr]
+}
 
 func (*boxPlatformInterfaceWrapper) Initialize(adapter.NetworkManager) error     { return nil }
 func (*boxPlatformInterfaceWrapper) UsePlatformAutoDetectInterfaceControl() bool { return true }
@@ -44,7 +47,7 @@ func (*boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 
 func (*boxPlatformInterfaceWrapper) UsePlatformInterface() bool { return true }
 
-func (*boxPlatformInterfaceWrapper) OpenInterface(options *tun.Options, platformOptions option.TunPlatformOptions) (tun.Tun, error) {
+func (p *boxPlatformInterfaceWrapper) OpenInterface(options *tun.Options, platformOptions option.TunPlatformOptions) (tun.Tun, error) {
 	if len(options.IncludeUID) > 0 || len(options.ExcludeUID) > 0 || len(options.IncludeAndroidUser) > 0 {
 		return nil, errors.New("Android VPN app selection uses the app's VPN settings")
 	}
@@ -63,6 +66,14 @@ func (*boxPlatformInterfaceWrapper) OpenInterface(options *tun.Options, platform
 		unix.Close(duplicate)
 		return nil, err
 	}
+	addresses := make([]netip.Addr, 0, len(options.Inet4Address)+len(options.Inet6Address))
+	for _, prefix := range options.Inet4Address {
+		addresses = append(addresses, prefix.Addr())
+	}
+	for _, prefix := range options.Inet6Address {
+		addresses = append(addresses, prefix.Addr())
+	}
+	p.tunAddresses.Store(&addresses)
 	return device, nil
 }
 
@@ -132,7 +143,12 @@ func (*boxPlatformInterfaceWrapper) SendNotification(*adapter.Notification) erro
 func (*boxPlatformInterfaceWrapper) CancelNotification(string, int32) error {
 	return errors.ErrUnsupported
 }
-func (*boxPlatformInterfaceWrapper) MyInterfaceAddress() []netip.Addr  { return nil }
+func (p *boxPlatformInterfaceWrapper) MyInterfaceAddress() []netip.Addr {
+	if addresses := p.tunAddresses.Load(); addresses != nil {
+		return *addresses
+	}
+	return nil
+}
 func (*boxPlatformInterfaceWrapper) UsePlatformNeighborResolver() bool { return false }
 func (*boxPlatformInterfaceWrapper) StartNeighborMonitor(adapter.NeighborUpdateListener) error {
 	return errors.ErrUnsupported

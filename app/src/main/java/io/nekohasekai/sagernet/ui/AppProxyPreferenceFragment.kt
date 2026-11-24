@@ -30,11 +30,14 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
+import io.nekohasekai.sagernet.utils.PackageCache
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import libcore.Libcore
 import org.json.JSONObject
-import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
@@ -42,6 +45,8 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
 
     companion object {
         private const val ROUTING_CHECK_URL = "https://ip.net.coffee"
+        private const val RULES_SOURCE = "MetaCubeX/meta-rules-dat"
+        private const val KEY_META_RULES = "metaRules"
         private const val KEY_META_STATUS = "metaRoutingStatus"
         private const val KEY_ROUTING_CHECK = "routingCheckSite"
         private const val KEY_ROUTING_NOTICE = "routingNotice"
@@ -54,6 +59,8 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
     private lateinit var editProxyApps: Preference
     private lateinit var metaAutoRouting: SwitchPreference
     private lateinit var metaRoutingStatus: Preference
+    private lateinit var metaRules: Preference
+    private var rulesRefresh: Job? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -75,7 +82,8 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
                 if (!classic) {
                     LiquidGlass.bindPreferenceRow(holder.itemView)
                 }
-                if (getItem(position)?.key == KEY_ROUTING_NOTICE) {
+                val key = getItem(position)?.key
+                if (key == KEY_ROUTING_NOTICE || key == KEY_META_RULES) {
                     holder.itemView.findViewById<TextView>(android.R.id.title)?.apply {
                         isSingleLine = false
                         maxLines = 2
@@ -97,6 +105,7 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
         editProxyApps = findPreference(Key.VPN_APP_ROUTING)!!
         metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
         metaRoutingStatus = findPreference(KEY_META_STATUS)!!
+        metaRules = findPreference(KEY_META_RULES)!!
 
         editProxyApps.setOnPreferenceClickListener {
             chooseApps.launch(Intent(requireContext(), AppManagerActivity::class.java))
@@ -108,13 +117,17 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
             needReload()
             false
         }
+        metaRules.setOnPreferenceClickListener {
+            openWebsite("https://github.com/$RULES_SOURCE")
+            true
+        }
         metaRoutingStatus.setOnPreferenceClickListener {
             showMetaRoutingStatus()
             true
         }
 
         findPreference<Preference>(KEY_ROUTING_CHECK)!!.setOnPreferenceClickListener {
-            openRoutingCheckSite()
+            openWebsite(ROUTING_CHECK_URL)
             true
         }
 
@@ -125,7 +138,20 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
         super.onResume()
         if (::editProxyApps.isInitialized) {
             refreshAppRouting()
+            rulesRefresh?.cancel()
+            rulesRefresh = viewLifecycleOwner.lifecycleScope.launch {
+                while (true) {
+                    val status = readMetaStatus()
+                    showMetaRules(status)
+                    delay(30_000)
+                }
+            }
         }
+    }
+
+    override fun onPause() {
+        rulesRefresh?.cancel()
+        super.onPause()
     }
 
     private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
@@ -146,53 +172,87 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
         }
     }
 
-    private fun openRoutingCheckSite() {
+    private fun openWebsite(url: String) {
         val ctx = requireContext()
         runCatching {
-            ctx.launchCustomTab(ROUTING_CHECK_URL)
+            ctx.launchCustomTab(url)
         }.onFailure {
             runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, ROUTING_CHECK_URL.toUri()))
+                startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
             }.onFailure {
-                snackbar(R.string.routing_check_open_failed).show()
+                snackbar(R.string.routing_open_failed).show()
             }
         }
     }
 
-    private fun showMetaRoutingStatus() {
+    private data class MetaStatus(val rules: JSONObject?, val active: Boolean)
+
+    private suspend fun readMetaStatus(): MetaStatus {
         val service = (activity as? MainActivity)?.connection?.service
-        val cache = File(requireContext().filesDir, "mihomo-routing-rules.json")
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (status, updatedAt) = withContext(Dispatchers.IO) {
-                val live = runCatching { JSONObject(service?.metaRoutingStatus.orEmpty()) }.getOrNull()
-                live to (live?.optLong("updated_at") ?: cache.lastModified())
+        return withContext(Dispatchers.IO) {
+            val active = runCatching { JSONObject(service?.metaRoutingStatus.orEmpty()) }.getOrNull()
+            if (active != null) {
+                MetaStatus(active, true)
+            } else {
+                MetaStatus(runCatching { JSONObject(Libcore.cachedMetaRoutingStatus()) }.getOrNull(), false)
             }
-            val date = DateFormat.getDateTimeInstance()
-            val updated = if (updatedAt > 0) date.format(Date(updatedAt))
-                else getString(R.string.meta_rules_bundled)
-            val message = buildString {
-                appendLine(getString(R.string.meta_rules_last_update, updated))
-                status?.optString("revision")?.takeIf { it.isNotBlank() }?.let {
-                    appendLine(getString(R.string.meta_rules_revision, it.take(12)))
+        }
+    }
+
+    private fun showMetaRules(status: MetaStatus) {
+        val rules = status.rules
+        val date = DateFormat.getDateTimeInstance()
+        val updated = rules?.optLong("updated_at") ?: 0L
+        val checked = rules?.optLong("checked_at") ?: 0L
+        metaRules.summary = buildString {
+            appendLine(getString(R.string.meta_rules_source, rules?.optString("source", RULES_SOURCE) ?: RULES_SOURCE))
+            rules?.optString("revision")?.takeIf(String::isNotBlank)?.let {
+                appendLine(getString(R.string.meta_rules_revision, it.take(12)))
+            }
+            appendLine(getString(R.string.meta_rules_last_update, if (updated > 0) date.format(Date(updated))
+                else getString(R.string.meta_rules_no_update)))
+            if (checked > 0) {
+                appendLine(getString(R.string.meta_rules_last_check, date.format(Date(checked))))
+            }
+            append(getString(R.string.meta_rules_schedule))
+        }
+        val summary = when {
+            DataStore.serviceMode != Key.MODE_VPN -> R.string.app_proxy_vpn_only_hint
+            !DataStore.metaAutoRouting -> R.string.app_scope_meta_off
+            status.active -> R.string.app_scope_meta_on
+            DataStore.serviceState.connected -> R.string.meta_rules_not_active
+            else -> R.string.meta_rules_on_connect
+        }
+        metaAutoRouting.setSummary(summary)
+    }
+
+    private fun showMetaRoutingStatus() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val status = readMetaStatus()
+            showMetaRules(status)
+            val entries = status.rules?.optJSONArray("decisions")
+            val matches = if (entries != null) {
+                (0 until entries.length()).mapNotNull(entries::optJSONObject)
+            } else listOfNotNull(status.rules?.optJSONObject("decision"))
+            val message = if (matches.isEmpty()) {
+                getString(R.string.meta_rules_no_match)
+            } else {
+                val names = withContext(Dispatchers.IO) {
+                    PackageCache.awaitLoadSync()
+                    matches.map { it.optInt("uid", -1) }.distinct().associateWith { uid ->
+                        PackageCache[uid]?.singleOrNull()?.let(PackageCache::loadLabel)
+                    }
                 }
-                appendLine()
-                val match = status?.optJSONObject("decision")
-                if (match == null) {
-                    append(getString(R.string.meta_rules_no_match))
-                } else {
-                    val action = getString(
-                        if (match.optBoolean("direct")) R.string.meta_rules_direct
-                        else R.string.meta_rules_proxy
-                    )
-                    append(
-                        getString(
-                            R.string.meta_rules_match,
-                            match.optString("destination"),
-                            match.optString("rule"),
-                            action,
-                            date.format(Date(match.optLong("at")))
-                        )
-                    )
+                val date = DateFormat.getDateTimeInstance()
+                matches.joinToString("\n\n", prefix = getString(R.string.meta_rules_status_summary) + "\n\n") { match ->
+                    val uid = match.optInt("uid", -1)
+                    val appName = names[uid] ?: if (uid >= 0) getString(R.string.meta_rules_app_uid, uid)
+                        else getString(R.string.meta_rules_app_unknown)
+                    val outbound = getString(if (match.optBoolean("direct")) R.string.meta_rules_direct else R.string.meta_rules_proxy)
+                    val result = if (match.optBoolean("succeeded", true)) outbound
+                        else getString(R.string.meta_rules_connection_failed, outbound)
+                    getString(R.string.meta_rules_match, appName, match.optString("destination"),
+                        match.optString("rule"), result, date.format(Date(match.optLong("at"))))
                 }
             }
             MaterialAlertDialogBuilder(requireContext())

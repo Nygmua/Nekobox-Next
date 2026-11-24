@@ -270,25 +270,34 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             try {
                 val report = withContext(Dispatchers.IO) { CoreUpdates.check() }
                 val unavailable = getString(R.string.core_updates_unavailable)
+                val releaseInfo = report.releaseInfo
                 val message = report.cores.joinToString("\n") { core ->
                     getString(R.string.core_updates_version_line, core.name,
                         core.installed ?: unavailable, core.upstream ?: unavailable,
                         core.release ?: unavailable)
                 } + "\n\n" + getString(
-                    if (report.apkUrl != null) R.string.core_updates_install_note
-                    else R.string.core_updates_no_compatible_package
+                    when {
+                        releaseInfo?.apkUrl != null && !releaseInfo.canInstallInApp ->
+                            R.string.update_checksum_unavailable
+                        report.apkUrl != null -> R.string.core_updates_install_note
+                        else -> R.string.core_updates_no_compatible_package
+                    }
                 )
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.core_updates)
                     .setMessage(message)
                     .setNegativeButton(android.R.string.cancel, null)
                     .apply {
-                        val releaseInfo = report.releaseInfo
-                        if (releaseInfo != null && !releaseInfo.apkUrl.isNullOrBlank()) {
+                        if (releaseInfo?.canInstallInApp == true) {
                             setPositiveButton(R.string.update_download_and_install) { _, _ ->
                                 updateController.startInAppDownload(releaseInfo, listView)
                             }
                             setNeutralButton(R.string.update_open_in_browser) { _, _ ->
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, releaseInfo.htmlUrl.toUri())) }
+                                    .onFailure { snackbar(R.string.core_updates_open_failed).show() }
+                            }
+                        } else if (releaseInfo != null) {
+                            setPositiveButton(R.string.update_open_in_browser) { _, _ ->
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, releaseInfo.htmlUrl.toUri())) }
                                     .onFailure { snackbar(R.string.core_updates_open_failed).show() }
                             }

@@ -104,7 +104,7 @@ func newSingBoxInstance(config string, localTransport LocalDNSTransport, forTest
 		}
 	}()
 	ctx = boxContext(ctx, localTransport)
-	service.MustRegister[adapter.PlatformInterface](ctx, boxPlatformInterfaceInstance)
+	service.MustRegister[adapter.PlatformInterface](ctx, &boxPlatformInterfaceWrapper{})
 
 	if isBgProcess && !forTest {
 		loadAssets.Do(extractAssets)
@@ -216,6 +216,10 @@ func (b *BoxInstance) MetaRoutingStatus() string {
 		return ""
 	}
 	return mihomobridge.RoutingStatus(b.Outbound())
+}
+
+func CachedMetaRoutingStatus() string {
+	return mihomobridge.CachedRoutingStatus(internalAssetsPath)
 }
 
 func (b *BoxInstance) SetAsMain() {

@@ -26,10 +26,12 @@ import (
 )
 
 const (
-	ruleRepository = "https://api.github.com/repos/MetaCubeX/meta-rules-dat/commits/meta"
-	rawRuleBase    = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/"
-	maxRuleBytes   = 2 << 20
-	maxCacheBytes  = 12 << 20
+	ruleSource        = "MetaCubeX/meta-rules-dat"
+	ruleRepository    = "https://api.github.com/repos/" + ruleSource + "/commits/meta"
+	rawRuleBase       = "https://raw.githubusercontent.com/" + ruleSource + "/"
+	ruleCacheName     = "mihomo-routing-rules.json"
+	maxRuleBytes      = 2 << 20
+	maxCacheBytes     = 12 << 20
 	updateInterval    = 24 * time.Hour
 	retryInterval     = time.Hour
 	rateLimitInterval = 6 * time.Hour
@@ -62,6 +64,7 @@ type routingPolicy struct {
 	chinaIP       ruleMatcher
 	revision      string
 	updatedAt     time.Time
+	checkedAt     time.Time
 }
 
 func (p *routingPolicy) matchDomain(host string) (direct bool, matched bool, rule string) {
@@ -134,8 +137,9 @@ func readMRS(data []byte, behavior P.RuleBehavior) (ruleMatcher, error) {
 }
 
 type ruleSnapshot struct {
-	Revision string            `json:"revision"`
-	Files    map[string][]byte `json:"files"`
+	Revision  string            `json:"revision"`
+	UpdatedAt int64             `json:"updated_at,omitempty"`
+	Files     map[string][]byte `json:"files"`
 }
 
 func (s ruleSnapshot) policy() (*routingPolicy, error) {
@@ -151,10 +155,14 @@ func (s ruleSnapshot) policy() (*routingPolicy, error) {
 		}
 		parsed[i] = matcher
 	}
-	return &routingPolicy{
+	policy := &routingPolicy{
 		privateDomain: parsed[0], outsideChina: parsed[1],
 		chinaDomain: parsed[2], chinaIP: parsed[3], revision: s.Revision,
-	}, nil
+	}
+	if s.UpdatedAt > 0 {
+		policy.updatedAt = time.UnixMilli(s.UpdatedAt)
+	}
+	return policy, nil
 }
 
 func bundledSnapshot() (ruleSnapshot, error) {
@@ -183,7 +191,7 @@ var bundledPolicy = sync.OnceValues(func() (*routingPolicy, error) {
 
 func (o *routingOutbound) cacheFile() string {
 	if dir, _ := o.ctx.Value(cacheKey{}).(string); dir != "" {
-		return filepath.Join(dir, "mihomo-routing-rules.json")
+		return filepath.Join(dir, ruleCacheName)
 	}
 	return ""
 }
@@ -203,7 +211,7 @@ func readRuleCache(path string) (*routingPolicy, error) {
 		return nil, err
 	}
 	if stat, err := file.Stat(); err == nil {
-		policy.updatedAt = stat.ModTime()
+		policy.checkedAt = stat.ModTime()
 	}
 	return policy, nil
 }
@@ -260,6 +268,7 @@ func updateRuleCache(ctx context.Context, client *http.Client, path, revisionURL
 		}
 		snapshot.Files[rule.name] = data
 	}
+	snapshot.UpdatedAt = time.Now().UnixMilli()
 	policy, err := snapshot.policy()
 	if err != nil {
 		return nil, err
@@ -267,7 +276,7 @@ func updateRuleCache(ctx context.Context, client *http.Client, path, revisionURL
 	if err = saveRuleCache(path, snapshot); err != nil {
 		return nil, err
 	}
-	policy.updatedAt = time.Now()
+	policy.checkedAt = policy.updatedAt
 	return policy, nil
 }
 
@@ -303,8 +312,8 @@ func (o *routingOutbound) refreshRules(ctx context.Context, file string) {
 	client := &http.Client{Transport: transport, Timeout: 25 * time.Second}
 	current := o.policy.Load()
 	delay := initialCheckDelay
-	if !current.updatedAt.IsZero() {
-		delay = max(min(time.Until(current.updatedAt.Add(updateInterval)), updateInterval), initialCheckDelay)
+	if !current.checkedAt.IsZero() {
+		delay = max(min(time.Until(current.checkedAt.Add(updateInterval)), updateInterval), initialCheckDelay)
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
@@ -334,7 +343,7 @@ func (o *routingOutbound) refreshRules(ctx context.Context, file string) {
 			o.logger.InfoContext(ctx, "Mihomo rule cache updated")
 		} else if current != nil {
 			refreshed := *current
-			refreshed.updatedAt = time.Now()
+			refreshed.checkedAt = time.Now()
 			current = &refreshed
 			o.policy.Store(&refreshed)
 		}

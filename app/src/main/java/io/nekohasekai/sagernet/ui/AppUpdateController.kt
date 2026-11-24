@@ -86,6 +86,10 @@ class AppUpdateController(private val fragment: Fragment) {
                 append("\n\n")
                 append(info.releaseNotes)
             }
+            if (info.apkUrl != null && !info.canInstallInApp) {
+                append("\n\n")
+                append(context.getString(R.string.update_checksum_unavailable))
+            }
         }
 
         val builder = MaterialAlertDialogBuilder(context)
@@ -93,7 +97,7 @@ class AppUpdateController(private val fragment: Fragment) {
             .setMessage(message)
             .setNegativeButton(android.R.string.cancel, null)
 
-        if (!info.apkUrl.isNullOrBlank()) {
+        if (info.canInstallInApp) {
             builder.setPositiveButton(R.string.update_download_and_install) { _, _ ->
                 startInAppDownload(info, anchor)
             }
@@ -110,7 +114,7 @@ class AppUpdateController(private val fragment: Fragment) {
 
     fun startInAppDownload(info: AppReleaseInfo, anchor: View? = null) {
         val context = fragment.context ?: return
-        if (info.apkUrl.isNullOrBlank()) {
+        if (!info.canInstallInApp) {
             openInBrowser(info.htmlUrl)
             return
         }

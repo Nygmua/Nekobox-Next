@@ -42,7 +42,10 @@ data class AppReleaseInfo(
     val expectedSha256: String?,
     val isPrerelease: Boolean,
     val hasUpdate: Boolean,
-)
+) {
+    val canInstallInApp: Boolean
+        get() = apkUrl != null && expectedSha256 != null
+}
 
 internal object AppUpdater {
 
@@ -74,6 +77,7 @@ internal object AppUpdater {
         val url: String,
         val size: Long,
         val abi: String,
+        val sha256: String?,
     )
 
     internal data class ManifestAsset(
@@ -168,10 +172,15 @@ internal object AppUpdater {
         val apkAsset = selectApkAsset(release, abis)
         val manifestAsset = apkAsset?.let { selected ->
             manifest?.assets?.firstOrNull {
-                it.file == selected.name || it.abi.equals(selected.abi, ignoreCase = true)
+                it.file == selected.name && (it.abi.isEmpty() || it.abi.equals(selected.abi, ignoreCase = true))
             }
         }
-        val expectedSha256 = manifestAsset?.sha256?.takeIf { sha256Pattern.matches(it) }?.lowercase()
+        val manifestHash = manifestAsset?.sha256
+        val assetHash = apkAsset?.sha256
+        val expectedSha256 = when {
+            manifestHash != null && assetHash != null && manifestHash != assetHash -> null
+            else -> manifestHash ?: assetHash
+        }
         val apkSize = apkAsset?.size?.takeIf { it > 0 } ?: manifestAsset?.size ?: 0L
 
         val hasUpdate = isNewerRelease(
@@ -266,7 +275,10 @@ internal object AppUpdater {
                     asset.optString("state") != "uploaded" || size <= 0
                 ) continue
                 val url = validateRepoAssetUrl(asset.optString("browser_download_url"), tag, name) ?: continue
-                return ApkAsset(name = name, url = url, size = size, abi = abi)
+                val digest = asset.optString("digest").trim()
+                val hash = digest.takeIf { it.startsWith("sha256:", ignoreCase = true) }
+                    ?.substringAfter(':')?.takeIf(sha256Pattern::matches)?.lowercase()
+                return ApkAsset(name = name, url = url, size = size, abi = abi, sha256 = hash)
             }
         }
         return null
@@ -393,6 +405,8 @@ internal object AppUpdater {
         onVerifying: () -> Unit = {},
     ): File {
         val apkUrl = info.apkUrl ?: throw IOException("No compatible APK found for this device.")
+        val expectedHash = info.expectedSha256?.takeIf(sha256Pattern::matches)
+            ?: throw IOException("APK checksum is unavailable.")
         val fileName = sanitizeFileName(info.apkName ?: "Nekobox-Next-${info.versionName}.apk")
 
         val updatesDir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
@@ -432,8 +446,7 @@ internal object AppUpdater {
 
         onVerifying()
 
-        val expectedHash = info.expectedSha256
-        if (expectedHash != null && !downloadedSha256.equals(expectedHash, ignoreCase = true)) {
+        if (!downloadedSha256.equals(expectedHash, ignoreCase = true)) {
             runCatching { partFile.delete() }
             throw IOException("APK checksum verification failed.")
         }

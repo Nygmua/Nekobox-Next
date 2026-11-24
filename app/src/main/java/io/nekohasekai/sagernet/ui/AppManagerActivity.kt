@@ -100,13 +100,22 @@ class AppManagerActivity : ThemedActivity() {
             item = app
             binding.itemicon.setImageDrawable(app.icon)
             binding.title.text = app.name
-            binding.desc.text = "${app.packageName} (${app.uid})"
             handlePayload(listOf(SWITCH))
         }
 
         fun handlePayload(payloads: List<String>) {
             if (payloads.contains(SWITCH)) {
                 val selected = isSelected(item)
+                val editing = routing.scope != VpnAppScope.ALL
+                val membership = if (routing.scope.includesApp(selected)) {
+                    R.string.app_vpn_included
+                } else {
+                    R.string.app_vpn_bypassed
+                }
+                binding.desc.maxLines = 2
+                binding.desc.text = getString(R.string.app_vpn_status, getString(membership), item.packageName, item.uid)
+                binding.root.isClickable = editing
+                binding.itemcheck.isVisible = editing
                 binding.itemcheck.isChecked = selected
                 if (lastSelected != selected) {
                     lastSelected = selected
@@ -116,6 +125,7 @@ class AppManagerActivity : ThemedActivity() {
         }
 
         override fun onClick(v: View?) {
+            if (routing.scope == VpnAppScope.ALL) return
             val enabling = !isSelected(item)
             val sameUid = apps.filter { it.uid == item.uid }.map { it.packageName }.toSet()
             val names = if (enabling) routing.selected + sameUid else routing.selected - sameUid
@@ -196,7 +206,6 @@ class AppManagerActivity : ThemedActivity() {
         loader?.cancel()
         loaded = false
         updateList()
-        if (routing.scope == VpnAppScope.ALL) return
         loader = lifecycleScope.launch {
             apps = withContext(Dispatchers.IO) {
                 PackageCache.reload()
@@ -213,11 +222,10 @@ class AppManagerActivity : ThemedActivity() {
 
     private fun updateList() {
         val editing = routing.scope != VpnAppScope.ALL
-        binding.loading.isVisible = editing && !loaded
-        binding.list.isVisible = editing && loaded && apps.isNotEmpty()
-        binding.appPlaceholder.root.isVisible = editing && loaded && apps.isEmpty()
-        binding.searchBox.isVisible = editing
-        binding.appListActions.isVisible = editing
+        binding.loading.isVisible = !loaded
+        binding.list.isVisible = loaded && apps.isNotEmpty()
+        binding.appPlaceholder.root.isVisible = loaded && apps.isEmpty()
+        binding.autoSelectProxyApps.isVisible = editing
         binding.autoSelectProxyApps.isEnabled = loaded
         if (binding.list.isVisible) {
             apps = apps.sortedWith(compareBy({ !isSelected(it) }, { it.name.toString() }))
@@ -247,13 +255,10 @@ class AppManagerActivity : ThemedActivity() {
     }
 
     private fun updateSubtitle() {
-        val selected = apps.count { isSelected(it) }
-        supportActionBar?.subtitle = when {
-            routing.scope == VpnAppScope.ALL -> getString(R.string.app_scope_all)
-            !loaded -> null
-            routing.scope == VpnAppScope.BYPASS -> getString(R.string.app_proxy_subtitle_bypass, selected, apps.size - selected)
-            else -> getString(R.string.app_proxy_subtitle_bypass, apps.size - selected, selected)
-        }
+        val included = apps.count { routing.scope.includesApp(isSelected(it)) }
+        supportActionBar?.subtitle = if (loaded) {
+            getString(R.string.app_proxy_subtitle_bypass, apps.size - included, included)
+        } else null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

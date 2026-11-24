@@ -78,6 +78,7 @@ class AppUpdaterTest {
             info.apkUrl
         )
         assertEquals(sha, info.expectedSha256)
+        assertTrue(info.canInstallInApp)
         assertEquals(58123456L, info.apkSize)
         assertTrue(info.releaseNotes.contains("Fixed URL test"))
 
@@ -93,6 +94,36 @@ class AppUpdaterTest {
             includePrerelease = false,
         )
         assertFalse(same!!.hasUpdate)
+    }
+
+    @Test
+    fun inAppInstallationNeedsAMatchingManifestOrGitHubDigest() {
+        val name = "NekoBox-1.5.2-arm64-v8a.apk"
+        val asset = JSONObject().put("name", name).put("size", 123).put("state", "uploaded")
+            .put("browser_download_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/$name")
+        val release = JSONObject().put("tag_name", "v1.5.2")
+            .put("html_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/tag/v1.5.2")
+            .put("assets", org.json.JSONArray().put(asset))
+        val hash = "b".repeat(64)
+        val manifest = AppUpdater.parseManifest(
+            """{"apks": {"arm64-v8a": {"name": "$name", "sha256": "$hash"}}}"""
+        )!!
+        fun parse(manifest: AppUpdater.ReleaseManifest? = null) = AppUpdater.parseRelease(
+            release, manifest, listOf("arm64-v8a"), "1.5.1", "", 275L, false, false
+        )!!
+
+        assertFalse(parse().canInstallInApp)
+        assertEquals(hash, parse(manifest).expectedSha256)
+        asset.put("digest", "sha256:$hash")
+        assertEquals(hash, parse().expectedSha256)
+        assertTrue(parse(manifest).canInstallInApp)
+
+        asset.put("digest", "sha256:${"c".repeat(64)}")
+        assertFalse(parse(manifest).canInstallInApp)
+        asset.put("digest", "sha512:$hash")
+        assertFalse(parse().canInstallInApp)
+        val wrongFile = manifest.copy(assets = manifest.assets.map { it.copy(file = "old-$name") })
+        assertFalse(parse(wrongFile).canInstallInApp)
     }
 
     @Test

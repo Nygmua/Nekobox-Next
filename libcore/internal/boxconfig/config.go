@@ -45,7 +45,7 @@ func Normalize(content, assetsDir string) (string, error) {
 	var geoRefs []string
 	if dns != nil {
 		var dnsGeoRefs []string
-		bootstrapDNS, dnsGeoRefs, err = upgradeDNS(dns, outMeta.emptyDirectTags)
+		bootstrapDNS, dnsGeoRefs, err = upgradeDNS(dns, array(route["rule_set"]), outMeta.emptyDirectTags)
 		if err != nil {
 			return "", err
 		}
