@@ -64,7 +64,7 @@ func TestTUICV5Transports(t *testing.T) {
 			outbound := object{
 				"type": "tuic", "server": "127.0.0.1", "server_port": port,
 				"uuid": id, "password": "fixture", "congestion_control": "new_reno",
-				"zero_rtt_handshake": true, "heartbeat": "250ms",
+				"zero_rtt_handshake": false, "heartbeat": "250ms",
 				"initial_packet_size": 1280, "disable_path_mtu_discovery": true,
 				"tls": object{
 					"enabled": true, "server_name": "example.com",
