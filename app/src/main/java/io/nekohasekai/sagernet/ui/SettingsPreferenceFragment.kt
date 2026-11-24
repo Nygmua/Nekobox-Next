@@ -1,9 +1,7 @@
 package io.nekohasekai.sagernet.ui
 
 import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
-import android.app.Activity
 import android.content.Intent
-import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -18,7 +16,6 @@ import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
 import android.graphics.Color
@@ -30,20 +27,9 @@ import io.nekohasekai.sagernet.utils.CoreUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import moe.matsuri.nb4a.ui.*
 
 class SettingsPreferenceFragment : LiquidPreferenceFragment() {
-
-    private val chooseApps = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) needReload()
-    }
-    private lateinit var metaAutoRouting: SwitchPreference
-    private lateinit var metaRoutingStatus: Preference
-    private lateinit var editProxyApps: Preference
 
     private lateinit var globalCustomConfig: EditConfigPreference
 
@@ -146,7 +132,6 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
         if (Build.VERSION.SDK_INT < 28) {
             metedNetwork.remove()
         }
-        bindAppRouting()
         findPreference<Preference>(Key.CORE_UPDATES)!!.setOnPreferenceClickListener {
             checkCoreUpdates(it)
             true
@@ -162,9 +147,8 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             true
         }
 
-        serviceMode.setOnPreferenceChangeListener { _, value ->
+        serviceMode.setOnPreferenceChangeListener { _, _ ->
             if (DataStore.serviceState.started) SagerNet.stopService()
-            refreshAppRouting(value == Key.MODE_VPN)
             true
         }
 
@@ -265,9 +249,6 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     override fun onResume() {
         super.onResume()
 
-        if (::editProxyApps.isInitialized) {
-            refreshAppRouting()
-        }
         if (::globalCustomConfig.isInitialized) {
             globalCustomConfig.notifyChanged()
         }
@@ -276,77 +257,6 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             connectionTestConcurrentMenu.value = current.toString()
             connectionTestConcurrentMenu.summary =
                 getString(R.string.connection_test_concurrent_summary, current)
-        }
-    }
-
-    private fun bindAppRouting() {
-        metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
-        metaRoutingStatus = findPreference("metaRoutingStatus")!!
-        editProxyApps = findPreference(Key.VPN_APP_ROUTING)!!
-        metaAutoRouting.setOnPreferenceChangeListener { _, value ->
-            DataStore.metaAutoRouting = value as Boolean
-            refreshAppRouting()
-            needReload()
-            false
-        }
-        metaRoutingStatus.setOnPreferenceClickListener {
-            showMetaRoutingStatus()
-            true
-        }
-        editProxyApps.setOnPreferenceClickListener {
-            chooseApps.launch(Intent(requireContext(), AppManagerActivity::class.java))
-            true
-        }
-        refreshAppRouting()
-    }
-
-    private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
-        val routing = DataStore.vpnAppRouting
-        val metaEnabled = DataStore.metaAutoRouting
-        metaAutoRouting.isChecked = metaEnabled
-        editProxyApps.isEnabled = vpn
-        metaAutoRouting.isEnabled = vpn
-        metaRoutingStatus.isVisible = vpn && metaEnabled
-        editProxyApps.summary = when (routing.scope) {
-            VpnAppScope.ALL -> getString(R.string.app_scope_all_hint)
-            VpnAppScope.BYPASS -> getString(R.string.edit_proxy_apps_summary_bypass, routing.selected.size)
-            VpnAppScope.INCLUDE -> getString(R.string.edit_proxy_apps_summary_proxy, routing.selected.size)
-        }
-    }
-
-    private fun showMetaRoutingStatus() {
-        val service = (activity as? MainActivity)?.connection?.service
-        val cache = File(requireContext().filesDir, "mihomo-routing-rules.json")
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (status, updatedAt) = withContext(Dispatchers.IO) {
-                val live = runCatching { JSONObject(service?.metaRoutingStatus.orEmpty()) }.getOrNull()
-                live to (live?.optLong("updated_at") ?: cache.lastModified())
-            }
-            val date = DateFormat.getDateTimeInstance()
-            val updated = if (updatedAt > 0) date.format(Date(updatedAt))
-                else getString(R.string.meta_rules_bundled)
-            val message = buildString {
-                appendLine(getString(R.string.meta_rules_last_update, updated))
-                status?.optString("revision")?.takeIf { it.isNotBlank() }?.let {
-                    appendLine(getString(R.string.meta_rules_revision, it.take(12)))
-                }
-                appendLine()
-                val match = status?.optJSONObject("decision")
-                if (match == null) {
-                    append(getString(R.string.meta_rules_no_match))
-                } else {
-                    val action = getString(if (match.optBoolean("direct")) R.string.meta_rules_direct
-                        else R.string.meta_rules_proxy)
-                    append(getString(R.string.meta_rules_match, match.optString("destination"),
-                        match.optString("rule"), action, date.format(Date(match.optLong("at")))))
-                }
-            }
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.meta_rules_status)
-                .setMessage(message)
-                .setNeutralButton(R.string.meta_rules_refresh_view) { _, _ -> showMetaRoutingStatus() }
-                .setPositiveButton(android.R.string.ok, null)
-                .showLiquid(listView)
         }
     }
 

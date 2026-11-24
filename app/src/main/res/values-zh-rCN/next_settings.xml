@@ -39,4 +39,13 @@
     <string name="app_scope_all_hint">全部应用进入 VPN。</string>
     <string name="app_scope_meta_on">进入 VPN 后，先匹配自定义规则，再由 Meta 按目的地址分流。</string>
     <string name="app_scope_meta_off">进入 VPN 后，按自定义规则路由，默认走当前节点。</string>
+    <string name="menu_app_proxy">分应用代理</string>
+    <string name="cag_app_proxy">分应用代理与智能分流</string>
+    <string name="cag_routing_check">路由检测与说明</string>
+    <string name="app_proxy_vpn_only_hint">仅在 VPN 服务模式下生效，请在设置中将服务模式切换为 VPN 后使用。</string>
+    <string name="routing_check_site_title">路由与出口 IP 检测（ip.net.coffee）</string>
+    <string name="routing_check_site_summary">点击访问 ip.net.coffee，快速检查国内外分流与当前出口 IP 是否正常。</string>
+    <string name="routing_check_open_failed">无法打开 ip.net.coffee</string>
+    <string name="routing_notice_title">分流与路由规则说明</string>
+    <string name="routing_notice_summary">如果您在使用过程中发现部分应用或网站的分流规则未按预期生效，可在「分应用代理」中手动勾选或排除对应应用；如需对特定网站单独配置分流规则，请前往侧边栏「路由」页面自行添加对应的网站域名或地址。</string>
 </resources>

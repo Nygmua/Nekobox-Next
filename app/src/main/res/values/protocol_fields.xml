@@ -76,6 +76,7 @@
     <string name="protocol_sudoku_http_mask_host">HTTP mask Host / SNI</string>
     <string name="protocol_sudoku_path_root">HTTP mask path prefix</string>
     <string name="protocol_sudoku_multiplex">Session multiplex</string>
+    <string name="protocol_masque_network">MASQUE transport mode</string>
     <string name="protocol_masque_ip">Local IPv4 address</string>
     <string name="protocol_masque_ipv6">Local IPv6 address</string>
     <string name="protocol_masque_uri">MASQUE endpoint URI</string>

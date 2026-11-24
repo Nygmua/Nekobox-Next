@@ -77,6 +77,11 @@ func normalizeMapping(raw map[string]any, defaultName string) (map[string]any, e
 		return nil, fmt.Errorf("unsupported Mihomo proxy type %q", proxyType)
 	}
 	mapping["type"] = proxyType
+	if proxyType == "masque" {
+		if err := normalizeMasqueMapping(mapping); err != nil {
+			return nil, err
+		}
+	}
 	if name, _ := mapping["name"].(string); strings.TrimSpace(name) == "" {
 		if defaultName == "" {
 			defaultName = "mihomo"
@@ -128,6 +133,7 @@ type mihomoOutbound struct {
 	outbound.Adapter
 	proxy     C.Proxy
 	dnsRouter adapter.DNSRouter
+	dnsHolder *dnsRouterHolder
 	closeOnce sync.Once
 }
 
@@ -145,12 +151,17 @@ func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		return nil, err
 	}
 	dnsRouter := service.FromContext[adapter.DNSRouter](ctx)
-	setActiveDNSRouter(dnsRouter)
+	dnsHolder := setActiveDNSRouter(dnsRouter)
 	proxy, err := mihomoadapter.ParseProxy(
 		mapping,
-		mihomoadapter.WithDialerForAPI(&singBoxDialer{ip: ipDialer, domain: domainDialer}),
+		mihomoadapter.WithDialerForAPI(&singBoxDialer{
+			ip:        ipDialer,
+			domain:    domainDialer,
+			dnsRouter: dnsRouter,
+		}),
 	)
 	if err != nil {
+		clearActiveDNSRouter(dnsHolder)
 		return nil, fmt.Errorf("create Mihomo outbound: %w", err)
 	}
 	networks := []string{N.NetworkTCP}
@@ -161,12 +172,13 @@ func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		Adapter:   outbound.NewAdapterWithDialerOptions(Type, tag, networks, options.DialerOptions),
 		proxy:     proxy,
 		dnsRouter: dnsRouter,
+		dnsHolder: dnsHolder,
 	}, nil
 }
 
 func (o *mihomoOutbound) Start(stage adapter.StartStage, _ *adapter.Scope) error {
 	if stage == adapter.StartStateStart && o.dnsRouter != nil {
-		setActiveDNSRouter(o.dnsRouter)
+		o.dnsHolder = setActiveDNSRouter(o.dnsRouter)
 	}
 	return nil
 }
@@ -174,6 +186,7 @@ func (o *mihomoOutbound) Start(stage adapter.StartStage, _ *adapter.Scope) error
 func (o *mihomoOutbound) Close() error {
 	var err error
 	o.closeOnce.Do(func() {
+		clearActiveDNSRouter(o.dnsHolder)
 		if o.proxy != nil {
 			err = o.proxy.Close()
 		}

@@ -970,14 +970,19 @@ object LiquidGlass {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             view.defaultFocusHighlightEnabled = false
         }
-        view.background = RippleDrawable(
-            ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 36)),
-            createGlassDrawable(context, cornerRadiusDp = 20f, accentTintRatio = 0.045f),
-            GradientDrawable().apply {
-                cornerRadius = r
-                setColor(Color.WHITE)
-            }
-        )
+        val glassBg = createGlassDrawable(context, cornerRadiusDp = 20f, accentTintRatio = 0.045f)
+        view.background = if (view.isClickable) {
+            RippleDrawable(
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 36)),
+                glassBg,
+                GradientDrawable().apply {
+                    cornerRadius = r
+                    setColor(Color.WHITE)
+                }
+            )
+        } else {
+            glassBg
+        }
         view.setPadding(padH, padV, padH, padV)
         view.elevation = dp(context, 2f)
         view.outlineProvider = round20OutlineProvider
@@ -1016,15 +1021,19 @@ object LiquidGlass {
         view.findViewById<TextView>(android.R.id.summary)?.setTextColor(inkSecondary(context))
 
         view.bindLiquidLeftIcon(animatedIcon)
-        view.attachJellyTouch(
-            squashX = 0.94f,
-            squashY = 0.90f,
-            popVelocityX = 3.0f,
-            popVelocityY = 3.6f,
-            tiltDegrees = 2.0f,
-            cornerRadiusDp = 20f,
-            leftIcon = animatedIcon
-        )
+        if (view.isClickable) {
+            view.attachJellyTouch(
+                squashX = 0.94f,
+                squashY = 0.90f,
+                popVelocityX = 3.0f,
+                popVelocityY = 3.6f,
+                tiltDegrees = 2.0f,
+                cornerRadiusDp = 20f,
+                leftIcon = animatedIcon
+            )
+        } else {
+            view.setOnTouchListener(null)
+        }
     }
 
     /** Recursively attaches glass framing, jelly scroll & touch feedback across forms, cards, and lists. */

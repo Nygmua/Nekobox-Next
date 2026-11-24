@@ -8,17 +8,13 @@ import (
 	"io"
 	"libcore/device"
 	"libcore/internal/mihomobridge"
+	"libcore/internal/urltest"
 	"log"
-	"net"
-	"net/http"
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
-
-	"github.com/matsuridayo/libneko/protect_server"
-	"github.com/matsuridayo/libneko/speedtest"
 
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/adapter"
@@ -27,7 +23,7 @@ import (
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/group"
 	SJSON "github.com/sagernet/sing/common/json"
-	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/pause"
 	xray "github.com/xtls/xray-core/core"
@@ -269,27 +265,30 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 	if i == nil {
 		i = mainInstance.Load()
 	}
-	transport := &http.Transport{DisableKeepAlives: true}
+	var dialer N.Dialer
 	if i != nil {
-		out := i.Box.Outbound().Default()
-		transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-			return out.DialContext(ctx, network, M.ParseSocksaddr(address))
+		out, pickErr := urltest.PickOutbound(i.Box.Outbound())
+		if pickErr != nil {
+			return 0, pickErr
 		}
+		dialer = out
 	}
-	defer transport.CloseIdleConnections()
-	return speedtest.UrlTest(&http.Client{Transport: transport}, link, timeout, speedtest.UrlTestStandard_RTT)
+	return urltest.Test(dialer, link, timeout, nil)
 }
 
 var protectCloser io.Closer
 
 func goServeProtect(start bool) {
 	if protectCloser != nil {
-		protectCloser.Close()
+		_ = protectCloser.Close()
 		protectCloser = nil
 	}
 	if start {
-		protectCloser = protect_server.ServeProtect("protect_path", false, 0, func(fd int) {
-			intfBox.AutoDetectInterfaceControl(int32(fd))
+		protectCloser = serveProtect("protect_path", func(fd int) error {
+			if intfBox == nil {
+				return nil
+			}
+			return intfBox.AutoDetectInterfaceControl(int32(fd))
 		})
 	}
 }

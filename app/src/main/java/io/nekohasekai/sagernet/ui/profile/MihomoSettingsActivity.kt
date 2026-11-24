@@ -158,8 +158,20 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val password = serverCat.text("password", R.string.password, secret = true)
         val sudokuKey = serverCat.text("key", R.string.protocol_sudoku_key, secret = true)
         val snellPsk = serverCat.text("psk", R.string.protocol_snell_psk, secret = true)
-        val privateKey = serverCat.text("privateKey", R.string.ssh_private_key, secret = true)
-        val publicKey = serverCat.text("publicKey", R.string.wireguard_public_key)
+        val privateKey = serverCat.text("privateKey", R.string.ssh_private_key, secret = true).apply {
+            setOnBindEditTextListener {
+                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                it.isSingleLine = false
+                it.maxLines = 6
+            }
+        }
+        val publicKey = serverCat.text("publicKey", R.string.wireguard_public_key).apply {
+            setOnBindEditTextListener {
+                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                it.isSingleLine = false
+                it.maxLines = 6
+            }
+        }
         val awgPsk = serverCat.text("awgPsk", R.string.wireguard_psk, secret = true)
 
         val protoCat = category(R.string.protocol_advanced)
@@ -194,6 +206,11 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val multiplex = protoCat.menu("multiplex", R.string.protocol_sudoku_multiplex, MihomoProfileForm.sudokuMuxModes)
 
         // MASQUE specific
+        val masqueNetwork = protoCat.menu(
+            "masqueNetwork",
+            R.string.protocol_masque_network,
+            MihomoProfileForm.masqueNetworks
+        )
         val ip = protoCat.text("ip", R.string.protocol_masque_ip)
         val ipv6 = protoCat.text("ipv6", R.string.protocol_masque_ipv6)
         val uri = protoCat.text("uri", R.string.protocol_masque_uri)
@@ -267,8 +284,8 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             quic.isVisible = isTT
             healthCheck.isVisible = isTT
             cc.isVisible = isTT || isSQ || isMasque
-            cwnd.isVisible = isTT
-            bbrProfile.isVisible = isTT || isSQ
+            cwnd.isVisible = isTT || isMasque
+            bbrProfile.isVisible = isTT || isSQ || isMasque
             zeroRtt.isVisible = isSQ
             udpOverStream.isVisible = isSQ
             disableMtu.isVisible = isSQ
@@ -279,6 +296,7 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             ).forEach { it.isVisible = isSudoku }
 
             listOf(ip, ipv6, mtu, remoteDns, dns).forEach { it.isVisible = isMasque || isAwg }
+            masqueNetwork.isVisible = isMasque
             uri.isVisible = isMasque
 
             listOf(snellVersion, snellMode, snellObfs, snellObfsHost, reuse).forEach { it.isVisible = isSnell }

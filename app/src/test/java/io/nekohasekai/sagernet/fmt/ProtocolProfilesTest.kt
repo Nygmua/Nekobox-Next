@@ -14,6 +14,8 @@ import io.nekohasekai.sagernet.fmt.mihomo.mihomoShareLink
 import io.nekohasekai.sagernet.fmt.mihomo.parseAmneziaWgConf
 import io.nekohasekai.sagernet.fmt.mihomo.parseClashMihomoProxy
 import io.nekohasekai.sagernet.fmt.mihomo.parseMihomoShareLink
+import io.nekohasekai.sagernet.fmt.mihomo.parseSingBoxMasqueJson
+import io.nekohasekai.sagernet.fmt.mihomo.parseUsqueMasqueJson
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
 import io.nekohasekai.sagernet.fmt.tuic.parseClashTuic
 import io.nekohasekai.sagernet.fmt.tuic.parseTuic
@@ -440,5 +442,92 @@ class ProtocolProfilesTest {
             )
         )
         assertEquals("Tailscale (Mihomo)", clashTs.displayType())
+    }
+
+    @Test
+    fun masqueLinksUsqueSingBoxAndFormRoundTrip() {
+        val link = "masque://PRIV_IN_USER@162.159.198.1:443?pub=PUB_KEY&network=h2" +
+            "&sni=consumer-masque.cloudflareclient.com&bbr-profile=standard&cwnd=32&insecure=1#WARP-MASQUE"
+        val node = checkNotNull(parseMihomoShareLink(link)).clone()
+        assertEquals("MASQUE (Mihomo)", node.displayType())
+        assertEquals("WARP-MASQUE", node.name)
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        assertEquals("PRIV_IN_USER", form.fields()["privateKey"])
+        assertEquals("PUB_KEY", form.fields()["publicKey"])
+        assertEquals("h2", form.fields()["masqueNetwork"])
+        assertEquals("172.16.0.2/32", form.fields()["ip"])
+        assertEquals("standard", form.fields()["bbrProfile"])
+        assertEquals("32", form.fields()["cwnd"])
+
+        val reshared = checkNotNull(node.mihomoShareLink())
+        val reimported = checkNotNull(parseMihomoShareLink(reshared))
+        val reFields = checkNotNull(MihomoProfileForm.open(reimported.config)).fields()
+        assertEquals("h2", reFields["masqueNetwork"])
+        assertEquals("standard", reFields["bbrProfile"])
+        assertEquals("32", reFields["cwnd"])
+
+        val usque = checkNotNull(
+            parseUsqueMasqueJson(
+                JSONObject(
+                    """{
+                        "private_key": "USQUE_PRIV",
+                        "endpoint_pub_key": "USQUE_PUB",
+                        "endpoint_v4": "162.159.198.1",
+                        "ipv4": "172.16.0.2",
+                        "ipv6": "2606:4700:110::2",
+                        "sni": "consumer-masque.cloudflareclient.com"
+                    }"""
+                )
+            )
+        )
+        assertEquals("MASQUE (Mihomo)", usque.displayType())
+        assertEquals("162.159.198.1", usque.serverAddress)
+        assertEquals(443, usque.serverPort)
+        val usqueProxy = JSONObject(usque.config).getJSONObject("proxy")
+        assertEquals("USQUE_PRIV", usqueProxy.getString("private-key"))
+        assertEquals("USQUE_PUB", usqueProxy.getString("public-key"))
+        assertEquals("172.16.0.2", usqueProxy.getString("ip"))
+        assertEquals("2606:4700:110::2", usqueProxy.getString("ipv6"))
+
+        val singMasque = checkNotNull(
+            parseSingBoxMasqueJson(
+                JSONObject(
+                    """{
+                        "type": "masque",
+                        "tag": "SB-MASQUE",
+                        "server": "162.159.198.2",
+                        "server_port": 443,
+                        "private_key": "SB_PRIV",
+                        "peer_public_key": "SB_PUB",
+                        "local_address": ["172.16.0.5/32", "2606:4700:110::5/128"],
+                        "tls": {"server_name": "masque.example", "insecure": true}
+                    }"""
+                )
+            )
+        )
+        assertEquals("SB-MASQUE", singMasque.name)
+        val sbProxy = JSONObject(singMasque.config).getJSONObject("proxy")
+        assertEquals("172.16.0.5/32", sbProxy.getString("ip"))
+        assertEquals("masque.example", sbProxy.getString("sni"))
+        assertEquals(true, sbProxy.getBoolean("skip-cert-verify"))
+
+        val freshMasque = checkNotNull(MihomoProfileForm.open(MihomoProfileForm.newConfig("masque")))
+        assertEquals("172.16.0.2/32", freshMasque.fields()["ip"])
+    }
+
+    @Test
+    fun sanitizeFullConfigForTestStripsInboundsAndClashApi() {
+        val raw = """{
+            "inbounds":[{"type":"tun","tag":"tun-in"},{"type":"mixed","tag":"mixed-in","listen_port":2080}],
+            "outbounds":[{"type":"socks","tag":"proxy","server":"1.2.3.4","server_port":1080}],
+            "route":{"final":"proxy","rules":[{"inbound":["tun-in"],"outbound":"proxy"}],"rule_set":[{"tag":"cn"}]},
+            "experimental":{"clash_api":{"external_controller":"127.0.0.1:9090"},"cache_file":{"enabled":true}}
+        }"""
+        val sanitized = JSONObject(sanitizeFullConfigForTest(raw))
+        assertEquals(0, sanitized.getJSONArray("inbounds").length())
+        assertEquals("proxy", sanitized.getJSONObject("route").getString("final"))
+        assertTrue(!sanitized.getJSONObject("route").has("rules"))
+        assertTrue(!sanitized.getJSONObject("route").has("rule_set"))
+        assertTrue(!sanitized.getJSONObject("experimental").has("clash_api"))
     }
 }

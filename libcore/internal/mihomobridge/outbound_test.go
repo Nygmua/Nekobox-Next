@@ -11,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"libcore/internal/mihomobridge"
 	"math/big"
@@ -252,6 +253,89 @@ func TestValidateNewMihomoProtocols(t *testing.T) {
 	}
 	if !strings.HasPrefix(mihomobridge.Version(), "v") && mihomobridge.Version() == "" {
 		t.Fatalf("unexpected Mihomo version: %q", mihomobridge.Version())
+	}
+}
+
+func TestMasqueKeyAndModeNormalization(t *testing.T) {
+	mihomobridge.Install(nil)
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generate P-256 key: %v", err)
+	}
+	pkcs8DER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatalf("marshal PKCS#8 private key: %v", err)
+	}
+	pubDER, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatalf("marshal PKIX public key: %v", err)
+	}
+	pkcs8PEM := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8DER}))
+	pubPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}))
+	rawURLPriv := base64.RawURLEncoding.EncodeToString(pkcs8DER)
+	rawURLPub := base64.RawURLEncoding.EncodeToString(pubDER)
+
+	cases := []struct {
+		name  string
+		proxy map[string]any
+	}{
+		{
+			name: "pkcs8_pem_and_default_ip",
+			proxy: map[string]any{
+				"name":             "masque-pem",
+				"type":             "masque",
+				"server":           "162.159.198.1",
+				"port":             443,
+				"private_key":      pkcs8PEM,
+				"endpoint_pub_key": pubPEM,
+				"skip-cert-verify": true,
+			},
+		},
+		{
+			name: "rawurl_base64_h2_local_address",
+			proxy: map[string]any{
+				"name":          "masque-h2",
+				"type":          "masque",
+				"server":        "162.159.198.1",
+				"port":          443,
+				"private-key":   rawURLPriv,
+				"public-key":    rawURLPub,
+				"network":       "h2",
+				"local_address": []string{"172.16.0.2/32", "2606:4700:110::2/128"},
+			},
+		},
+		{
+			name: "h3_l4proxy_without_local_ip",
+			proxy: map[string]any{
+				"name":             "masque-l4",
+				"type":             "masque",
+				"server":           "162.159.198.1",
+				"port":             443,
+				"private-key":      rawURLPriv,
+				"public-key":       rawURLPub,
+				"network":          "h3-l4proxy",
+				"bbr-profile":      "standard",
+				"cwnd":             32,
+				"skip-cert-verify": true,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(tc.proxy)
+			if err != nil {
+				t.Fatalf("marshal masque proxy: %v", err)
+			}
+			wrapped, err := mihomobridge.WrapProxy(string(raw))
+			if err != nil {
+				t.Fatalf("WrapProxy(%s) failed: %v", tc.name, err)
+			}
+			if err := mihomobridge.ValidateConfig(wrapped); err != nil {
+				t.Fatalf("ValidateConfig(%s) failed: %v", tc.name, err)
+			}
+		})
 	}
 }
 

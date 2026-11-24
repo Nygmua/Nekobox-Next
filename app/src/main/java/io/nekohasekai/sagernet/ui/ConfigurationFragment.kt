@@ -906,6 +906,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                     if (!isActive) break
                                     profile.status = 1
                                     profile.ping = (SystemClock.elapsedRealtime() - start).toInt()
+                                    profile.error = null
                                     test.update(profile)
                                 } finally {
                                     socket.closeQuietly()
@@ -990,54 +991,66 @@ class ConfigurationFragment @JvmOverloads constructor(
         val group = DataStore.currentGroup()
 
         val mainJob = runOnDefaultDispatcher {
-            val profilesList = SagerDatabase.proxyDao.getByGroup(group.id)
-            test.proxyN = profilesList.size
-            val profiles = ConcurrentLinkedQueue(profilesList)
-            repeat(DataStore.connectionTestConcurrent) {
-                testJobs.add(launch(Dispatchers.IO) {
-                    val urlTest = UrlTest() // note: this is NOT in bg process
-                    while (isActive) {
-                        val profile = profiles.poll() ?: break
-                        profile.status = 0
+            try {
+                val profilesList = SagerDatabase.proxyDao.getByGroup(group.id)
+                test.proxyN = profilesList.size
+                val profiles = ConcurrentLinkedQueue(profilesList)
+                repeat(DataStore.connectionTestConcurrent) {
+                    testJobs.add(launch(Dispatchers.IO) {
+                        val urlTest = UrlTest() // note: this is NOT in bg process
+                        while (isActive) {
+                            val profile = profiles.poll() ?: break
+                            profile.status = 0
 
-                        try {
-                            val result = urlTest.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
-                        } catch (e: PluginManager.PluginNotFoundException) {
-                            profile.status = 2
-                            profile.error = e.readableMessage
-                        } catch (e: Exception) {
-                            profile.status = 3
-                            profile.error = e.readableMessage
+                            try {
+                                val result = urlTest.doTest(profile)
+                                profile.status = 1
+                                profile.ping = result
+                                profile.error = null
+                            } catch (e: PluginManager.PluginNotFoundException) {
+                                profile.status = 2
+                                profile.error = e.readableMessage
+                            } catch (e: Exception) {
+                                profile.status = 3
+                                profile.error = e.readableMessage
+                            }
+
+                            test.update(profile)
                         }
+                    })
+                }
 
-                        test.update(profile)
-                    }
-                })
-            }
+                testJobs.joinAll()
 
-            testJobs.joinAll()
-
-            runOnMainDispatcher {
-                test.cancel()
+                runOnMainDispatcher {
+                    test.cancel()
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+            } catch (e: Throwable) {
+                Logs.w(e)
+                runOnMainDispatcher {
+                    test.cancel()
+                }
             }
         }
-        test.cancel = {
-            test.dialogStatus.set(2)
-            dialog.dismiss()
+        test.cancel = cancel@{
+            if (test.dialogStatus.getAndSet(2) == 2) return@cancel
+            runCatching { dialog.dismiss() }
             runOnDefaultDispatcher {
-                mainJob.cancel()
-                testJobs.forEach { it.cancel() }
-                test.results.forEach {
-                    try {
-                        ProfileManager.updateProfile(it)
-                    } catch (e: Exception) {
-                        Logs.w(e)
+                try {
+                    mainJob.cancel()
+                    testJobs.forEach { it.cancel() }
+                    test.results.forEach {
+                        try {
+                            ProfileManager.updateProfile(it)
+                        } catch (e: Exception) {
+                            Logs.w(e)
+                        }
                     }
+                    GroupManager.postReload(DataStore.currentGroupId())
+                } finally {
+                    DataStore.runningTest = false
                 }
-                GroupManager.postReload(DataStore.currentGroupId())
-                DataStore.runningTest = false
             }
         }
         test.minimize = {

@@ -47,9 +47,18 @@ func Install(protect func(int) error) {
 	resolver.DirectHostResolver = r
 }
 
-func setActiveDNSRouter(router adapter.DNSRouter) {
-	if router != nil {
-		activeDNSRouter.Store(&dnsRouterHolder{router: router})
+func setActiveDNSRouter(router adapter.DNSRouter) *dnsRouterHolder {
+	if router == nil {
+		return nil
+	}
+	holder := &dnsRouterHolder{router: router}
+	activeDNSRouter.Store(holder)
+	return holder
+}
+
+func clearActiveDNSRouter(holder *dnsRouterHolder) {
+	if holder != nil {
+		activeDNSRouter.CompareAndSwap(holder, nil)
 	}
 }
 
@@ -121,13 +130,15 @@ func (r *singBoxResolver) ClearCache()      {}
 func (r *singBoxResolver) ResetConnection() {}
 
 type singBoxDialer struct {
-	ip     N.Dialer
-	domain N.Dialer
+	ip        N.Dialer
+	domain    N.Dialer
+	dnsRouter adapter.DNSRouter
 }
 
 var _ C.Dialer = (*singBoxDialer)(nil)
 
 func (d *singBoxDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	ctx = withDNSRouter(ctx, d.dnsRouter)
 	destination := M.ParseSocksaddr(address)
 	targetDialer := d.ip
 	if destination.IsFqdn() {
@@ -137,6 +148,7 @@ func (d *singBoxDialer) DialContext(ctx context.Context, network, address string
 }
 
 func (d *singBoxDialer) ListenPacket(ctx context.Context, network, address string, rAddrPort netip.AddrPort) (net.PacketConn, error) {
+	ctx = withDNSRouter(ctx, d.dnsRouter)
 	var destination M.Socksaddr
 	if rAddrPort.IsValid() {
 		destination = M.SocksaddrFromNetIP(rAddrPort)

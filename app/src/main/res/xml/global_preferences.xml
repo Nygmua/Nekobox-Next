@@ -148,23 +148,6 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/cag_route">
-        <Preference
-            app:icon="@drawable/ic_navigation_apps"
-            app:key="vpnAppRouting"
-            app:persistent="false"
-            app:title="@string/vpn_app_scope" />
-        <SwitchPreference
-            app:icon="@drawable/ic_baseline_legend_toggle_24"
-            app:key="metaAutoRouting"
-            app:persistent="false"
-            app:title="@string/meta_auto_routing"
-            app:summary="@string/meta_auto_routing_summary" />
-        <Preference
-            app:icon="@drawable/ic_baseline_info_24"
-            app:key="metaRoutingStatus"
-            app:title="@string/meta_rules_status"
-            app:summary="@string/meta_rules_status_summary" />
-
         <SwitchPreference
             app:icon="@drawable/ic_baseline_legend_toggle_24"
             app:key="bypassLan"

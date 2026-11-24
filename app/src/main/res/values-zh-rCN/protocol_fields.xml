@@ -76,6 +76,7 @@
     <string name="protocol_sudoku_http_mask_host">HTTP 伪装 Host / SNI</string>
     <string name="protocol_sudoku_path_root">HTTP 伪装路径前缀</string>
     <string name="protocol_sudoku_multiplex">会话复用模式</string>
+    <string name="protocol_masque_network">MASQUE 传输模式</string>
     <string name="protocol_masque_ip">本地 IPv4 地址</string>
     <string name="protocol_masque_ipv6">本地 IPv6 地址</string>
     <string name="protocol_masque_uri">MASQUE 端点 URI</string>

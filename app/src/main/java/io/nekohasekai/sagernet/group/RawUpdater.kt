@@ -767,6 +767,14 @@ object RawUpdater : GroupUpdater() {
                     return listOf(json.parseTrojanGo())
                 }
 
+                json.has("private_key") && json.has("endpoint_pub_key") -> {
+                    io.nekohasekai.sagernet.fmt.mihomo.parseUsqueMasqueJson(json)?.let { return listOf(it) }
+                }
+
+                json.optString("type").equals("masque", ignoreCase = true) -> {
+                    io.nekohasekai.sagernet.fmt.mihomo.parseSingBoxMasqueJson(json)?.let { return listOf(it) }
+                }
+
                 json.has("protocol") -> {
                     return listOfNotNull(parseOutboundProfile(json))
                 }
@@ -796,6 +804,7 @@ object RawUpdater : GroupUpdater() {
         when (entry.optString("type")) {
             "", "dns", "block", "direct", "selector", "urltest" -> return null
             "tuic" -> parseSingBoxTuic(entry)?.let { return it }
+            "masque" -> io.nekohasekai.sagernet.fmt.mihomo.parseSingBoxMasqueJson(entry)?.let { return it }
         }
         val peer = entry.optJSONArray("peers")?.optJSONObject(0)
         val mihomoProxy = entry.optJSONObject("proxy")

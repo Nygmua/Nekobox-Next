@@ -14,6 +14,7 @@ internal class MihomoProfileForm private constructor(
             "trusttunnel", "sudoku", "shadowquic", "masque", "snell", "wireguard", "ssr"
         )
         val congestionControls = arrayOf("", "bbr", "cubic", "new_reno")
+        val masqueNetworks = arrayOf("", "h3", "h2", "h3-l4proxy")
         val sudokuAeadMethods = arrayOf("aes-128-gcm", "chacha20-poly1305", "none")
         val sudokuTableTypes = arrayOf("prefer_ascii", "prefer_entropy")
         val sudokuMaskModes = arrayOf("legacy", "stream", "poll", "auto", "ws")
@@ -45,7 +46,7 @@ internal class MihomoProfileForm private constructor(
                     .put("padding-max", 15)
                     .put("enable-pure-downlink", true)
                 "shadowquic" -> proxy.put("alpn", JSONArray(listOf("h3")))
-                "masque" -> proxy.put("mtu", 1280).put("udp", true)
+                "masque" -> proxy.put("ip", "172.16.0.2/32").put("mtu", 1280).put("udp", true)
                 "snell" -> proxy.put("version", 4).put("udp", true)
                 "wireguard" -> proxy.put("port", 51820)
                     .put("ip", "10.8.0.2/32")
@@ -134,6 +135,7 @@ internal class MihomoProfileForm private constructor(
             "ip" to proxy.optString("ip"),
             "ipv6" to proxy.optString("ipv6"),
             "uri" to proxy.optString("uri"),
+            "masqueNetwork" to proxy.optString("network"),
             "mtu" to proxy.optInt("mtu", 0).takeIf { it > 0 }?.toString().orEmpty(),
             "remoteDns" to proxy.optBoolean("remote-dns-resolve", false).toString(),
             "dns" to (proxy.optJSONArray("dns")?.let { arr ->
@@ -268,6 +270,7 @@ internal class MihomoProfileForm private constructor(
                 }
                 writeStr("private-key", "privateKey")
                 writeStr("public-key", "publicKey")
+                writeStr("network", "masqueNetwork")
                 writeStr("ip", "ip")
                 writeStr("ipv6", "ipv6")
                 writeStr("uri", "uri")
@@ -276,8 +279,17 @@ internal class MihomoProfileForm private constructor(
                 writeBool("skip-cert-verify", "skipCertVerify")
                 writeBool("udp", "udp", keepFalse = true)
                 writeStr("congestion-controller", "cc")
+                writeInt("cwnd", "cwnd")
+                writeStr("bbr-profile", "bbrProfile")
                 writeBool("remote-dns-resolve", "remoteDns")
                 writeList("dns", "dns")
+                val networkVal = proxy.optString("network").trim().lowercase()
+                if (networkVal != "h3-l4proxy" &&
+                    proxy.optString("ip").isBlank() &&
+                    proxy.optString("ipv6").isBlank()
+                ) {
+                    proxy.put("ip", "172.16.0.2/32")
+                }
             }
 
             "snell" -> {

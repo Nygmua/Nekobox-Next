@@ -101,6 +101,20 @@ internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boo
     })
 }
 
+internal fun sanitizeFullConfigForTest(raw: String): String = runCatching {
+    val root = org.json.JSONObject(raw)
+    root.put("inbounds", org.json.JSONArray())
+    root.optJSONObject("experimental")?.let { exp ->
+        exp.remove("clash_api")
+        exp.remove("cache_file")
+    }
+    root.optJSONObject("route")?.let { route ->
+        route.remove("rules")
+        route.remove("rule_set")
+    }
+    root.toString()
+}.getOrDefault(raw)
+
 class ConfigBuildResult(
     var config: String,
     var externalIndex: List<IndexEntity>,
@@ -119,8 +133,9 @@ fun buildConfig(
     if (proxy.type == TYPE_CONFIG) {
         val bean = proxy.requireBean() as ConfigBean
         if (bean.type == 0) {
+            val rawConfig = if (forTest) sanitizeFullConfigForTest(bean.config) else bean.config
             return ConfigBuildResult(
-                bean.config,
+                rawConfig,
                 listOf(),
                 proxy.id, //
                 mapOf(TAG_PROXY to listOf(proxy)), //
@@ -710,14 +725,17 @@ fun buildConfig(
             detour = TAG_DIRECT
         })
 
-        directDNS.firstOrNull().let {
+        val effectiveDirectDns = directDNS.firstOrNull()
+        if (effectiveDirectDns != null) {
             dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No direct DNS, check your settings!")
+                address = effectiveDirectDns
                 tag = "dns-direct"
                 detour = TAG_DIRECT
                 address_resolver = "dns-local"
                 strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
             })
+        } else if (!forTest) {
+            throw Exception("No direct DNS, check your settings!")
         }
 
         remoteDns.firstOrNull().let {
@@ -731,7 +749,11 @@ fun buildConfig(
             })
         }
 
-        dns.final_ = if (forTest) "dns-direct" else "dns-remote"
+        dns.final_ = when {
+            !forTest -> "dns-remote"
+            effectiveDirectDns != null -> "dns-direct"
+            else -> "dns-local"
+        }
 
         // dns object user rules
         if (enableDnsRouting) {

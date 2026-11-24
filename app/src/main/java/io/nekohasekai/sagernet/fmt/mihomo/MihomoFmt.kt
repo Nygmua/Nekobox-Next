@@ -242,35 +242,196 @@ private fun parseShadowQuicLink(link: String): ConfigBean {
 }
 
 private fun parseMasqueLink(link: String): ConfigBean {
-    val url = ("https://" + link.substringAfter("://")).toHttpUrlOrNull()
+    val body = link.substringAfter("://")
+    val fragment = body.substringAfter("#", "").takeIf { "#" in body }?.let {
+        runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+    }
+    val beforeFrag = body.substringBefore("#")
+
+    // Support base64(json) MASQUE links such as usque/clash JSON payloads.
+    if (!beforeFrag.contains("@") && !beforeFrag.contains(":")) {
+        val decoded = decodeBase64UrlText(beforeFrag)
+        if (!decoded.isNullOrBlank() && decoded.trimStart().startsWith("{")) {
+            val obj = JSONObject(decoded)
+            parseUsqueMasqueJson(obj, fragment)?.let { return it }
+            parseSingBoxMasqueJson(obj, fragment)?.let { return it }
+            if (obj.optString("type").equals("masque", ignoreCase = true) ||
+                obj.has("private-key") || obj.has("private_key")
+            ) {
+                if (!obj.has("type")) obj.put("type", "masque")
+                ensureMasqueDefaults(obj)
+                return mihomoProfile(obj, fragment ?: obj.optString("name"))
+            }
+        }
+    }
+
+    val url = ("https://$body").toHttpUrlOrNull()
         ?: error("Invalid MASQUE link")
-    val privateKey = url.option("private_key", "private-key").orEmpty()
-    val publicKey = url.option("public_key", "public-key").orEmpty()
+    val privateKey = url.option("private_key", "private-key", "priv", "privkey", "secret")
+        ?.takeIf(String::isNotBlank)
+        ?: url.username.takeIf(String::isNotBlank)
+        ?: ""
+    val publicKey = url.option(
+        "public_key", "public-key", "pub", "pubkey", "endpoint_pub_key", "peer_public_key"
+    ).orEmpty()
     require(privateKey.isNotBlank() && publicKey.isNotBlank()) {
         "MASQUE link requires private_key and public_key"
     }
+    val network = url.option("network", "net", "mode")?.trim()?.lowercase()
+        ?.takeIf(String::isNotBlank)
     val proxy = JSONObject().apply {
         put("type", "masque")
         put("server", url.host)
         put("port", url.port)
         put("private-key", privateKey)
         put("public-key", publicKey)
-        url.option("ip")?.takeIf(String::isNotBlank)?.let { put("ip", it) }
+        val rawAddr = url.option("ip", "ipv4", "address", "local_address")
+        if (!rawAddr.isNullOrBlank()) {
+            val parts = rawAddr.split(',').map(String::trim).filter(String::isNotEmpty)
+            parts.firstOrNull { !it.contains(':') }?.let { put("ip", it) }
+            parts.firstOrNull { it.contains(':') }?.let { put("ipv6", it) }
+        }
         url.option("ipv6")?.takeIf(String::isNotBlank)?.let { put("ipv6", it) }
-        url.option("uri")?.takeIf(String::isNotBlank)?.let { put("uri", it) }
+        url.option("uri", "connect_uri")?.takeIf(String::isNotBlank)?.let { put("uri", it) }
         url.option("sni", "servername")?.takeIf(String::isNotBlank)?.let { put("sni", it) }
+        if (network != null) put("network", network)
         url.option("mtu")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("mtu", it) }
-        url.option("insecure", "skip-cert-verify").proxyBoolean()
+        url.option("insecure", "skip-cert-verify", "skip_cert_verify", "allowInsecure").proxyBoolean()
             ?.let { if (it) put("skip-cert-verify", true) }
-        url.option("cc", "congestion-controller")?.takeIf(String::isNotBlank)
+        url.option("cc", "congestion-controller", "congestion_control")?.takeIf(String::isNotBlank)
             ?.let { put("congestion-controller", it) }
-        url.option("remote_dns", "remote-dns-resolve").proxyBoolean()
+        url.option("cwnd")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("cwnd", it) }
+        url.option("bbr-profile", "bbr_profile")?.takeIf(String::isNotBlank)
+            ?.let { put("bbr-profile", it) }
+        url.option("handshake-timeout", "handshake_timeout")?.toIntOrNull()?.takeIf { it > 0 }
+            ?.let { put("handshake-timeout", it) }
+        url.option("remote_dns", "remote-dns-resolve", "remote_dns_resolve").proxyBoolean()
             ?.let { if (it) put("remote-dns-resolve", true) }
         url.option("dns")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
             ?.takeIf { it.isNotEmpty() }?.let { put("dns", JSONArray(it)) }
-        put("udp", url.option("udp").proxyBoolean() ?: true)
+        val defaultUdp = network != "h3-l4proxy"
+        put("udp", url.option("udp").proxyBoolean() ?: defaultUdp)
+        ensureMasqueDefaults(this)
     }
     return mihomoProfile(proxy, url.fragment)
+}
+
+fun parseUsqueMasqueJson(json: JSONObject, displayName: String? = null): ConfigBean? {
+    val privateKey = json.optString("private_key").trim()
+    val publicKey = json.optString("endpoint_pub_key").trim()
+    if (privateKey.isBlank() || publicKey.isBlank()) return null
+
+    val useIpv6 = json.optBoolean("use_ipv6", false)
+    val rawEndpoint = if (useIpv6) {
+        json.optString("endpoint_v6").ifBlank { json.optString("endpoint_v4") }
+    } else {
+        json.optString("endpoint_v4").ifBlank { json.optString("endpoint_v6") }
+    }.ifBlank { json.optString("server") }.trim()
+    if (rawEndpoint.isBlank()) return null
+
+    val (server, parsedPort) = splitHostPort(rawEndpoint)
+        ?: (rawEndpoint.removeSurrounding("[", "]") to 443)
+    val port = json.optInt("endpoint_port", json.optInt("port", parsedPort))
+        .takeIf { it in 1..65535 } ?: parsedPort
+
+    val proxy = JSONObject().apply {
+        put("type", "masque")
+        put("server", server)
+        put("port", port)
+        put("private-key", privateKey)
+        put("public-key", publicKey)
+        json.optString("ipv4").trim().takeIf(String::isNotEmpty)?.let { put("ip", it) }
+        json.optString("ipv6").trim().takeIf(String::isNotEmpty)?.let { put("ipv6", it) }
+        json.optString("connect_uri", json.optString("uri")).trim()
+            .takeIf(String::isNotEmpty)?.let { put("uri", it) }
+        json.optString("sni").trim().takeIf(String::isNotEmpty)?.let { put("sni", it) }
+        json.optString("network").trim().lowercase().takeIf(String::isNotEmpty)?.let { put("network", it) }
+        put("mtu", json.optInt("mtu", 1280).takeIf { it > 0 } ?: 1280)
+        put("udp", true)
+        if (json.optBoolean("skip_cert_verify", false) || json.optBoolean("insecure", false)) {
+            put("skip-cert-verify", true)
+        }
+        ensureMasqueDefaults(this)
+    }
+    val label = displayName?.takeIf(String::isNotBlank)
+        ?: json.optString("name").takeIf(String::isNotBlank)
+        ?: "MASQUE ($server)"
+    return mihomoProfile(proxy, label)
+}
+
+fun parseSingBoxMasqueJson(entry: JSONObject, displayName: String? = null): ConfigBean? {
+    if (!entry.optString("type").equals("masque", ignoreCase = true)) return null
+    val server = entry.optString("server").trim()
+    if (server.isBlank()) return null
+    val port = entry.optInt("server_port", entry.optInt("port", 443))
+        .takeIf { it in 1..65535 } ?: 443
+    val privateKey = entry.optString("private_key", entry.optString("private-key")).trim()
+    val publicKey = entry.optString(
+        "peer_public_key",
+        entry.optString("public_key", entry.optString("public-key", entry.optString("endpoint_pub_key")))
+    ).trim()
+    if (privateKey.isBlank() || publicKey.isBlank()) return null
+
+    val proxy = JSONObject().apply {
+        put("type", "masque")
+        put("server", server)
+        put("port", port)
+        put("private-key", privateKey)
+        put("public-key", publicKey)
+        val localAddrs = mutableListOf<String>()
+        entry.optJSONArray("local_address")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optString(i).trim().takeIf(String::isNotEmpty)?.let(localAddrs::add)
+            }
+        }
+        entry.optString("local_address").takeIf { it.isNotBlank() && !it.startsWith("[") }?.let {
+            it.split(',').map(String::trim).filter(String::isNotEmpty).forEach(localAddrs::add)
+        }
+        localAddrs.firstOrNull { !it.contains(':') }?.let { put("ip", it) }
+        localAddrs.firstOrNull { it.contains(':') }?.let { put("ipv6", it) }
+        entry.optString("ip", entry.optString("ipv4")).trim().takeIf(String::isNotEmpty)
+            ?.let { if (!has("ip")) put("ip", it) }
+        entry.optString("ipv6").trim().takeIf(String::isNotEmpty)
+            ?.let { if (!has("ipv6")) put("ipv6", it) }
+        entry.optString("uri", entry.optString("connect_uri")).trim()
+            .takeIf(String::isNotEmpty)?.let { put("uri", it) }
+        val tls = entry.optJSONObject("tls")
+        val sni = entry.optString("sni").ifBlank { tls?.optString("server_name").orEmpty() }.trim()
+        if (sni.isNotEmpty()) put("sni", sni)
+        if (entry.optBoolean("skip-cert-verify", false) ||
+            entry.optBoolean("skip_cert_verify", false) ||
+            entry.optBoolean("insecure", false) ||
+            tls?.optBoolean("insecure", false) == true
+        ) {
+            put("skip-cert-verify", true)
+        }
+        entry.optString("network").trim().lowercase().takeIf(String::isNotEmpty)?.let { put("network", it) }
+        entry.optInt("mtu", 0).takeIf { it > 0 }?.let { put("mtu", it) }
+        entry.optString("congestion_control", entry.optString("congestion-controller")).trim()
+            .takeIf(String::isNotEmpty)?.let { put("congestion-controller", it) }
+        entry.optString("bbr_profile", entry.optString("bbr-profile")).trim()
+            .takeIf(String::isNotEmpty)?.let { put("bbr-profile", it) }
+        put("udp", entry.optBoolean("udp", optString("network") != "h3-l4proxy"))
+        ensureMasqueDefaults(this)
+    }
+    val label = displayName?.takeIf(String::isNotBlank)
+        ?: entry.optString("tag").takeIf(String::isNotBlank)
+        ?: entry.optString("name").takeIf(String::isNotBlank)
+        ?: "MASQUE ($server)"
+    return mihomoProfile(proxy, label)
+}
+
+private fun ensureMasqueDefaults(proxy: JSONObject) {
+    val network = proxy.optString("network").trim().lowercase()
+    if (network != "h3-l4proxy" &&
+        proxy.optString("ip").isBlank() &&
+        proxy.optString("ipv6").isBlank()
+    ) {
+        proxy.put("ip", "172.16.0.2/32")
+    }
+    if (proxy.optInt("mtu", 0) <= 0) {
+        proxy.put("mtu", 1280)
+    }
 }
 
 private fun parseSnellLink(link: String): ConfigBean {
@@ -661,10 +822,16 @@ fun ConfigBean.mihomoShareLink(): String? {
             proxy.optString("ipv6").takeIf(String::isNotBlank)?.let { addQueryParameter("ipv6", it) }
             proxy.optString("uri").takeIf(String::isNotBlank)?.let { addQueryParameter("uri", it) }
             proxy.optString("sni").takeIf(String::isNotBlank)?.let { addQueryParameter("sni", it) }
+            proxy.optString("network").takeIf(String::isNotBlank)?.let { addQueryParameter("network", it) }
             proxy.optInt("mtu", 0).takeIf { it > 0 }?.let { addQueryParameter("mtu", it.toString()) }
             if (proxy.optBoolean("skip-cert-verify", false)) addQueryParameter("insecure", "1")
             proxy.optString("congestion-controller").takeIf(String::isNotBlank)
                 ?.let { addQueryParameter("cc", it) }
+            proxy.optInt("cwnd", 0).takeIf { it > 0 }?.let { addQueryParameter("cwnd", it.toString()) }
+            proxy.optString("bbr-profile").takeIf(String::isNotBlank)
+                ?.let { addQueryParameter("bbr-profile", it) }
+            proxy.optInt("handshake-timeout", 0).takeIf { it > 0 }
+                ?.let { addQueryParameter("handshake-timeout", it.toString()) }
             if (proxy.optBoolean("remote-dns-resolve", false)) addQueryParameter("remote_dns", "1")
             proxy.optJSONArray("dns")?.toStringList()?.takeIf { it.isNotEmpty() }
                 ?.let { addQueryParameter("dns", it.joinToString(",")) }
