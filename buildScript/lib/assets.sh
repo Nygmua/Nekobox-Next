@@ -8,9 +8,24 @@ mkdir -p $DIR
 cd $DIR
 
 get_latest_release() {
-  curl --silent "https://api.github.com/repos/$1/releases/latest" | # Get latest release from GitHub api
-    grep '"tag_name":' |                                            # Get tag line
-    sed -E 's/.*"([^"]+)".*/\1/'                                    # Pluck JSON value
+  local tag=""
+  local auth_header=()
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    auth_header=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+  fi
+  tag="$(curl -fsSL "${auth_header[@]}" "https://api.github.com/repos/$1/releases/latest" 2>/dev/null | # Get latest release from GitHub api
+    grep '"tag_name":' |                                                                               # Get tag line
+    sed -E 's/.*"([^"]+)".*/\1/' |                                                                     # Pluck JSON value
+    head -n 1 || true)"
+  if [ -z "$tag" ]; then
+    tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" |
+      sed -E 's|.*/tag/||')"
+  fi
+  if [ -z "$tag" ]; then
+    echo "Failed to resolve latest release for $1" >&2
+    return 1
+  fi
+  printf '%s\n' "$tag"
 }
 
 ####
