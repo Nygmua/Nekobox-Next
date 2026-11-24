@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.fmt.v2ray
 import android.text.TextUtils
 import com.google.gson.Gson
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.fmt.echConfigBase64
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.ktx.*
@@ -559,7 +560,7 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                 type = "http"
                 if (!bean.isTLS()) method = "GET" // v2ray tcp header
                 if (bean.host.isNotBlank()) {
-                    host = bean.host.split(",")
+                    host = bean.host.listByLineOrComma()
                 }
                 path = bean.path.takeIf { it.isNotBlank() } ?: "/"
             }
@@ -617,7 +618,13 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
             ech = OutboundECHOptions().apply {
                 enabled = true
                 if (bean.echConfig.isNotBlank()) {
-                    config = bean.echConfig.lines()
+                    val trimmed = bean.echConfig.trim()
+                    config = if (trimmed.contains("-----BEGIN")) {
+                        trimmed.lines()
+                    } else {
+                        val b64 = trimmed.echConfigBase64()
+                        listOf("-----BEGIN ECH CONFIGS-----\n$b64\n-----END ECH CONFIGS-----\n")
+                    }
                 }
             }
         }
@@ -643,8 +650,9 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
                 server = bean.serverAddress
                 server_port = bean.serverPort
                 uuid = bean.uuid
-                if (bean.encryption.isNotBlank() && bean.encryption != "auto") {
-                    flow = bean.encryption
+                val normalizedFlow = bean.encryption.trim().removeSuffix("-udp443")
+                if (normalizedFlow.isNotBlank() && normalizedFlow != "auto" && normalizedFlow != "none") {
+                    flow = normalizedFlow
                 }
                 when (bean.packetEncoding) {
                     0 -> packet_encoding = ""
@@ -660,7 +668,11 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
                 server_port = bean.serverPort
                 uuid = bean.uuid
                 alter_id = bean.alterId
-                security = bean.encryption.takeIf { it.isNotBlank() } ?: "auto"
+                security = when (val enc = bean.encryption.trim().lowercase()) {
+                    "" -> "auto"
+                    "chacha20-ietf-poly1305" -> "chacha20-poly1305"
+                    else -> enc
+                }
                 when (bean.packetEncoding) {
                     0 -> packet_encoding = ""
                     1 -> packet_encoding = "packetaddr"

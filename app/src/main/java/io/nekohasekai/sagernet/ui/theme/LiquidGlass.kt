@@ -842,15 +842,22 @@ object LiquidGlass {
     /** Attaches crisp Light/Dark icon tint & jelly touch feedback to Toolbar navigation & action buttons. */
     fun Toolbar.applyLiquidToolbarPolish() {
         post {
-            val ink = if (isClassic()) classicOnPrimary(context) else inkPrimary(context)
+            val classic = isClassic()
+            val ink = if (classic) classicOnPrimary(context) else inkPrimary(context)
+            val inkHint = ColorUtils.setAlphaComponent(ink, 178)
             navigationIcon?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), ink) }
             overflowIcon?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), ink) }
             for (i in 0 until menu.size()) {
-                val icon: Drawable? = menu.getItem(i).icon
-                if (icon != null) {
+                val item = menu.getItem(i)
+                item.icon?.let { icon ->
                     DrawableCompat.setTint(DrawableCompat.wrap(icon).mutate(), ink)
                 }
+                val actionView = item.actionView
+                if (actionView is androidx.appcompat.widget.SearchView) {
+                    tintSearchView(actionView, ink, inkHint)
+                }
             }
+            if (classic) return@post
             for (child in children) {
                 if (child is ImageButton) {
                     child.attachJellyTouch(
@@ -874,6 +881,26 @@ object LiquidGlass {
                     }
                 }
             }
+        }
+    }
+
+    private fun tintSearchView(searchView: androidx.appcompat.widget.SearchView, ink: Int, hintColor: Int) {
+        val iconIds = intArrayOf(
+            androidx.appcompat.R.id.search_button,
+            androidx.appcompat.R.id.search_close_btn,
+            androidx.appcompat.R.id.search_mag_icon,
+            androidx.appcompat.R.id.search_go_btn,
+            androidx.appcompat.R.id.search_voice_btn
+        )
+        for (id in iconIds) {
+            searchView.findViewById<ImageView>(id)?.apply {
+                imageTintList = ColorStateList.valueOf(ink)
+                drawable?.let { DrawableCompat.setTint(DrawableCompat.wrap(it).mutate(), ink) }
+            }
+        }
+        searchView.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.apply {
+            setTextColor(ink)
+            setHintTextColor(hintColor)
         }
     }
 

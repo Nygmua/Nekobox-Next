@@ -1,10 +1,14 @@
 package io.nekohasekai.sagernet.fmt
 
+import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.database.VpnAppRouting
 import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.database.VpnAppFilter
 import io.nekohasekai.sagernet.database.androidFilter
 import io.nekohasekai.sagernet.database.resolveMetaAutoRouting
+import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
+import io.nekohasekai.sagernet.fmt.v2ray.buildSingBoxOutboundStandardV2RayBean
+import io.nekohasekai.sagernet.fmt.v2ray.buildSingBoxOutboundStreamSettings
 import moe.matsuri.nb4a.SingBoxOptions.*
 import moe.matsuri.nb4a.checkEmpty
 import moe.matsuri.nb4a.makeSingBoxRule
@@ -155,5 +159,47 @@ class SettingsCompatibilityTest {
         assertNull(CoreUpdates.findApk(json, listOf("x86")))
         json.getJSONArray("assets").getJSONObject(0).put("browser_download_url", url.replace("github.com", "example.test"))
         assertNull(CoreUpdates.findApk(json, listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun legacyAndModernV2RayNodeFieldsNormalizeCleanly() {
+        assertEquals(1, IPv6Mode.ENABLE)
+
+        val vlessNoneFlow = VMessBean().apply {
+            initializeDefaultValues()
+            alterId = -1
+            serverAddress = "node.example.com"
+            serverPort = 443
+            uuid = "02d42cc5-abe3-4f76-b826-41e1663ddc8e"
+            encryption = "none"
+        }
+        val outNone = buildSingBoxOutboundStandardV2RayBean(vlessNoneFlow) as Outbound_VLESSOptions
+        assertNull(outNone.flow)
+
+        val vlessLegacyUdp443 = VMessBean().apply {
+            initializeDefaultValues()
+            alterId = -1
+            serverAddress = "node.example.com"
+            serverPort = 443
+            uuid = "02d42cc5-abe3-4f76-b826-41e1663ddc8e"
+            encryption = "xtls-rprx-vision-udp443"
+        }
+        val outVision = buildSingBoxOutboundStandardV2RayBean(vlessLegacyUdp443) as Outbound_VLESSOptions
+        assertEquals("xtls-rprx-vision", outVision.flow)
+
+        val vmessLegacyCipher = VMessBean().apply {
+            initializeDefaultValues()
+            serverAddress = "vmess.example.com"
+            serverPort = 443
+            uuid = "02d42cc5-abe3-4f76-b826-41e1663ddc8e"
+            encryption = "chacha20-ietf-poly1305"
+            type = "http"
+            host = "a.example.com\nb.example.com"
+            path = "/h2"
+        }
+        val outVmess = buildSingBoxOutboundStandardV2RayBean(vmessLegacyCipher) as Outbound_VMessOptions
+        assertEquals("chacha20-poly1305", outVmess.security)
+        val httpTransport = buildSingBoxOutboundStreamSettings(vmessLegacyCipher) as V2RayTransportOptions_HTTPOptions
+        assertEquals(listOf("a.example.com", "b.example.com"), httpTransport.host)
     }
 }

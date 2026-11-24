@@ -153,7 +153,7 @@ fun JSONObject.parseHysteria1Json(): HysteriaBean {
     // TODO parse HY2 JSON+YAML
     return HysteriaBean().apply {
         protocolVersion = 1
-        serverAddress = optString("server").substringBeforeLast(":")
+        serverAddress = optString("server").substringBeforeLast(":").trim().removeSurrounding("[", "]")
         serverPorts = optString("server").substringAfterLast(":")
         uploadMbps = getIntNya("up_mbps")
         downloadMbps = getIntNya("down_mbps")

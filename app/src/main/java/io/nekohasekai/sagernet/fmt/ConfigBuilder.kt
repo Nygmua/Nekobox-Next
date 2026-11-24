@@ -263,19 +263,9 @@ fun buildConfig(
                 domain_strategy = genDomainStrategy(DataStore.resolveDestination)
                 sniff = useMetaRouting || needSniff
                 sniff_override_destination = needSniffOverride
-                when (ipv6Mode) {
-                    IPv6Mode.DISABLE -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
-                    }
-
-                    IPv6Mode.ONLY -> {
-                        inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
-                    }
-
-                    else -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
-                        inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
-                    }
+                inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
+                if (ipv6Mode != IPv6Mode.DISABLE) {
+                    inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
                 }
             })
             inbounds.add(Inbound_MixedOptions().apply {
@@ -321,7 +311,8 @@ fun buildConfig(
             val chainTag = "c-$chainId"
             var muxApplied = false
 
-            val defaultServerDomainStrategy = SingBoxOptionsUtil.domainStrategy("server")
+            val defaultServerDomainStrategy =
+                autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("server")) ?: ""
 
             profileList.forEachIndexed { index, proxyEntity ->
                 val bean = proxyEntity.requireBean()
@@ -777,13 +768,16 @@ fun buildConfig(
             if (useFakeDns) {
                 dns.fakeip = DNSFakeIPOptions().apply {
                     enabled = true
-                    inet4_range = "198.18.0.0/15"
-                    inet6_range = VpnService.FAKEDNS_VLAN6_RANGE
+                    if (ipv6Mode != IPv6Mode.ONLY) {
+                        inet4_range = "198.18.0.0/15"
+                    }
+                    if (ipv6Mode != IPv6Mode.DISABLE) {
+                        inet6_range = VpnService.FAKEDNS_VLAN6_RANGE
+                    }
                 }
                 dns.servers.add(DNSServerOptions().apply {
                     address = "fakeip"
                     tag = "dns-fake"
-                    strategy = "ipv4_only"
                 })
                 if (!useMetaRouting) {
                     dns.rules.add(DNSRule_DefaultOptions().apply {
@@ -808,10 +802,12 @@ fun buildConfig(
             }
         }
 
+        dns.strategy = autoDnsDomainStrategy(
+            SingBoxOptionsUtil.domainStrategy(if (forTest) "dns-direct" else "dns-remote")
+        )
         if (useMetaRouting) {
             val useHttpProxy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && DataStore.appendHttpProxy
             addMetaRouting(defaultProxyTag, useHttpProxy, useFakeDns)
-            dns.strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
         }
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {
