@@ -46,6 +46,12 @@ jobs:
         with:
           go-version-file: libcore/go.mod
           cache-dependency-path: libcore/go.sum
+      - name: Set up JDK 17
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Install Android NDK
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -53,6 +59,8 @@ jobs:
           [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" 'ndk;28.1.13356709'
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.1.13356709" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${ANDROID_HOME}/ndk/28.1.13356709" >> "$GITHUB_ENV"
       - name: Native Build
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./run lib core
