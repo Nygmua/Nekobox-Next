@@ -25,6 +25,7 @@ import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.ktx.FixedLinearLayoutManager
 import io.nekohasekai.sagernet.ktx.launchCustomTab
 import io.nekohasekai.sagernet.ktx.needReload
+import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.snackbar
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
@@ -37,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import libcore.Libcore
+import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
@@ -45,8 +47,10 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
 
     companion object {
         private const val ROUTING_CHECK_URL = "https://ip.net.coffee"
-        private const val RULES_SOURCE = "MetaCubeX/meta-rules-dat"
+        private const val SOURCE_METACUBEX = "MetaCubeX/meta-rules-dat"
+        private const val SOURCE_DUSTINWIN = "DustinWin/ruleset_geodata"
         private const val KEY_META_RULES = "metaRules"
+        private const val KEY_META_RULES_REFRESH = "metaRulesRefresh"
         private const val KEY_META_STATUS = "metaRoutingStatus"
         private const val KEY_ROUTING_CHECK = "routingCheckSite"
         private const val KEY_ROUTING_NOTICE = "routingNotice"
@@ -58,6 +62,10 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
 
     private lateinit var editProxyApps: Preference
     private lateinit var metaAutoRouting: SwitchPreference
+    private lateinit var metaRuleSource: SimpleMenuPreference
+    private lateinit var metaRoutingMode: SimpleMenuPreference
+    private lateinit var metaBlockAds: SwitchPreference
+    private lateinit var metaRulesRefresh: Preference
     private lateinit var metaRoutingStatus: Preference
     private lateinit var metaRules: Preference
     private var rulesRefresh: Job? = null
@@ -104,6 +112,10 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
 
         editProxyApps = findPreference(Key.VPN_APP_ROUTING)!!
         metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
+        metaRuleSource = findPreference(Key.META_RULE_SOURCE)!!
+        metaRoutingMode = findPreference(Key.META_ROUTING_MODE)!!
+        metaBlockAds = findPreference(Key.META_BLOCK_ADS)!!
+        metaRulesRefresh = findPreference(KEY_META_RULES_REFRESH)!!
         metaRoutingStatus = findPreference(KEY_META_STATUS)!!
         metaRules = findPreference(KEY_META_RULES)!!
 
@@ -117,8 +129,32 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
             needReload()
             false
         }
+        metaRuleSource.setOnPreferenceChangeListener { _, value ->
+            DataStore.metaRuleSource = value.toString()
+            metaRuleSource.value = DataStore.metaRuleSource
+            refreshMetaRulesOnce()
+            needReload()
+            false
+        }
+        metaRoutingMode.setOnPreferenceChangeListener { _, value ->
+            DataStore.metaRoutingMode = value.toString()
+            metaRoutingMode.value = DataStore.metaRoutingMode
+            needReload()
+            false
+        }
+        metaBlockAds.setOnPreferenceChangeListener { _, value ->
+            DataStore.metaBlockAds = value as Boolean
+            metaBlockAds.isChecked = DataStore.metaBlockAds
+            needReload()
+            false
+        }
+        metaRulesRefresh.setOnPreferenceClickListener {
+            triggerRuleRefreshNow()
+            true
+        }
         metaRules.setOnPreferenceClickListener {
-            openWebsite("https://github.com/$RULES_SOURCE")
+            val repo = if (DataStore.metaRuleSource == "dustinwin") SOURCE_DUSTINWIN else SOURCE_METACUBEX
+            openWebsite("https://github.com/$repo")
             true
         }
         metaRoutingStatus.setOnPreferenceClickListener {
@@ -154,20 +190,87 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
         super.onPause()
     }
 
+    private fun refreshMetaRulesOnce() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            showMetaRules(readMetaStatus())
+        }
+    }
+
+    private fun triggerRuleRefreshNow() {
+        metaRulesRefresh.isEnabled = false
+        metaRulesRefresh.setSummary(R.string.meta_rules_refreshing)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val service = (activity as? MainActivity)?.connection?.service
+                val selectedSource = DataStore.metaRuleSource
+                val updatedJson = withContext(Dispatchers.IO) {
+                    val runningRaw = runCatching { service?.metaRoutingStatus.orEmpty() }.getOrDefault("")
+                    val runningObj = runCatching { JSONObject(runningRaw) }.getOrNull()
+                    val runningSourceId = runningObj?.optString("source_id").orEmpty()
+                    if (service != null && runningObj != null && runningSourceId == selectedSource) {
+                        service.refreshMetaRules()
+                    } else {
+                        val socksPort = if (DataStore.serviceState.connected) DataStore.mixedPort else 0
+                        Libcore.refreshCachedMetaRules(selectedSource, socksPort)
+                    }
+                }
+                val parsed = runCatching { JSONObject(updatedJson) }.getOrNull()
+                if (!isAdded) return@launch
+                if (parsed != null) {
+                    showMetaRules(MetaStatus(parsed, DataStore.serviceState.connected))
+                } else {
+                    showMetaRules(readMetaStatus())
+                }
+                if (isAdded) snackbar(R.string.meta_rules_refresh_success).show()
+            } catch (e: Exception) {
+                if (isAdded) snackbar(getString(R.string.meta_rules_refresh_failed, e.readableMessage)).show()
+            } finally {
+                if (isAdded) {
+                    metaRulesRefresh.isEnabled = true
+                    metaRulesRefresh.setSummary(R.string.meta_rules_refresh_now_summary)
+                }
+            }
+        }
+    }
+
     private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
         val routing = DataStore.vpnAppRouting
         val metaEnabled = DataStore.metaAutoRouting
+        val showMetaOptions = vpn && metaEnabled
         metaAutoRouting.isChecked = metaEnabled
         editProxyApps.isEnabled = vpn
         metaAutoRouting.isEnabled = vpn
-        metaRoutingStatus.isVisible = vpn && metaEnabled
+        metaRuleSource.isVisible = showMetaOptions
+        metaRoutingMode.isVisible = showMetaOptions
+        metaBlockAds.isVisible = showMetaOptions
+        metaRulesRefresh.isVisible = showMetaOptions
+        metaRules.isVisible = showMetaOptions
+        metaRoutingStatus.isVisible = showMetaOptions
+
+        metaRuleSource.value = DataStore.metaRuleSource
+        metaRoutingMode.value = DataStore.metaRoutingMode
+        metaBlockAds.isChecked = DataStore.metaBlockAds
+
         editProxyApps.summary = if (!vpn) {
             getString(R.string.app_proxy_vpn_only_hint)
         } else {
+            val bypassedCount = routing.activeBypassed.size
+            val forcedCount = routing.activeForcedProxy.size
             when (routing.scope) {
-                VpnAppScope.ALL -> getString(R.string.app_scope_all_hint)
-                VpnAppScope.BYPASS -> getString(R.string.edit_proxy_apps_summary_bypass, routing.selected.size)
-                VpnAppScope.INCLUDE -> getString(R.string.edit_proxy_apps_summary_proxy, routing.selected.size)
+                VpnAppScope.ALL, VpnAppScope.BYPASS -> {
+                    if (bypassedCount == 0 && forcedCount == 0) {
+                        getString(R.string.app_scope_smart_summary_default)
+                    } else {
+                        getString(R.string.app_scope_smart_summary_counts, bypassedCount, forcedCount)
+                    }
+                }
+                VpnAppScope.INCLUDE -> {
+                    if (forcedCount == 0) {
+                        getString(R.string.edit_proxy_apps_summary_proxy, routing.selected.size)
+                    } else {
+                        getString(R.string.edit_proxy_apps_summary_proxy_forced, routing.selected.size, forcedCount)
+                    }
+                }
             }
         }
     }
@@ -189,12 +292,18 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
 
     private suspend fun readMetaStatus(): MetaStatus {
         val service = (activity as? MainActivity)?.connection?.service
+        val selectedSource = DataStore.metaRuleSource
         return withContext(Dispatchers.IO) {
             val active = runCatching { JSONObject(service?.metaRoutingStatus.orEmpty()) }.getOrNull()
-            if (active != null) {
+            if (active != null && (active.optString("source_id").isEmpty() || active.optString("source_id") == selectedSource)) {
                 MetaStatus(active, true)
             } else {
-                MetaStatus(runCatching { JSONObject(Libcore.cachedMetaRoutingStatus()) }.getOrNull(), false)
+                val cached = runCatching {
+                    JSONObject(Libcore.cachedMetaRoutingStatusForSource(selectedSource))
+                }.getOrNull() ?: runCatching {
+                    JSONObject(Libcore.cachedMetaRoutingStatus())
+                }.getOrNull()
+                MetaStatus(cached, active != null)
             }
         }
     }
@@ -204,8 +313,13 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
         val date = DateFormat.getDateTimeInstance()
         val updated = rules?.optLong("updated_at") ?: 0L
         val checked = rules?.optLong("checked_at") ?: 0L
+        val ruleSets = rules?.optInt("rule_sets") ?: 0
+        val fallbackSource = if (DataStore.metaRuleSource == "dustinwin") SOURCE_DUSTINWIN else SOURCE_METACUBEX
         metaRules.summary = buildString {
-            appendLine(getString(R.string.meta_rules_source, rules?.optString("source", RULES_SOURCE) ?: RULES_SOURCE))
+            appendLine(getString(R.string.meta_rules_source, rules?.optString("source", fallbackSource)?.ifBlank { fallbackSource } ?: fallbackSource))
+            if (ruleSets > 0) {
+                appendLine(getString(R.string.meta_rules_sets_count, ruleSets))
+            }
             rules?.optString("revision")?.takeIf(String::isNotBlank)?.let {
                 appendLine(getString(R.string.meta_rules_revision, it.take(12)))
             }
@@ -229,6 +343,7 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
     private fun showMetaRoutingStatus() {
         viewLifecycleOwner.lifecycleScope.launch {
             val status = readMetaStatus()
+            if (!isAdded) return@launch
             showMetaRules(status)
             val entries = status.rules?.optJSONArray("decisions")
             val matches = if (entries != null) {
@@ -243,12 +358,18 @@ class AppProxyPreferenceFragment : LiquidPreferenceFragment() {
                         PackageCache[uid]?.singleOrNull()?.let(PackageCache::loadLabel)
                     }
                 }
+                if (!isAdded) return@launch
                 val date = DateFormat.getDateTimeInstance()
                 matches.joinToString("\n\n", prefix = getString(R.string.meta_rules_status_summary) + "\n\n") { match ->
                     val uid = match.optInt("uid", -1)
                     val appName = names[uid] ?: if (uid >= 0) getString(R.string.meta_rules_app_uid, uid)
                         else getString(R.string.meta_rules_app_unknown)
-                    val outbound = getString(if (match.optBoolean("direct")) R.string.meta_rules_direct else R.string.meta_rules_proxy)
+                    val action = match.optString("action")
+                    val outbound = when {
+                        action == "reject" -> getString(R.string.meta_rules_rejected)
+                        match.optBoolean("direct") -> getString(R.string.meta_rules_direct)
+                        else -> getString(R.string.meta_rules_proxy)
+                    }
                     val result = if (match.optBoolean("succeeded", true)) outbound
                         else getString(R.string.meta_rules_connection_failed, outbound)
                     getString(R.string.meta_rules_match, appName, match.optString("destination"),

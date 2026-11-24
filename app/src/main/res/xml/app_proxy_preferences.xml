@@ -20,6 +20,34 @@
             app:persistent="false"
             app:summary="@string/meta_auto_routing_summary"
             app:title="@string/meta_auto_routing" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:entries="@array/meta_rule_source_entries"
+            app:entryValues="@array/meta_rule_source_values"
+            app:icon="@drawable/ic_baseline_rule_folder_24"
+            app:key="metaRuleSource"
+            app:persistent="false"
+            app:title="@string/meta_rule_source_title"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:entries="@array/meta_routing_mode_entries"
+            app:entryValues="@array/meta_routing_mode_values"
+            app:icon="@drawable/ic_maps_directions"
+            app:key="metaRoutingMode"
+            app:persistent="false"
+            app:title="@string/meta_routing_mode_title"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_no_encryption_gmailerrorred_24"
+            app:key="metaBlockAds"
+            app:persistent="false"
+            app:summary="@string/meta_block_ads_summary"
+            app:title="@string/meta_block_ads_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_update_24"
+            app:key="metaRulesRefresh"
+            app:persistent="false"
+            app:summary="@string/meta_rules_refresh_now_summary"
+            app:title="@string/meta_rules_refresh_now" />
         <Preference
             app:icon="@drawable/baseline_public_24"
             app:key="metaRules"

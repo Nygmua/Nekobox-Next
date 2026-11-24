@@ -141,8 +141,14 @@ class MainActivity : ThemedActivity(),
             it.playJellyPop(0.85f)
             if (DataStore.serviceState.connected) binding.stats.testConnection()
         }
-        binding.drawerLayout.background = LiquidGlass.createAmbientCanvas(this)
+        binding.drawerLayout.background = null
         binding.coordinator.background = LiquidGlass.createAmbientCanvas(this)
+        if (!classic) {
+            val backdrop = if (LiquidGlass.isAmoledBlack(this)) android.graphics.Color.BLACK
+            else if (LiquidGlass.isDark(this)) android.graphics.Color.parseColor("#060A13")
+            else android.graphics.Color.parseColor("#DDE7F6")
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(backdrop))
+        }
         binding.drawerLayout.attachLiquidDrawerMotion(binding.coordinator, navigation)
 
         setContentView(binding.root)
@@ -182,6 +188,12 @@ class MainActivity : ThemedActivity(),
     fun refreshNavMenu(clashApi: Boolean) {
         if (::navigation.isInitialized) {
             navigation.menu.findItem(R.id.nav_traffic)?.isVisible = clashApi
+        }
+    }
+
+    fun refreshAmbientCanvas(levelOverride: Int? = null) {
+        if (::binding.isInitialized) {
+            binding.coordinator.background = LiquidGlass.createAmbientCanvas(this, levelOverride = levelOverride)
         }
     }
 

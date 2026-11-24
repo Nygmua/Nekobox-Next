@@ -127,6 +127,7 @@ func (c *httpClient) TrySocks5(port int32) {
 			}
 			_, err = socks.ClientHandshake5(socksConn, socks5.CommandConnect, metadata.ParseSocksaddr(addr), "", "")
 			if err != nil {
+				_ = socksConn.Close()
 				if c.tryH3Direct {
 					return nil, errFailConnectSocks5
 				}

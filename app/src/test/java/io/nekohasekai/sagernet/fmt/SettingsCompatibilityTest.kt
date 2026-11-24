@@ -1,10 +1,13 @@
 package io.nekohasekai.sagernet.fmt
 
 import io.nekohasekai.sagernet.IPv6Mode
+import io.nekohasekai.sagernet.database.AppRouteAction
+import io.nekohasekai.sagernet.database.LiquidLevelsV154
 import io.nekohasekai.sagernet.database.VpnAppRouting
 import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.database.VpnAppFilter
 import io.nekohasekai.sagernet.database.androidFilter
+import io.nekohasekai.sagernet.database.resolveLiquidLevelsV154
 import io.nekohasekai.sagernet.database.resolveMetaAutoRouting
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.buildSingBoxOutboundStandardV2RayBean
@@ -246,5 +249,106 @@ class SettingsCompatibilityTest {
         assertEquals("chacha20-poly1305", outVmess.security)
         val httpTransport = buildSingBoxOutboundStreamSettings(vmessLegacyCipher) as V2RayTransportOptions_HTTPOptions
         assertEquals(listOf("a.example.com", "b.example.com"), httpTransport.host)
+    }
+
+    @Test
+    fun threeStatePerAppActionsPreserveCustomRoutePriorityOverForceProxyAndMeta() {
+        val base = VpnAppRouting()
+        val withBypass = base.withAppAction(setOf("com.tencent.mm"), AppRouteAction.BYPASS)
+        assertEquals(VpnAppScope.BYPASS, withBypass.scope)
+        assertEquals(AppRouteAction.BYPASS, withBypass.actionFor("com.tencent.mm"))
+
+        val withForce = withBypass.withAppAction(setOf("org.telegram.messenger"), AppRouteAction.FORCE_PROXY)
+        assertEquals(AppRouteAction.BYPASS, withForce.actionFor("com.tencent.mm"))
+        assertEquals(AppRouteAction.FORCE_PROXY, withForce.actionFor("org.telegram.messenger"))
+        assertEquals(AppRouteAction.DEFAULT, withForce.actionFor("com.android.chrome"))
+        assertEquals(setOf("com.tencent.mm"), withForce.activeBypassed)
+        assertEquals(setOf("org.telegram.messenger"), withForce.activeForcedProxy)
+
+        // Encode/decode & export/import round-trip cleanly with force_proxy entries.
+        assertEquals(withForce, VpnAppRouting.decode(withForce.encode()))
+        assertEquals(withForce, VpnAppRouting().importList(withForce.exportList()))
+
+        // Switching a bypassed app to DEFAULT clears BYPASS back to ALL when empty.
+        val onlyForce = withForce.withAppAction(setOf("com.tencent.mm"), AppRouteAction.DEFAULT)
+        assertEquals(VpnAppScope.ALL, onlyForce.scope)
+        assertEquals(setOf("org.telegram.messenger"), onlyForce.activeForcedProxy)
+        assertEquals(VpnAppRouting(), onlyForce.clearAllOverrides())
+
+        // Config priority: custom Route rule (#1) -> force-proxy UID rule (#2) -> Meta auto (#3).
+        val customRule = Rule_DefaultOptions().apply {
+            domain_suffix = listOf("openai.com")
+            outbound = "node-us"
+        }
+        val customDns = DNSRule_DefaultOptions().apply {
+            domain_suffix = listOf("openai.com")
+            server = "dns-remote"
+        }
+        val options = MyOptions().apply {
+            outbounds = mutableListOf()
+            route = RouteOptions().apply { rules = mutableListOf(customRule) }
+            dns = DNSOptions().apply {
+                servers = mutableListOf()
+                rules = mutableListOf(customDns)
+                final_ = "dns-remote"
+            }
+            addForceProxyAppRules(
+                forceProxyPackages = setOf("org.telegram.messenger"),
+                defaultProxyTag = "chosen-node",
+                isVPN = true,
+                useFakeDns = true,
+                lookupUid = { pkg -> if (pkg == "org.telegram.messenger") 10123 else null }
+            )
+            addMetaRouting(
+                defaultProxyTag = "chosen-node",
+                useHttpProxy = false,
+                useFakeDns = true,
+                ruleSource = "dustinwin",
+                mode = "gfw",
+                blockAds = true,
+            )
+        }
+        assertEquals(3, options.route.rules.size)
+        assertEquals(customRule, options.route.rules[0])
+        val forceRule = options.route.rules[1] as Rule_DefaultOptions
+        assertEquals(listOf(10123), forceRule.user_id)
+        assertEquals("chosen-node", forceRule.outbound)
+        val metaRule = options.route.rules[2] as Rule_DefaultOptions
+        assertEquals("meta-auto", metaRule.outbound)
+
+        val metaOut = options.outbounds.single() as Outbound_MihomoRoutingOptions
+        assertEquals("dustinwin", metaOut.rule_source)
+        assertEquals("gfw", metaOut.mode)
+        assertEquals(true, metaOut.block_ads)
+
+        // DNS priority: custom (#0) -> force-proxy fakeip (#1) & remote (#2) -> meta tun (#3) & meta (#4).
+        assertEquals(5, options.dns.rules.size)
+        assertEquals(customDns, options.dns.rules[0])
+        assertEquals(listOf(10123), (options.dns.rules[1] as DNSRule_DefaultOptions).user_id)
+        assertEquals("dns-fake", (options.dns.rules[1] as DNSRule_DefaultOptions).server)
+        assertEquals(listOf(10123), (options.dns.rules[2] as DNSRule_DefaultOptions).user_id)
+        assertEquals("dns-remote", (options.dns.rules[2] as DNSRule_DefaultOptions).server)
+        assertEquals("dns-meta-tun", (options.dns.rules[3] as DNSRule_DefaultOptions).server)
+        assertEquals("dns-meta", (options.dns.rules[4] as DNSRule_DefaultOptions).server)
+    }
+
+    @Test
+    fun liquidVisualLevelsV154MigrateToLightExceptStandardBlurAndRespectExplicitOff() {
+        assertEquals(
+            LiquidLevelsV154(jellyLevel = 1, dialogBlurLevel = 3, ambientGlowLevel = 1, scrollEffectLevel = 1),
+            resolveLiquidLevelsV154(null, null, null, null)
+        )
+        assertEquals(
+            LiquidLevelsV154(jellyLevel = 1, dialogBlurLevel = 3, ambientGlowLevel = 1, scrollEffectLevel = 1),
+            resolveLiquidLevelsV154(2, true, true, true)
+        )
+        assertEquals(
+            LiquidLevelsV154(jellyLevel = 0, dialogBlurLevel = 0, ambientGlowLevel = 0, scrollEffectLevel = 0),
+            resolveLiquidLevelsV154(0, false, false, false)
+        )
+        assertEquals(
+            LiquidLevelsV154(jellyLevel = 1, dialogBlurLevel = 0, ambientGlowLevel = 1, scrollEffectLevel = 0),
+            resolveLiquidLevelsV154(3, false, true, false)
+        )
     }
 }

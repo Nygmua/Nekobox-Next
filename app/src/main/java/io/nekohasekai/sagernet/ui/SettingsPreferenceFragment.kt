@@ -20,8 +20,10 @@ import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import io.nekohasekai.sagernet.ui.theme.LiquidIntensityDialog
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.utils.CoreUpdates
 import kotlinx.coroutines.Dispatchers
@@ -178,25 +180,116 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             true
         }
 
-        val liquidDialogBlur = findPreference<SwitchPreference>(Key.LIQUID_DIALOG_BLUR)!!
+        val liquidJellyPref = findPreference<Preference>(Key.LIQUID_JELLY_MODE)!!
+        val liquidDialogBlurPref = findPreference<Preference>(Key.LIQUID_DIALOG_BLUR_LEVEL)!!
+        val liquidAmbientGlowPref = findPreference<Preference>(Key.LIQUID_AMBIENT_GLOW_LEVEL)!!
+        val liquidScrollEffectPref = findPreference<Preference>(Key.LIQUID_SCROLL_EFFECT_LEVEL)!!
+
         findPreference<SwitchPreference>(Key.CLASSIC_UI)!!.setOnPreferenceChangeListener { _, enabled ->
             DataStore.classicUi = enabled as Boolean
             ActivityCompat.recreate(requireActivity())
             false
         }
         if (DataStore.classicUi) {
-            listOf(Key.LIQUID_JELLY_MODE, Key.LIQUID_DIALOG_BLUR, Key.LIQUID_AMBIENT_GLOW,
-                Key.LIQUID_SCROLL_EFFECT, Key.LIQUID_HAPTICS).forEach { key ->
+            listOf(
+                Key.LIQUID_JELLY_MODE,
+                Key.LIQUID_DIALOG_BLUR_LEVEL,
+                Key.LIQUID_AMBIENT_GLOW_LEVEL,
+                Key.LIQUID_SCROLL_EFFECT_LEVEL,
+                Key.LIQUID_HAPTICS,
+            ).forEach { key ->
                 findPreference<Preference>(key)?.isVisible = false
             }
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            liquidDialogBlur.remove()
+            liquidDialogBlurPref.remove()
         }
-        val liquidAmbientGlow = findPreference<SwitchPreference>(Key.LIQUID_AMBIENT_GLOW)!!
-        liquidAmbientGlow.setOnPreferenceChangeListener { _, newValue ->
-            DataStore.liquidAmbientGlow = newValue as Boolean
-            ActivityCompat.recreate(requireActivity())
+
+        fun refreshLiquidIntensitySummaries() {
+            val ctx = requireContext()
+            liquidJellyPref.summary = LiquidIntensityDialog.formatSummary(ctx, DataStore.liquidJellyMode)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                liquidDialogBlurPref.summary = LiquidIntensityDialog.formatSummary(ctx, DataStore.liquidDialogBlurLevel)
+            }
+            liquidAmbientGlowPref.summary = LiquidIntensityDialog.formatSummary(ctx, DataStore.liquidAmbientGlowLevel)
+            liquidScrollEffectPref.summary = LiquidIntensityDialog.formatSummary(ctx, DataStore.liquidScrollEffectLevel)
+        }
+        refreshLiquidIntensitySummaries()
+
+        liquidJellyPref.setOnPreferenceClickListener {
+            LiquidIntensityDialog.show(
+                context = requireContext(),
+                title = getString(R.string.liquid_jelly_mode),
+                subtitle = getString(R.string.liquid_jelly_mode_summary),
+                currentLevel = DataStore.liquidJellyMode,
+                recommendedLevel = 1,
+                anchor = listView,
+            ) { level ->
+                DataStore.liquidJellyMode = level
+                refreshLiquidIntensitySummaries()
+            }
+            true
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            liquidDialogBlurPref.setOnPreferenceClickListener {
+                LiquidIntensityDialog.show(
+                    context = requireContext(),
+                    title = getString(R.string.liquid_dialog_blur),
+                    subtitle = getString(R.string.liquid_dialog_blur_summary),
+                    currentLevel = DataStore.liquidDialogBlurLevel,
+                    recommendedLevel = 3,
+                    anchor = listView,
+                    onPreview = { level, dialog ->
+                        if (dialog.isShowing) {
+                            dialog.window?.let { win -> LiquidGlass.applyWindowBlur(win, level) }
+                        }
+                    },
+                ) { level ->
+                    DataStore.liquidDialogBlurLevel = level
+                    refreshLiquidIntensitySummaries()
+                }
+                true
+            }
+        }
+
+        liquidAmbientGlowPref.setOnPreferenceClickListener {
+            val act = requireActivity()
+            fun applyGlow(level: Int) {
+                if (act is MainActivity) {
+                    act.refreshAmbientCanvas(levelOverride = level)
+                } else {
+                    act.window.setBackgroundDrawable(LiquidGlass.createAmbientCanvas(act, levelOverride = level))
+                }
+            }
+            LiquidIntensityDialog.show(
+                context = requireContext(),
+                title = getString(R.string.liquid_ambient_glow),
+                subtitle = getString(R.string.liquid_ambient_glow_summary),
+                currentLevel = DataStore.liquidAmbientGlowLevel,
+                recommendedLevel = 1,
+                anchor = listView,
+                onPreview = { level, _ -> applyGlow(level) },
+            ) { level ->
+                DataStore.liquidAmbientGlowLevel = level
+                applyGlow(level)
+                refreshLiquidIntensitySummaries()
+            }
+            true
+        }
+
+        liquidScrollEffectPref.setOnPreferenceClickListener {
+            LiquidIntensityDialog.show(
+                context = requireContext(),
+                title = getString(R.string.liquid_scroll_effect),
+                subtitle = getString(R.string.liquid_scroll_effect_summary),
+                currentLevel = DataStore.liquidScrollEffectLevel,
+                recommendedLevel = 1,
+                anchor = listView,
+            ) { level ->
+                DataStore.liquidScrollEffectLevel = level
+                refreshLiquidIntensitySummaries()
+            }
             true
         }
 
@@ -269,6 +362,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val report = withContext(Dispatchers.IO) { CoreUpdates.check() }
+                if (!isAdded) return@launch
                 val unavailable = getString(R.string.core_updates_unavailable)
                 val releaseInfo = report.releaseInfo
                 val message = report.cores.joinToString("\n") { core ->
@@ -310,8 +404,10 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
                     }
                     .showLiquid(listView)
             } finally {
-                pref.isEnabled = true
-                pref.summary = summary
+                if (isAdded) {
+                    pref.isEnabled = true
+                    pref.summary = summary
+                }
             }
         }
     }

@@ -68,13 +68,31 @@
 
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/action_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:minHeight="30dp"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="5dp"
+            android:singleLine="true"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            tools:text="默认分流" />
+
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/itemcheck"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:clickable="false"
             android:focusable="false"
-            android:focusableInTouchMode="false" />
+            android:focusableInTouchMode="false"
+            android:visibility="gone" />
 
     </LinearLayout>
 

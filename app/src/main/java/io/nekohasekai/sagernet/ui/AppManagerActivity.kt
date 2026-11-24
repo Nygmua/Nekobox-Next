@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Process
 import android.view.KeyEvent
@@ -14,6 +15,8 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
@@ -27,6 +30,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.database.AppRouteAction
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.VpnAppRouting
 import io.nekohasekai.sagernet.database.VpnAppScope
@@ -41,6 +45,7 @@ import io.nekohasekai.sagernet.ui.motion.LiquidMotion.playJellyPop
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassChip
+import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.utils.DefaultAppRouting
 import io.nekohasekai.sagernet.utils.PackageCache
@@ -94,6 +99,9 @@ class AppManagerActivity : ThemedActivity() {
                 )
             }
             binding.root.setOnClickListener(this)
+            binding.actionBadge.setOnClickListener {
+                cycleAppAction(item, binding)
+            }
         }
 
         fun bind(app: AppEntry) {
@@ -105,36 +113,55 @@ class AppManagerActivity : ThemedActivity() {
 
         fun handlePayload(payloads: List<String>) {
             if (payloads.contains(SWITCH)) {
-                val selected = isSelected(item)
-                val editing = routing.scope != VpnAppScope.ALL
-                val membership = if (routing.scope.includesApp(selected)) {
-                    R.string.app_vpn_included
-                } else {
-                    R.string.app_vpn_bypassed
+                val action = actionForEntry(item)
+                val ctx = binding.root.context
+                val isCustom = isCustomized(item)
+
+                val (badgeTextRes, badgeColor, statusDescRes) = when (action) {
+                    AppRouteAction.DEFAULT -> Triple(
+                        if (DataStore.metaAutoRouting) R.string.app_action_default_meta else R.string.app_action_default_vpn,
+                        LiquidGlass.inkSecondary(ctx),
+                        if (DataStore.metaAutoRouting) R.string.app_status_default_meta else R.string.app_vpn_included
+                    )
+                    AppRouteAction.BYPASS -> Triple(
+                        R.string.app_action_bypass,
+                        ContextCompat.getColor(ctx, R.color.material_green_500),
+                        R.string.app_vpn_bypassed
+                    )
+                    AppRouteAction.FORCE_PROXY -> Triple(
+                        R.string.app_action_force_proxy,
+                        LiquidGlass.accentColor(ctx),
+                        R.string.app_status_force_proxy
+                    )
                 }
+
                 binding.desc.maxLines = 2
-                binding.desc.text = getString(R.string.app_vpn_status, getString(membership), item.packageName, item.uid)
-                binding.root.isClickable = editing
-                binding.itemcheck.isVisible = editing
-                binding.itemcheck.isChecked = selected
-                if (lastSelected != selected) {
-                    lastSelected = selected
-                    binding.content.applyLiquidGlassCard(selected = selected, cornerRadiusDp = 20f)
+                binding.desc.text = getString(R.string.app_vpn_status, getString(statusDescRes), item.packageName, item.uid)
+                binding.root.isClickable = true
+                binding.itemcheck.isVisible = false
+                binding.actionBadge.isVisible = true
+                binding.actionBadge.setText(badgeTextRes)
+                binding.actionBadge.setTextColor(badgeColor)
+                if (LiquidGlass.isClassic()) {
+                    binding.actionBadge.background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = LiquidGlass.dp(ctx, 999f)
+                        setColor(ColorUtils.setAlphaComponent(badgeColor, 20))
+                        setStroke(LiquidGlass.dpPx(ctx, 1f).coerceAtLeast(1), ColorUtils.setAlphaComponent(badgeColor, 128))
+                    }
+                } else {
+                    binding.actionBadge.applyLiquidPillBadge(badgeColor)
+                }
+
+                if (lastSelected != isCustom) {
+                    lastSelected = isCustom
+                    binding.content.applyLiquidGlassCard(selected = isCustom, cornerRadiusDp = 20f)
                 }
             }
         }
 
         override fun onClick(v: View?) {
-            if (routing.scope == VpnAppScope.ALL) return
-            val enabling = !isSelected(item)
-            val sameUid = apps.filter { it.uid == item.uid }.map { it.packageName }.toSet()
-            val names = if (enabling) routing.selected + sameUid else routing.selected - sameUid
-            save(routing.withSelection(names))
-            binding.itemicon.playIconSpring(1.05f, if (enabling) 1f else -1f)
-            appsAdapter.filteredApps.forEachIndexed { index, app ->
-                if (app.uid == item.uid) appsAdapter.notifyItemChanged(index, SWITCH)
-            }
-            updateSubtitle()
+            showAppActionDialog(item, binding)
         }
     }
 
@@ -149,7 +176,6 @@ class AppManagerActivity : ThemedActivity() {
                 @Suppress("UNCHECKED_CAST") holder.handlePayload(payloads as List<String>)
                 return
             }
-
             onBindViewHolder(holder, position)
         }
 
@@ -160,36 +186,130 @@ class AppManagerActivity : ThemedActivity() {
 
         fun filter() {
             val query = binding.search.text.toString().trim()
+            val onlyCustomized = binding.filterCustomized.isChecked
             filteredApps = apps.filter {
-                (binding.showSystemApps.isChecked || !it.sys) && (query.isEmpty() ||
-                    it.name.contains(query, true) || it.packageName.contains(query, true) ||
-                    it.uid.toString().contains(query))
+                (binding.showSystemApps.isChecked || !it.sys) &&
+                    (!onlyCustomized || isCustomized(it)) &&
+                    (query.isEmpty() ||
+                        it.name.contains(query, true) ||
+                        it.packageName.contains(query, true) ||
+                        it.uid.toString().contains(query))
             }
             notifyDataSetChanged()
         }
 
-        override fun getSectionName(position: Int) = filteredApps.getOrNull(position)?.name?.firstOrNull()?.toString().orEmpty()
+        override fun getSectionName(position: Int) =
+            filteredApps.getOrNull(position)?.name?.firstOrNull()?.toString().orEmpty()
     }
 
     private lateinit var binding: LayoutAppsBinding
     private val appsAdapter = AppsAdapter()
     private var routing = DataStore.vpnAppRouting
     private lateinit var initialRouting: VpnAppRouting
-    private var selectedUids = emptySet<Int>()
+    private var bypassedUids = emptySet<Int>()
+    private var includedUids = emptySet<Int>()
+    private var forcedProxyUids = emptySet<Int>()
     private var loader: Job? = null
     private var autoSelectJob: Job? = null
     private var packageChanges: BroadcastReceiver? = null
     private var apps = emptyList<AppEntry>()
     private var loaded = false
 
-    private fun isSelected(app: AppEntry) = app.uid in selectedUids
+    private fun actionForEntry(app: AppEntry): AppRouteAction = when (routing.scope) {
+        VpnAppScope.INCLUDE -> when {
+            app.uid !in includedUids -> AppRouteAction.BYPASS
+            app.uid in forcedProxyUids -> AppRouteAction.FORCE_PROXY
+            else -> AppRouteAction.DEFAULT
+        }
+        VpnAppScope.BYPASS -> when {
+            app.uid in bypassedUids -> AppRouteAction.BYPASS
+            app.uid in forcedProxyUids -> AppRouteAction.FORCE_PROXY
+            else -> AppRouteAction.DEFAULT
+        }
+        VpnAppScope.ALL -> when {
+            app.uid in forcedProxyUids -> AppRouteAction.FORCE_PROXY
+            else -> AppRouteAction.DEFAULT
+        }
+    }
+
+    private fun isCustomized(app: AppEntry): Boolean {
+        val act = actionForEntry(app)
+        return if (routing.scope == VpnAppScope.INCLUDE) {
+            act != AppRouteAction.BYPASS
+        } else {
+            act != AppRouteAction.DEFAULT
+        }
+    }
 
     private fun updateSelection() {
-        selectedUids = apps.filter { it.packageName in routing.selected }.mapTo(mutableSetOf()) { it.uid }
+        bypassedUids = apps.filter { it.packageName in routing.activeBypassed }.mapTo(mutableSetOf()) { it.uid }
+        includedUids = apps.filter { it.packageName in routing.included }.mapTo(mutableSetOf()) { it.uid }
+        forcedProxyUids = apps.filter { it.packageName in routing.activeForcedProxy }.mapTo(mutableSetOf()) { it.uid }
+    }
+
+    private fun applyAppAction(item: AppEntry, action: AppRouteAction, itemBinding: LayoutAppsItemBinding? = null) {
+        val sameUid = apps.filter { it.uid == item.uid }.map { it.packageName }.toSet()
+        save(routing.withAppAction(sameUid, action))
+        itemBinding?.itemicon?.playIconSpring(1.06f, if (action == AppRouteAction.BYPASS) -1f else 1f)
+        itemBinding?.actionBadge?.playJellyPop(0.85f)
+        if (binding.filterCustomized.isChecked) {
+            appsAdapter.filter()
+        } else {
+            appsAdapter.filteredApps.forEachIndexed { index, app ->
+                if (app.uid == item.uid) appsAdapter.notifyItemChanged(index, SWITCH)
+            }
+        }
+        showScope()
+        updateSubtitle()
+        invalidateOptionsMenu()
+    }
+
+    private fun cycleAppAction(item: AppEntry, itemBinding: LayoutAppsItemBinding) {
+        val current = actionForEntry(item)
+        val next = if (routing.scope == VpnAppScope.INCLUDE) {
+            when (current) {
+                AppRouteAction.BYPASS -> AppRouteAction.DEFAULT
+                AppRouteAction.DEFAULT -> AppRouteAction.FORCE_PROXY
+                AppRouteAction.FORCE_PROXY -> AppRouteAction.BYPASS
+            }
+        } else {
+            when (current) {
+                AppRouteAction.DEFAULT -> AppRouteAction.BYPASS
+                AppRouteAction.BYPASS -> AppRouteAction.FORCE_PROXY
+                AppRouteAction.FORCE_PROXY -> AppRouteAction.DEFAULT
+            }
+        }
+        applyAppAction(item, next, itemBinding)
+    }
+
+    private fun showAppActionDialog(item: AppEntry, itemBinding: LayoutAppsItemBinding) {
+        val current = actionForEntry(item)
+        val metaOn = DataStore.metaAutoRouting
+        val options = arrayOf(
+            getString(if (metaOn) R.string.app_action_option_default_meta else R.string.app_action_option_default_vpn),
+            getString(R.string.app_action_option_bypass),
+            getString(R.string.app_action_option_force_proxy),
+        )
+        val actions = arrayOf(
+            AppRouteAction.DEFAULT,
+            AppRouteAction.BYPASS,
+            AppRouteAction.FORCE_PROXY,
+        )
+        val checkedIndex = actions.indexOf(current).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(item.name)
+            .setSingleChoiceItems(options, checkedIndex) { dialog, which ->
+                dialog.dismiss()
+                if (actions[which] != current) {
+                    applyAppAction(item, actions[which], itemBinding)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .showLiquid(itemBinding.root)
     }
 
     private fun updateResult() {
-        val changed = routing.scope != initialRouting.scope || routing.selected != initialRouting.selected
+        val changed = routing != initialRouting
         setResult(if (changed) RESULT_OK else RESULT_CANCELED)
     }
 
@@ -220,15 +340,24 @@ class AppManagerActivity : ThemedActivity() {
         }
     }
 
+    private fun sortRank(app: AppEntry): Int = when (actionForEntry(app)) {
+        AppRouteAction.FORCE_PROXY -> 0
+        AppRouteAction.BYPASS -> if (routing.scope == VpnAppScope.INCLUDE) 2 else 1
+        AppRouteAction.DEFAULT -> if (routing.scope == VpnAppScope.INCLUDE) 1 else 2
+    }
+
     private fun updateList() {
-        val editing = routing.scope != VpnAppScope.ALL
         binding.loading.isVisible = !loaded
         binding.list.isVisible = loaded && apps.isNotEmpty()
         binding.appPlaceholder.root.isVisible = loaded && apps.isEmpty()
-        binding.autoSelectProxyApps.isVisible = editing
+        binding.autoSelectProxyApps.isVisible = true
         binding.autoSelectProxyApps.isEnabled = loaded
+        binding.autoSelectProxyApps.setText(
+            if (routing.scope == VpnAppScope.INCLUDE) R.string.app_rules_auto_select_proxy
+            else R.string.app_rules_auto_select_china
+        )
         if (binding.list.isVisible) {
-            apps = apps.sortedWith(compareBy({ !isSelected(it) }, { it.name.toString() }))
+            apps = apps.sortedWith(compareBy({ sortRank(it) }, { it.name.toString() }))
             appsAdapter.filter()
         }
         updateSubtitle()
@@ -237,28 +366,45 @@ class AppManagerActivity : ThemedActivity() {
 
     private fun showScope() {
         val chip = when (routing.scope) {
-            VpnAppScope.ALL -> binding.appProxyModeDisable
             VpnAppScope.INCLUDE -> binding.appProxyModeOn
-            VpnAppScope.BYPASS -> binding.appProxyModeBypass
+            VpnAppScope.ALL, VpnAppScope.BYPASS -> binding.appProxyModeDisable
         }
         binding.bypassGroup.check(chip.id)
-        listOf(binding.appProxyModeDisable, binding.appProxyModeOn, binding.appProxyModeBypass)
+        listOf(binding.appProxyModeDisable, binding.appProxyModeOn)
             .forEach { it.applyLiquidGlassChip(it.isChecked) }
-        val scopeHint = when (routing.scope) {
-            VpnAppScope.ALL -> R.string.app_scope_all_hint
-            VpnAppScope.INCLUDE -> R.string.app_proxy_hint_proxy
-            VpnAppScope.BYPASS -> R.string.app_proxy_hint_bypass
+
+        val hintRes = if (routing.scope == VpnAppScope.INCLUDE) {
+            R.string.app_scope_include_interactive_hint
+        } else if (DataStore.metaAutoRouting) {
+            R.string.app_scope_smart_meta_hint
+        } else {
+            R.string.app_scope_smart_vpn_hint
         }
         binding.appRuleStatus.isVisible = true
-        val destination = if (DataStore.metaAutoRouting) R.string.app_scope_meta_on else R.string.app_scope_meta_off
-        binding.appRuleStatus.text = getString(scopeHint) + "\n" + getString(destination)
+        binding.appRuleStatus.text = getString(hintRes)
     }
 
     private fun updateSubtitle() {
-        val included = apps.count { routing.scope.includesApp(isSelected(it)) }
-        supportActionBar?.subtitle = if (loaded) {
-            getString(R.string.app_proxy_subtitle_bypass, apps.size - included, included)
-        } else null
+        if (!loaded) {
+            supportActionBar?.subtitle = null
+            return
+        }
+        var defCount = 0
+        var bypassCount = 0
+        var forceCount = 0
+        for (app in apps) {
+            when (actionForEntry(app)) {
+                AppRouteAction.DEFAULT -> defCount++
+                AppRouteAction.BYPASS -> bypassCount++
+                AppRouteAction.FORCE_PROXY -> forceCount++
+            }
+        }
+        supportActionBar?.subtitle = getString(
+            R.string.app_proxy_subtitle_three_state,
+            defCount,
+            bypassCount,
+            forceCount
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -296,18 +442,28 @@ class AppManagerActivity : ThemedActivity() {
 
         showScope()
         binding.bypassGroup.setOnCheckedChangeListener { _, checkedId ->
-            val scope = when (checkedId) {
-                R.id.appProxyModeDisable -> VpnAppScope.ALL
+            val targetScope = when (checkedId) {
+                R.id.appProxyModeDisable -> if (routing.bypassed.isEmpty()) VpnAppScope.ALL else VpnAppScope.BYPASS
                 R.id.appProxyModeOn -> VpnAppScope.INCLUDE
-                R.id.appProxyModeBypass -> VpnAppScope.BYPASS
                 else -> return@setOnCheckedChangeListener
             }
-            if (scope != routing.scope) {
-                save(routing.copy(scope = scope))
+            val wasInclude = routing.scope == VpnAppScope.INCLUDE
+            val nowInclude = targetScope == VpnAppScope.INCLUDE
+            if (wasInclude != nowInclude) {
+                save(routing.copy(scope = targetScope))
                 showScope()
                 if (loaded) updateList() else loadApps()
             }
         }
+
+        binding.filterCustomized.isChecked = false
+        binding.filterCustomized.applyLiquidGlassChip(false)
+        binding.filterCustomized.setOnCheckedChangeListener { chip, checked ->
+            binding.filterCustomized.applyLiquidGlassChip(checked)
+            chip.playJellyPop(0.8f)
+            appsAdapter.filter()
+        }
+
         binding.autoSelectProxyApps.applyLiquidGlassChip(false)
         binding.autoSelectProxyApps.setOnClickListener {
             it.playJellyPop(0.85f)
@@ -327,8 +483,8 @@ class AppManagerActivity : ThemedActivity() {
             appsAdapter.filter()
         }
 
-        binding.showSystemApps.isChecked = true
-        binding.showSystemApps.applyLiquidGlassChip(true)
+        binding.showSystemApps.isChecked = false
+        binding.showSystemApps.applyLiquidGlassChip(false)
         binding.showSystemApps.setOnCheckedChangeListener { chip, checked ->
             binding.showSystemApps.applyLiquidGlassChip(checked)
             chip.playJellyPop(0.8f)
@@ -344,22 +500,26 @@ class AppManagerActivity : ThemedActivity() {
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val editable = routing.scope != VpnAppScope.ALL && loaded
-        menu.findItem(R.id.action_invert_selections).isEnabled = editable
-        menu.findItem(R.id.action_clear_selections).isEnabled = editable
+        menu.findItem(R.id.action_invert_selections).isVisible = routing.scope == VpnAppScope.INCLUDE
+        menu.findItem(R.id.action_invert_selections).isEnabled = routing.scope == VpnAppScope.INCLUDE && loaded
+        menu.findItem(R.id.action_clear_selections).isEnabled = loaded
         return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_invert_selections -> {
-                val absent = routing.selected - apps.map { it.packageName }.toSet()
-                val inverted = apps.filterNot { isSelected(it) }.map { it.packageName }
-                save(routing.withSelection(absent + inverted))
-                updateList()
+                if (routing.scope == VpnAppScope.INCLUDE) {
+                    val absent = routing.included - apps.map { it.packageName }.toSet()
+                    val inverted = apps.filterNot { it.uid in includedUids }.map { it.packageName }
+                    val nextIncluded = absent + inverted
+                    save(routing.copy(included = nextIncluded, forcedProxy = routing.forcedProxy.intersect(nextIncluded)))
+                    updateList()
+                }
             }
             R.id.action_clear_selections -> {
-                save(routing.withSelection(emptySet()))
+                save(routing.clearAllOverrides())
+                showScope()
                 updateList()
             }
             R.id.action_export_clipboard -> {
@@ -384,7 +544,8 @@ class AppManagerActivity : ThemedActivity() {
     }
 
     private fun selectProxyApp() {
-        val bypass = routing.scope == VpnAppScope.BYPASS
+        val includeMode = routing.scope == VpnAppScope.INCLUDE
+        val bypass = !includeMode
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.confirm)
             .setMessage(if (bypass) R.string.auto_select_bypass_china_message else R.string.auto_select_proxy_apps_message)
@@ -393,7 +554,17 @@ class AppManagerActivity : ThemedActivity() {
                 autoSelectJob = lifecycleScope.launch {
                     val selected = withContext(Dispatchers.IO) { DefaultAppRouting.autoSelectPackages(bypass) }
                     autoSelectJob = null
-                    save(routing.withSelection(selected))
+                    val next = if (bypass) {
+                        val nextBypassed = selected - routing.forcedProxy
+                        routing.copy(
+                            scope = if (nextBypassed.isEmpty()) VpnAppScope.ALL else VpnAppScope.BYPASS,
+                            bypassed = nextBypassed,
+                        )
+                    } else {
+                        routing.copy(scope = VpnAppScope.INCLUDE, included = selected)
+                    }
+                    save(next)
+                    showScope()
                     updateList()
                 }
             }

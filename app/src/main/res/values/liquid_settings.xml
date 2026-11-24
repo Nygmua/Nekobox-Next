@@ -2,14 +2,17 @@
 <resources>
     <string name="cag_interface_motion">Interface &amp; Motion</string>
     <string name="liquid_jelly_mode">Liquid jelly motion intensity</string>
+    <string name="liquid_jelly_mode_summary">Adjust touch squash, bounce spring, and dialog pop intensity (5 levels; Light is smoothest)</string>
     <string name="liquid_dialog_blur">Backdrop glass blur</string>
-    <string name="liquid_dialog_blur_summary">Apply real-time translucent blur behind dialogs and popups (Android 12+)</string>
+    <string name="liquid_dialog_blur_summary">Adjust real-time Gaussian blur radius behind dialogs and popups (Android 12+, tap bars to preview)</string>
     <string name="liquid_ambient_glow">Ambient glass glow</string>
-    <string name="liquid_ambient_glow_summary">Render soft theme-tinted radial glow pools behind glass cards</string>
+    <string name="liquid_ambient_glow_summary">Adjust soft theme-tinted radial glow pools behind glass cards (5 levels, tap bars to preview)</string>
     <string name="liquid_scroll_effect">Elastic list scroll</string>
-    <string name="liquid_scroll_effect_summary">Enable jelly overscroll wave and smooth item pop-in while scrolling</string>
+    <string name="liquid_scroll_effect_summary">Adjust list overscroll bounce and scroll pop-in intensity (5 levels; Light skips heavy item springs)</string>
     <string name="liquid_haptics">Subtle tactile haptics</string>
     <string name="liquid_haptics_summary">Gentle tick feedback when opening menus and popups</string>
+    <string name="liquid_intensity_recommended_tag">Recommended</string>
+    <string name="liquid_intensity_turn_off">Turn off</string>
     <string name="connection_test_concurrent">URL test concurrency</string>
     <string name="connection_test_concurrent_summary">%d concurrent probes</string>
     <string name="dashboard_url">MetaCubeXD dashboard URL</string>
@@ -23,11 +26,31 @@
     <string name="backup_export_section">Backup &amp; Export</string>
     <string name="backup_restore_section">Restore &amp; Reset</string>
 
+    <string-array name="liquid_intensity_levels">
+        <item>Off</item>
+        <item>Level 1 · Light</item>
+        <item>Level 2 · Gentle</item>
+        <item>Level 3 · Standard</item>
+        <item>Level 4 · Strong</item>
+        <item>Level 5 · Maximum</item>
+    </string-array>
+
+    <string-array name="liquid_intensity_short_labels">
+        <item>Off</item>
+        <item>Light</item>
+        <item>Gentle</item>
+        <item>Standard</item>
+        <item>Strong</item>
+        <item>Max</item>
+    </string-array>
+
     <string-array name="liquid_jelly_mode_entries">
         <item>Off</item>
-        <item>Subtle</item>
+        <item>Light</item>
+        <item>Gentle</item>
         <item>Standard</item>
-        <item>Bouncy</item>
+        <item>Strong</item>
+        <item>Maximum</item>
     </string-array>
 
     <string-array name="connection_test_concurrent_values" translatable="false">

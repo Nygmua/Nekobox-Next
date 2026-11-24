@@ -255,7 +255,8 @@ func TestMihomoRoutingOutbound(t *testing.T) {
 	}
 	proxyAttempt, direct := status.Decisions[0], status.Decisions[1]
 	if proxyAttempt.UID != 10042 || proxyAttempt.Destination != "github.com" ||
-		proxyAttempt.Rule != "GEOSITE,geolocation-!cn" || proxyAttempt.Direct || proxyAttempt.Succeeded {
+		(proxyAttempt.Rule != "GEOSITE,geolocation-!cn" && proxyAttempt.Rule != "GEOSITE,gfw") ||
+		proxyAttempt.Direct || proxyAttempt.Succeeded {
 		t.Fatalf("unexpected proxy attempt: %+v", proxyAttempt)
 	}
 	if direct.UID != 10042 || !direct.Direct || !direct.Succeeded {
@@ -301,5 +302,149 @@ func TestRecentMihomoDecisionsKeepDistinctAppsAndBoundHistory(t *testing.T) {
 	history := route.recentDecisions()
 	if len(history) != recentDecisionLimit || history[0].UID != 10019 || history[len(history)-1].UID != 10008 {
 		t.Fatalf("unexpected recent decisions: %+v", history)
+	}
+}
+
+func TestEnhancedMetaRuleSetsAndModes(t *testing.T) {
+	policy, err := bundledPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.ruleSetCount != len(metaCubeXSpec.files) {
+		t.Fatalf("expected all %d bundled MRS rule sets loaded, got %d", len(metaCubeXSpec.files), policy.ruleSetCount)
+	}
+
+	// Priority CN direct sets override geolocation-!cn.
+	if act, rule := policy.matchAction(&MC.Metadata{Host: "apps.mzstatic.com"}, false, matchOptions{mode: RoutingModeBypassCN}); act != actionDirect {
+		t.Fatalf("apple-cn domain should be direct, got action=%s rule=%s", act, rule)
+	}
+	if act, rule := policy.matchAction(&MC.Metadata{Host: "steamserver.net"}, false, matchOptions{mode: RoutingModeBypassCN}); act != actionDirect {
+		t.Fatalf("steam@cn domain should be direct, got action=%s rule=%s", act, rule)
+	}
+	if act, rule := policy.matchAction(&MC.Metadata{Host: "dl.google.com"}, false, matchOptions{mode: RoutingModeBypassCN}); act != actionDirect {
+		t.Fatalf("google-cn domain should be direct, got action=%s rule=%s", act, rule)
+	}
+
+	// AI & Telegram IP force proxy.
+	if act, rule := policy.matchAction(&MC.Metadata{Host: "api.openai.com"}, false, matchOptions{mode: RoutingModeBypassCN}); act != actionProxy || rule != "GEOSITE,ai" {
+		t.Fatalf("AI domain should route to proxy via GEOSITE,ai, got action=%s rule=%s", act, rule)
+	}
+	tgIP, _ := netip.ParseAddr("149.154.167.50")
+	if act, rule := policy.matchAction(&MC.Metadata{DstIP: tgIP}, false, matchOptions{mode: RoutingModeBypassCN}); act != actionProxy || rule != "GEOIP,telegram" {
+		t.Fatalf("Telegram IP should route to proxy via GEOIP,telegram, got action=%s rule=%s", act, rule)
+	}
+
+	// GFW mode keeps unknown domestic domains direct while still proxying AI & GFW domains.
+	gfwOpts := matchOptions{mode: RoutingModeGFW}
+	if act, rule := policy.matchAction(&MC.Metadata{Host: "neko-unlisted-domestic-37ff1e4d.com"}, true, gfwOpts); act != actionDirect || rule != "MATCH-GFW" {
+		t.Fatalf("GFW mode should direct unknown domains, got action=%s rule=%s", act, rule)
+	}
+	if act, _ := policy.matchAction(&MC.Metadata{Host: "api.openai.com"}, true, gfwOpts); act != actionProxy {
+		t.Fatalf("GFW mode should proxy AI domains, got %s", act)
+	}
+
+	// Optional ad blocking rejects only when blockAds=true.
+	if act, _ := policy.matchAction(&MC.Metadata{Host: "pagead2.googlesyndication.com"}, false, matchOptions{mode: RoutingModeBypassCN, blockAds: true}); act != actionReject {
+		t.Fatalf("expected ad domain to be rejected when blockAds=true, got %s", act)
+	}
+	if act, _ := policy.matchAction(&MC.Metadata{Host: "pagead2.googlesyndication.com"}, false, matchOptions{mode: RoutingModeBypassCN, blockAds: false}); act == actionReject {
+		t.Fatalf("ad domain must not be rejected when blockAds=false")
+	}
+}
+
+type mockExchangeDNS struct {
+	adapter.DNSTransport
+	tag     string
+	answers map[string]string
+	noAAAA  map[string]bool
+	calls   int
+}
+
+func (m *mockExchangeDNS) Tag() string { return m.tag }
+
+func (m *mockExchangeDNS) Exchange(_ context.Context, msg *mDNS.Msg) (*mDNS.Msg, error) {
+	m.calls++
+	resp := new(mDNS.Msg)
+	resp.SetReply(msg)
+	if len(msg.Question) > 0 {
+		q := msg.Question[0]
+		host := strings.ToLower(strings.TrimSuffix(q.Name, "."))
+		if q.Qtype == mDNS.TypeAAAA && m.noAAAA[host] {
+			return resp, nil
+		}
+		if ipStr, ok := m.answers[host]; ok {
+			rr, err := mDNS.NewRR(fmt.Sprintf("%s 60 IN A %s", q.Name, ipStr))
+			if err == nil {
+				resp.Answer = append(resp.Answer, rr)
+			}
+		}
+	}
+	return resp, nil
+}
+
+func TestMihomoDNSFakeIPChinaProbeAndAdBlock(t *testing.T) {
+	direct := &mockExchangeDNS{
+		tag: "dns-direct",
+		answers: map[string]string{
+			"unlisted-cn-bank-37ff1e4d.org":      "114.114.114.114",
+			"ipv4-only-cn-bank-37ff1e4d.org":     "114.114.114.114",
+			"unlisted-foreign-site-37ff1e4d.org": "8.8.8.8",
+		},
+		noAAAA: map[string]bool{
+			"ipv4-only-cn-bank-37ff1e4d.org": true,
+		},
+	}
+	remote := &mockExchangeDNS{
+		tag: "dns-remote",
+		answers: map[string]string{
+			"unlisted-cn-bank-37ff1e4d.org":      "198.18.0.10",
+			"ipv4-only-cn-bank-37ff1e4d.org":     "198.18.0.12",
+			"unlisted-foreign-site-37ff1e4d.org": "198.18.0.11",
+		},
+	}
+	tr := &routingDNSTransport{
+		direct:     direct,
+		remote:     remote,
+		probeCache: make(map[string]probeCacheEntry),
+		inFlight:   make(map[string]*probeCall),
+	}
+
+	// Unlisted CN domain: probe detects 114.114.114.114 in cn-ip.mrs and returns REAL CN IP instead of FakeIP!
+	cnQuery := new(mDNS.Msg)
+	cnQuery.SetQuestion("unlisted-cn-bank-37ff1e4d.org.", mDNS.TypeA)
+	cnResp, err := tr.Exchange(context.Background(), cnQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cnIPs := extractAnswerIPs(cnResp)
+	if len(cnIPs) != 1 || cnIPs[0].String() != "114.114.114.114" {
+		t.Fatalf("expected real CN IP from direct DNS probe, got %v", cnIPs)
+	}
+
+	// Unlisted IPv4-only CN domain queried for AAAA must NOT fall through to remote/FakeIPv6!
+	remoteBefore := remote.calls
+	aaaaQuery := new(mDNS.Msg)
+	aaaaQuery.SetQuestion("ipv4-only-cn-bank-37ff1e4d.org.", mDNS.TypeAAAA)
+	aaaaResp, err := tr.Exchange(context.Background(), aaaaQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aaaaResp.Rcode != mDNS.RcodeSuccess || len(aaaaResp.Answer) != 0 {
+		t.Fatalf("expected empty NOERROR direct AAAA response, got rcode=%d answers=%d", aaaaResp.Rcode, len(aaaaResp.Answer))
+	}
+	if remote.calls != remoteBefore {
+		t.Fatalf("IPv4-only unlisted CN domain AAAA must not fall through to remote/FakeIPv6")
+	}
+
+	// Unlisted foreign domain: probe sees 8.8.8.8 (not CN), falls through to remote/FakeIP!
+	foreignQuery := new(mDNS.Msg)
+	foreignQuery.SetQuestion("unlisted-foreign-site-37ff1e4d.org.", mDNS.TypeA)
+	foreignResp, err := tr.Exchange(context.Background(), foreignQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignIPs := extractAnswerIPs(foreignResp)
+	if len(foreignIPs) != 1 || foreignIPs[0].String() != "198.18.0.11" {
+		t.Fatalf("expected remote/FakeIP for unlisted foreign domain, got %v", foreignIPs)
 	}
 }

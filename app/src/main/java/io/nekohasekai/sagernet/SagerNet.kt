@@ -84,6 +84,7 @@ class SagerNet : Application(),
         }
 
         if (isMainProcess) {
+            DataStore.ensureLiquidLevelsMigrated()
             Theme.apply(this)
             Theme.applyNightTheme()
             runOnDefaultDispatcher {

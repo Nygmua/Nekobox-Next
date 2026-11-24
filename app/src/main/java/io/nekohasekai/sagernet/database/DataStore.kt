@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.database
 import android.os.Binder
 import androidx.preference.PreferenceDataStore
 import io.nekohasekai.sagernet.CONNECTION_TEST_URL
+import io.nekohasekai.sagernet.GroupOrder
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.Key
@@ -35,7 +36,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var currentProfile by configurationStore.long(Key.PROFILE_CURRENT)
 
     var selectedProxy by configurationStore.long(Key.PROFILE_ID)
-    var selectedGroup by configurationStore.long(Key.PROFILE_GROUP) { currentGroupId() } // "ungrouped" group id = 1
+    var selectedGroup by configurationStore.long(Key.PROFILE_GROUP) { ProxyGroup.GROUP_ID_ALL }
+    var allGroupOrder by configurationStore.int(Key.ALL_GROUP_ORDER) { GroupOrder.ORIGIN }
 
     // only in bg process
     var vpnService: VpnService? = null
@@ -46,22 +48,26 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var runningTest = false
 
     fun currentGroupId(): Long {
-        val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1)
+        val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1L)
         if (currentSelected > 0L) return currentSelected
         val groups = SagerDatabase.groupDao.allGroups()
         if (groups.isNotEmpty()) {
             val groupId = groups[0].id
-            selectedGroup = groupId
+            if (currentSelected != ProxyGroup.GROUP_ID_ALL) {
+                selectedGroup = groupId
+            }
             return groupId
         }
         val groupId = SagerDatabase.groupDao.createGroup(ProxyGroup(ungrouped = true))
-        selectedGroup = groupId
+        if (currentSelected != ProxyGroup.GROUP_ID_ALL) {
+            selectedGroup = groupId
+        }
         return groupId
     }
 
     fun currentGroup(): ProxyGroup {
         var group: ProxyGroup? = null
-        val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1)
+        val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1L)
         if (currentSelected > 0L) {
             group = SagerDatabase.groupDao.getById(currentSelected)
         }
@@ -74,15 +80,22 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         } else {
             group = groups[0]
         }
-        selectedGroup = group.id
+        if (currentSelected != ProxyGroup.GROUP_ID_ALL) {
+            selectedGroup = group.id
+        }
         return group
     }
 
     fun selectedGroupForImport(): Long {
-        val current = currentGroup()
-        if (current.type == GroupType.BASIC) return current.id
+        val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1L)
+        if (currentSelected > 0L) {
+            val current = SagerDatabase.groupDao.getById(currentSelected)
+            if (current != null && current.type == GroupType.BASIC) return current.id
+        }
         val groups = SagerDatabase.groupDao.allGroups()
-        return groups.find { it.type == GroupType.BASIC }!!.id
+        groups.find { it.ungrouped }?.let { return it.id }
+        groups.find { it.type == GroupType.BASIC }?.let { return it.id }
+        return SagerDatabase.groupDao.createGroup(ProxyGroup(ungrouped = true))
     }
 
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
@@ -156,6 +169,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         set(value) {
             configurationStore.putBoolean(Key.META_AUTO_ROUTING, value)
         }
+    var metaRuleSource by configurationStore.string(Key.META_RULE_SOURCE) { "metacubex" }
+    var metaRoutingMode by configurationStore.string(Key.META_ROUTING_MODE) { "bypass_cn" }
+    var metaBlockAds by configurationStore.boolean(Key.META_BLOCK_ADS) { false }
     internal var vpnAppRouting: VpnAppRouting
         get() {
             configurationStore.getString(Key.VPN_APP_ROUTING)?.let { return VpnAppRouting.decode(it) }
@@ -182,11 +198,95 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     // Liquid Glass & Motion
     var classicUi by configurationStore.boolean(Key.CLASSIC_UI)
-    var liquidJellyMode by configurationStore.stringToInt(Key.LIQUID_JELLY_MODE) { 2 }
-    var liquidDialogBlur by configurationStore.boolean(Key.LIQUID_DIALOG_BLUR) { true }
     var liquidHaptics by configurationStore.boolean(Key.LIQUID_HAPTICS) { true }
-    var liquidScrollEffect by configurationStore.boolean(Key.LIQUID_SCROLL_EFFECT) { true }
-    var liquidAmbientGlow by configurationStore.boolean(Key.LIQUID_AMBIENT_GLOW) { true }
+
+    @Volatile
+    private var liquidLevelsChecked = false
+
+    fun ensureLiquidLevelsMigrated() {
+        if (liquidLevelsChecked) return
+        synchronized(this) {
+            if (liquidLevelsChecked) return
+            if (configurationStore.getBoolean(Key.LIQUID_LEVELS_V154_MIGRATED) != true) {
+                val migrated = resolveLiquidLevelsV154(
+                    legacyJellyMode = configurationStore.getString(Key.LIQUID_JELLY_MODE)?.toIntOrNull(),
+                    legacyDialogBlur = configurationStore.getBoolean(Key.LIQUID_DIALOG_BLUR),
+                    legacyAmbientGlow = configurationStore.getBoolean(Key.LIQUID_AMBIENT_GLOW),
+                    legacyScrollEffect = configurationStore.getBoolean(Key.LIQUID_SCROLL_EFFECT),
+                )
+                configurationStore.putString(Key.LIQUID_JELLY_MODE, migrated.jellyLevel.toString())
+                configurationStore.putInt(Key.LIQUID_DIALOG_BLUR_LEVEL, migrated.dialogBlurLevel)
+                configurationStore.putInt(Key.LIQUID_AMBIENT_GLOW_LEVEL, migrated.ambientGlowLevel)
+                configurationStore.putInt(Key.LIQUID_SCROLL_EFFECT_LEVEL, migrated.scrollEffectLevel)
+                configurationStore.putBoolean(Key.LIQUID_LEVELS_V154_MIGRATED, true)
+            }
+            liquidLevelsChecked = true
+        }
+    }
+
+    var liquidJellyMode: Int
+        get() {
+            ensureLiquidLevelsMigrated()
+            return (configurationStore.getString(Key.LIQUID_JELLY_MODE)?.toIntOrNull() ?: 1).coerceIn(0, 5)
+        }
+        set(value) {
+            ensureLiquidLevelsMigrated()
+            configurationStore.putString(Key.LIQUID_JELLY_MODE, value.coerceIn(0, 5).toString())
+        }
+
+    var liquidDialogBlurLevel: Int
+        get() {
+            ensureLiquidLevelsMigrated()
+            return (configurationStore.getInt(Key.LIQUID_DIALOG_BLUR_LEVEL) ?: 3).coerceIn(0, 5)
+        }
+        set(value) {
+            ensureLiquidLevelsMigrated()
+            val clamped = value.coerceIn(0, 5)
+            configurationStore.putInt(Key.LIQUID_DIALOG_BLUR_LEVEL, clamped)
+            configurationStore.putBoolean(Key.LIQUID_DIALOG_BLUR, clamped > 0)
+        }
+
+    var liquidAmbientGlowLevel: Int
+        get() {
+            ensureLiquidLevelsMigrated()
+            return (configurationStore.getInt(Key.LIQUID_AMBIENT_GLOW_LEVEL) ?: 1).coerceIn(0, 5)
+        }
+        set(value) {
+            ensureLiquidLevelsMigrated()
+            val clamped = value.coerceIn(0, 5)
+            configurationStore.putInt(Key.LIQUID_AMBIENT_GLOW_LEVEL, clamped)
+            configurationStore.putBoolean(Key.LIQUID_AMBIENT_GLOW, clamped > 0)
+        }
+
+    var liquidScrollEffectLevel: Int
+        get() {
+            ensureLiquidLevelsMigrated()
+            return (configurationStore.getInt(Key.LIQUID_SCROLL_EFFECT_LEVEL) ?: 1).coerceIn(0, 5)
+        }
+        set(value) {
+            ensureLiquidLevelsMigrated()
+            val clamped = value.coerceIn(0, 5)
+            configurationStore.putInt(Key.LIQUID_SCROLL_EFFECT_LEVEL, clamped)
+            configurationStore.putBoolean(Key.LIQUID_SCROLL_EFFECT, clamped > 0)
+        }
+
+    var liquidDialogBlur: Boolean
+        get() = liquidDialogBlurLevel > 0
+        set(value) {
+            liquidDialogBlurLevel = if (value) 3 else 0
+        }
+
+    var liquidAmbientGlow: Boolean
+        get() = liquidAmbientGlowLevel > 0
+        set(value) {
+            liquidAmbientGlowLevel = if (value) 1 else 0
+        }
+
+    var liquidScrollEffect: Boolean
+        get() = liquidScrollEffectLevel > 0
+        set(value) {
+            liquidScrollEffectLevel = if (value) 1 else 0
+        }
 
     // protocol
 
@@ -280,6 +380,30 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
     }
 }
+
+internal data class LiquidLevelsV154(
+    val jellyLevel: Int,
+    val dialogBlurLevel: Int,
+    val ambientGlowLevel: Int,
+    val scrollEffectLevel: Int,
+)
+
+/**
+ * One-time v1.5.4 migration: defaults motion/glow/scroll to Light (level 1) for lag-free fluidity
+ * and keeps backdrop glass blur at the current Standard default (level 3), while respecting any
+ * explicit Off choices from earlier versions.
+ */
+internal fun resolveLiquidLevelsV154(
+    legacyJellyMode: Int?,
+    legacyDialogBlur: Boolean?,
+    legacyAmbientGlow: Boolean?,
+    legacyScrollEffect: Boolean?,
+): LiquidLevelsV154 = LiquidLevelsV154(
+    jellyLevel = if (legacyJellyMode == 0) 0 else 1,
+    dialogBlurLevel = if (legacyDialogBlur == false) 0 else 3,
+    ambientGlowLevel = if (legacyAmbientGlow == false) 0 else 1,
+    scrollEffectLevel = if (legacyScrollEffect == false) 0 else 1,
+)
 
 internal fun resolveMetaAutoRouting(saved: Boolean?, legacyMode: String?): Boolean {
     if (saved != null) return saved

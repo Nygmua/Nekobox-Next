@@ -11,4 +11,5 @@ interface ISagerNetService {
 
   int urlTest();
   String getMetaRoutingStatus();
+  String refreshMetaRules();
 }

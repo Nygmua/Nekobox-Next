@@ -14,19 +14,37 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
     internal lateinit var vpnApps: VpnAppRouting
         private set
     private var metaRouting = false
+    private var metaRuleSource = "metacubex"
+    private var metaRoutingMode = "bypass_cn"
+    private var metaBlockAds = false
     var displayProfileName = ServiceNotification.genTitle(profile)
     var looper: TrafficLooper? = null
 
     override fun buildConfig() {
         vpnApps = DataStore.vpnAppRouting
         metaRouting = DataStore.metaAutoRouting
-        config = buildConfig(profile, metaAutoRouting = metaRouting)
+        metaRuleSource = DataStore.metaRuleSource
+        metaRoutingMode = DataStore.metaRoutingMode
+        metaBlockAds = DataStore.metaBlockAds
+        config = buildConfig(
+            profile,
+            metaAutoRouting = metaRouting,
+            vpnAppRouting = vpnApps,
+            metaRuleSource = metaRuleSource,
+            metaRoutingMode = metaRoutingMode,
+            metaBlockAds = metaBlockAds,
+        )
     }
 
     fun hasChangedAppRouting(): Boolean {
         val current = DataStore.vpnAppRouting
-        return metaRouting != DataStore.metaAutoRouting || vpnApps.scope != current.scope ||
-            vpnApps.selected != current.selected
+        return metaRouting != DataStore.metaAutoRouting ||
+            metaRuleSource != DataStore.metaRuleSource ||
+            metaRoutingMode != DataStore.metaRoutingMode ||
+            metaBlockAds != DataStore.metaBlockAds ||
+            vpnApps.scope != current.scope ||
+            vpnApps.selected != current.selected ||
+            vpnApps.activeForcedProxy != current.activeForcedProxy
     }
 
     override fun launch() {

@@ -584,11 +584,11 @@ internal object AppUpdater {
         }
     }
 
-    private fun getText(url: String): String {
+    internal fun getText(url: String, accept: String = "application/vnd.github+json"): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Nekobox-Next")
-            .header("Accept", "application/vnd.github+json")
+            .apply { if (accept.isNotEmpty()) header("Accept", accept) }
             .build()
         val clients = buildClientOrder(metadataClient)
         var lastError: IOException? = null

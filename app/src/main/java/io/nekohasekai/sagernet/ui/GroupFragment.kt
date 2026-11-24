@@ -174,7 +174,13 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
         suspend fun reload() {
             val groups = SagerDatabase.groupDao.allGroups().toMutableList()
-            if (groups.size > 1 && SagerDatabase.proxyDao.countByGroup(groups.find { it.ungrouped }!!.id) == 0L) groups.removeAll { it.ungrouped }
+            if (groups.size > 1) {
+                groups.find { it.ungrouped }?.let { ungrouped ->
+                    if (SagerDatabase.proxyDao.countByGroup(ungrouped.id) == 0L && ungrouped.name.isNullOrBlank()) {
+                        groups.remove(ungrouped)
+                    }
+                }
+            }
             groupList.clear()
             groupList.addAll(groups)
             groupListView.post {
@@ -254,11 +260,11 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         }
 
         override suspend fun groupAdd(group: ProxyGroup) {
-            groupList.add(group)
             delay(300L)
 
             onMainDispatcher {
                 undoManager.flush()
+                groupList.add(group)
                 notifyItemInserted(groupList.size - 1)
 
                 if (group.type == GroupType.SUBSCRIPTION) {
@@ -268,15 +274,15 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         }
 
         override suspend fun groupRemoved(groupId: Long) {
-            val index = groupList.indexOfFirst { it.id == groupId }
-            if (index == -1) return
+            val remaining = SagerDatabase.groupDao.allGroups().size
+            if (remaining <= 2) {
+                reload()
+                return
+            }
             onMainDispatcher {
                 undoManager.flush()
-                if (SagerDatabase.groupDao.allGroups().size <= 2) {
-                    runOnDefaultDispatcher {
-                        reload()
-                    }
-                } else {
+                val index = groupList.indexOfFirst { it.id == groupId }
+                if (index != -1) {
                     groupList.removeAt(index)
                     notifyItemRemoved(index)
                 }
@@ -284,26 +290,25 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         }
 
         override suspend fun groupUpdated(group: ProxyGroup) {
-            val index = groupList.indexOfFirst { it.id == group.id }
-            if (index == -1) {
-                reload()
-                return
-            }
-            groupList[index] = group
             onMainDispatcher {
+                val index = groupList.indexOfFirst { it.id == group.id }
+                if (index == -1) {
+                    runOnDefaultDispatcher { reload() }
+                    return@onMainDispatcher
+                }
                 undoManager.flush()
-
+                groupList[index] = group
                 notifyItemChanged(index)
             }
         }
 
         override suspend fun groupUpdated(groupId: Long) {
-            val index = groupList.indexOfFirst { it.id == groupId }
-            if (index == -1) {
-                reload()
-                return
-            }
             onMainDispatcher {
+                val index = groupList.indexOfFirst { it.id == groupId }
+                if (index == -1) {
+                    runOnDefaultDispatcher { reload() }
+                    return@onMainDispatcher
+                }
                 notifyItemChanged(index)
             }
         }
@@ -412,17 +417,19 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             editButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
             optionsButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
             updateButton.attachJellyTouch(squashX = 0.87f, squashY = 0.83f, cornerRadiusDp = 999f)
-            itemView.setOnClickListener { it.playJellyPop(0.75f) }
-
-            editButton.isGone = proxyGroup.ungrouped
-            updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
-            groupName.text = proxyGroup.displayName()
-
-            editButton.setOnClickListener {
+            val openEdit = View.OnClickListener {
+                it.playJellyPop(0.75f)
                 startActivity(Intent(it.context, GroupSettingsActivity::class.java).apply {
                     putExtra(GroupSettingsActivity.EXTRA_GROUP_ID, group.id)
                 })
             }
+            itemView.setOnClickListener(openEdit)
+
+            editButton.isGone = false
+            updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
+            groupName.text = proxyGroup.displayName()
+
+            editButton.setOnClickListener(openEdit)
 
             updateButton.setOnClickListener {
                 GroupUpdater.startUpdate(proxyGroup, true)
@@ -458,7 +465,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
                 subscriptionUpdateProgress.isVisible = false
                 updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
-                editButton.isGone = proxyGroup.ungrouped
+                editButton.isGone = false
             }
 
             val subscription = proxyGroup.subscription

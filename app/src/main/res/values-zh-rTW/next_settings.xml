@@ -56,10 +56,54 @@
     <string name="routing_check_site_summary">點擊造訪 ip.net.coffee，快速檢查國內外分流與目前出口 IP 是否正常。</string>
     <string name="routing_open_failed">無法開啟連結</string>
     <string name="routing_notice_title">使用方式</string>
-    <string name="routing_notice_summary">日常使用可維持「全部進入 VPN」和 Meta 自動分流。想指定哪些應用程式進入或繞過 VPN，就編輯應用程式清單。網站例外可在「路由」新增。</string>
+    <string name="routing_notice_summary">預設由 Meta 自動分流國內外流量；進入「分應用代理」可直接點擊任意應用程式切換預設分流 / 繞過直連 / 強制代理；如需指定網站走特定節點，可在側邊欄「路由」新增（始終最高優先順序）。</string>
     <string name="app_vpn_included">進入 VPN</string>
     <string name="app_vpn_bypassed">繞過 VPN</string>
     <string name="app_vpn_status">%1$s\n%2$s (%3$d)</string>
+
+    <string name="group_all">全部</string>
+    <string name="app_scope_smart">智慧分流（全部）</string>
+    <string name="app_filter_customized">僅看已自訂</string>
+    <string name="app_action_default_meta">預設分流</string>
+    <string name="app_action_default_vpn">預設代理</string>
+    <string name="app_action_bypass">繞過直連</string>
+    <string name="app_action_force_proxy">強制代理</string>
+    <string name="app_action_option_default_meta">預設分流（遵循自訂路由 + Meta 智慧規則）</string>
+    <string name="app_action_option_default_vpn">預設進入 VPN（遵循自訂路由規則）</string>
+    <string name="app_action_option_bypass">繞過直連（不進入 VPN，本地直連）</string>
+    <string name="app_action_option_force_proxy">強制代理（跳過國內直連，強制走目前節點）</string>
+    <string name="app_status_default_meta">預設 · Meta 分流</string>
+    <string name="app_status_force_proxy">強制走代理</string>
+    <string name="app_proxy_subtitle_three_state">預設 %1$d 個 · 繞過 %2$d 個 · 強制代理 %3$d 個</string>
+    <string name="app_scope_smart_meta_hint">全部應用程式預設走 Meta 智慧分流。點擊右側標籤可一鍵切換「預設 / 繞過 / 強制代理」，點擊整列可自由選擇。</string>
+    <string name="app_scope_smart_vpn_hint">全部應用程式預設進入 VPN。點擊右側標籤可一鍵切換「預設 / 繞過 / 強制代理」。</string>
+    <string name="app_scope_include_interactive_hint">僅選取的應用程式進入 VPN，其餘應用程式繞過直連。點擊右側標籤可切換「繞過 / 預設 / 強制代理」。</string>
+    <string name="app_scope_smart_summary_default">全部應用程式預設智慧分流（點擊可單獨設為繞過或強制代理）</string>
+    <string name="app_scope_smart_summary_counts">預設分流 · 繞過 %1$d 個 · 強制代理 %2$d 個</string>
+    <string name="edit_proxy_apps_summary_proxy_forced">僅選取 %1$d 個進入 VPN · 其中強制代理 %2$d 個</string>
+    <string name="app_rules_auto_select_china">一鍵國產直連</string>
+    <string name="app_rules_auto_select_proxy">自動選擇海外應用程式</string>
+
+    <string name="meta_rule_source_title">規則來源</string>
+    <string name="meta_routing_mode_title">分流模式</string>
+    <string name="meta_block_ads_title">封鎖常見廣告網域</string>
+    <string name="meta_block_ads_summary">使用廣告規則集攔截常見廣告網域（預設關閉，避免影響部分應用程式功能）</string>
+    <string name="meta_rules_refresh_now">立即更新分流規則</string>
+    <string name="meta_rules_refresh_now_summary">從目前選定的規則來源取得最新 .mrs 規則集</string>
+    <string name="meta_rules_refreshing">正在取得最新分流規則…</string>
+    <string name="meta_rules_refresh_success">分流規則已更新至最新版本</string>
+    <string name="meta_rules_refresh_failed">規則更新失敗：%1$s</string>
+    <string name="meta_rules_sets_count">已載入規則 · %1$d 套規則集</string>
+    <string name="meta_rules_rejected">已攔截</string>
+
+    <string-array name="meta_rule_source_entries">
+        <item>MetaCubeX 官方加強版（17 套內建 · 推薦）</item>
+        <item>DustinWin 精校版（15 套線上）</item>
+    </string-array>
+    <string-array name="meta_routing_mode_entries">
+        <item>繞過大陸（國內直連，其餘代理 · 預設）</item>
+        <item>GFW 精簡模式（僅被封與 AI 走代理）</item>
+    </string-array>
 
     <string name="subscription_doh_url_error">此連結是 DoH 加密 DNS 位址，並非節點訂閱連結，請在群組設定中檢查並替換為正確的訂閱網址。</string>
 

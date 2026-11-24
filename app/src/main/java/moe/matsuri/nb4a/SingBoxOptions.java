@@ -4392,6 +4392,9 @@ public class SingBoxOptions {
     public static class Outbound_MihomoRoutingOptions extends Outbound {
         public String proxy;
         public String direct;
+        public String rule_source;
+        public String mode;
+        public Boolean block_ads;
     }
 
     public static class Outbound_SelectorOptions extends Outbound {

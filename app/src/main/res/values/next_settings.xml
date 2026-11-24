@@ -56,10 +56,62 @@
     <string name="routing_check_site_summary">Open ip.net.coffee to inspect your current routing split and outbound IP.</string>
     <string name="routing_open_failed">Could not open the link</string>
     <string name="routing_notice_title">Getting started</string>
-    <string name="routing_notice_summary">Start with all apps in the VPN and Meta enabled. Edit the app list to include or bypass specific apps. For a website exception, add a custom rule in Routing.</string>
+    <string name="routing_notice_summary">Meta automatic routing handles mainland China vs. overseas traffic by default. Open Per-App Proxy to tap any app and switch between Auto, Bypass, or Force Proxy. Custom rules in Routing always take top priority.</string>
     <string name="app_vpn_included">In VPN</string>
     <string name="app_vpn_bypassed">Bypasses VPN</string>
     <string name="app_vpn_status">%1$s\n%2$s (%3$d)</string>
+
+    <string name="group_all">All</string>
+    <string name="app_scope_smart">Smart split (All)</string>
+    <string name="app_filter_customized">Customized only</string>
+    <string name="app_action_default_meta">Auto</string>
+    <string name="app_action_default_vpn">VPN</string>
+    <string name="app_action_bypass">Bypass</string>
+    <string name="app_action_force_proxy">Proxy</string>
+    <string name="app_action_option_default_meta">Follow default Meta auto routing</string>
+    <string name="app_action_option_default_vpn">Follow default VPN &amp; custom rules</string>
+    <string name="app_action_option_bypass">Bypass VPN (Direct)</string>
+    <string name="app_action_option_force_proxy">Force Proxy (Always via node)</string>
+    <string name="app_status_default_meta">Default · Meta split</string>
+    <string name="app_status_force_proxy">Force proxy</string>
+    <string name="app_proxy_subtitle_three_state">Auto %1$d · Bypass %2$d · Force proxy %3$d</string>
+    <string name="app_scope_smart_meta_hint">All apps use Meta auto routing by default. Tap any badge to cycle Auto / Bypass / Force Proxy, or tap a row to choose.</string>
+    <string name="app_scope_smart_vpn_hint">All apps enter VPN by default. Tap any badge to switch between VPN, Bypass, or Force Proxy.</string>
+    <string name="app_scope_include_interactive_hint">Only selected apps enter VPN; others bypass VPN. Tap any badge to cycle Bypass / Auto / Force Proxy.</string>
+    <string name="app_scope_smart_summary_default">All apps follow Meta auto routing (tap to customize per-app bypass or force proxy)</string>
+    <string name="app_scope_smart_summary_counts">Auto split · Bypass %1$d · Force proxy %2$d</string>
+    <string name="edit_proxy_apps_summary_proxy_forced">%1$d selected in VPN · %2$d force proxy</string>
+    <string name="app_rules_auto_select_china">One-tap bypass China apps</string>
+    <string name="app_rules_auto_select_proxy">Auto-select overseas apps</string>
+
+    <string name="meta_rule_source_title">Rule set source</string>
+    <string name="meta_routing_mode_title">Routing mode</string>
+    <string name="meta_block_ads_title">Block common ads</string>
+    <string name="meta_block_ads_summary">Reject known ad domains via rule set (off by default to avoid breaking in-app features)</string>
+    <string name="meta_rules_refresh_now">Update rules now</string>
+    <string name="meta_rules_refresh_now_summary">Fetch the latest .mrs rule sets from the selected source</string>
+    <string name="meta_rules_refreshing">Updating Meta rule sets…</string>
+    <string name="meta_rules_refresh_success">Meta rule sets updated</string>
+    <string name="meta_rules_refresh_failed">Rule update failed: %1$s</string>
+    <string name="meta_rules_sets_count">Loaded sets · %1$d rule sets</string>
+    <string name="meta_rules_rejected">Blocked</string>
+
+    <string-array name="meta_rule_source_entries">
+        <item>MetaCubeX Full (17 bundled sets · Recommended)</item>
+        <item>DustinWin Curated (15 online sets)</item>
+    </string-array>
+    <string-array name="meta_rule_source_values" translatable="false">
+        <item>metacubex</item>
+        <item>dustinwin</item>
+    </string-array>
+    <string-array name="meta_routing_mode_entries">
+        <item>Bypass Mainland China (Default)</item>
+        <item>GFW List Only (Proxy blocked &amp; AI)</item>
+    </string-array>
+    <string-array name="meta_routing_mode_values" translatable="false">
+        <item>bypass_cn</item>
+        <item>gfw</item>
+    </string-array>
 
     <string name="subscription_doh_url_error">This link is a DNS-over-HTTPS (DoH) endpoint rather than a proxy subscription URL. Please check and replace it in Group settings.</string>
 

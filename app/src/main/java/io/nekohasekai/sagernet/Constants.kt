@@ -30,6 +30,10 @@ object Key {
     const val PROXY_APPS_INITIALIZED = "proxyAppsInitialized"
     const val APP_ROUTING_MODE = "appRoutingMode"
     const val META_AUTO_ROUTING = "metaAutoRouting"
+    const val META_RULE_SOURCE = "metaRuleSource"
+    const val META_ROUTING_MODE = "metaRoutingMode"
+    const val META_BLOCK_ADS = "metaBlockAds"
+    const val ALL_GROUP_ORDER = "allGroupOrder"
     const val CLASSIC_UI = "classicUi"
     const val CORE_UPDATES = "coreUpdates"
     const val BYPASS_MODE = "bypassMode"
@@ -163,9 +167,13 @@ object Key {
     // Liquid Glass & Motion
     const val LIQUID_JELLY_MODE = "liquidJellyMode"
     const val LIQUID_DIALOG_BLUR = "liquidDialogBlur"
+    const val LIQUID_DIALOG_BLUR_LEVEL = "liquidDialogBlurLevel"
     const val LIQUID_HAPTICS = "liquidHaptics"
     const val LIQUID_SCROLL_EFFECT = "liquidScrollEffect"
+    const val LIQUID_SCROLL_EFFECT_LEVEL = "liquidScrollEffectLevel"
     const val LIQUID_AMBIENT_GLOW = "liquidAmbientGlow"
+    const val LIQUID_AMBIENT_GLOW_LEVEL = "liquidAmbientGlowLevel"
+    const val LIQUID_LEVELS_V154_MIGRATED = "liquidLevelsV154Migrated"
 }
 
 object TunImplementation {

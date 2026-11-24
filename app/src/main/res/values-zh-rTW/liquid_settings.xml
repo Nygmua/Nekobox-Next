@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cag_interface_motion">介面與動效</string>
+    <string name="liquid_jelly_mode">液態果凍動效強度</string>
+    <string name="liquid_jelly_mode_summary">調整點擊果凍回彈與彈窗展開幅度（五段可調，輕度最流暢）</string>
+    <string name="liquid_dialog_blur">彈窗背景毛玻璃模糊</string>
+    <string name="liquid_dialog_blur_summary">調整對話方塊後方即時高斯模糊強度（Android 12+，點擊強度條即時預覽）</string>
+    <string name="liquid_ambient_glow">主題環境流光底色</string>
+    <string name="liquid_ambient_glow_summary">調整液態玻璃卡片後方的主題色光暈強度（五段可調，點擊即時預覽）</string>
+    <string name="liquid_scroll_effect">清單彈性捲動動效</string>
+    <string name="liquid_scroll_effect_summary">調整清單捲動入場與越界彈性回彈強度（五段可調，輕度更順滑省電）</string>
+    <string name="liquid_haptics">靈動觸感微震回饋</string>
+    <string name="liquid_haptics_summary">彈出選單或對話方塊時提供細膩的輕觸震動回饋</string>
+    <string name="liquid_intensity_recommended_tag">推薦</string>
+    <string name="liquid_intensity_turn_off">關閉此效果</string>
+    <string name="connection_test_concurrent">批次測速並發執行緒數</string>
+    <string name="connection_test_concurrent_summary">同時測試 %d 個節點</string>
+    <string name="dashboard_url">MetaCubeXD 面板位址</string>
+    <string name="about_repo_title">專案倉庫（GitHub）</string>
+    <string name="about_releases_title">版本發佈（Releases）</string>
+    <string name="about_no_stable_release_title">暫無正式版發佈</string>
+    <string name="about_no_stable_release_message">目前倉庫僅發佈了預覽版（Pre-release），是否立即檢查最新預覽版更新？</string>
+    <string name="about_check_preview_action">檢查預覽版</string>
+    <string name="about_versions_copied">已複製核心版本資訊</string>
+    <string name="selected_apps_count">已選 %d 個應用程式</string>
+    <string name="backup_export_section">備份與匯出</string>
+    <string name="backup_restore_section">還原與重設</string>
+
+    <string-array name="liquid_intensity_levels">
+        <item>已關閉</item>
+        <item>1 檔 · 輕度</item>
+        <item>2 檔 · 適中</item>
+        <item>3 檔 · 標準</item>
+        <item>4 檔 · 濃郁</item>
+        <item>5 檔 · 極致</item>
+    </string-array>
+
+    <string-array name="liquid_intensity_short_labels">
+        <item>關閉</item>
+        <item>輕度</item>
+        <item>適中</item>
+        <item>標準</item>
+        <item>濃郁</item>
+        <item>極致</item>
+    </string-array>
+
+    <string-array name="liquid_jelly_mode_entries">
+        <item>關閉</item>
+        <item>輕度</item>
+        <item>適中</item>
+        <item>標準</item>
+        <item>濃郁</item>
+        <item>極致</item>
+    </string-array>
+</resources>

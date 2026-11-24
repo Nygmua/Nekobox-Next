@@ -104,6 +104,12 @@ class BaseService {
             return if (proxy.isInitialized()) proxy.box.metaRoutingStatus() else ""
         }
 
+        override fun refreshMetaRules(): String {
+            val proxy = data?.proxy ?: error("core not started")
+            if (!proxy.isInitialized()) error("core not started")
+            return proxy.box.refreshMetaRules()
+        }
+
         override fun registerCallback(cb: ISagerNetServiceCallback, id: Int) {
             if (id == SagerConnection.CONNECTION_ID_RESTART_BG) {
                 Runtime.getRuntime().exit(0)

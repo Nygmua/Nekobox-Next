@@ -57,12 +57,8 @@ abstract class ThemedActivity : AppCompatActivity {
 
         if (!isDialog) {
             applySeamlessEdgeToEdge()
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LiquidGlass.isDialogBlurEnabled()) {
-            runCatching {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.attributes = window.attributes.apply { blurBehindRadius = 40 }
-                window.setBackgroundBlurRadius(30)
-            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            LiquidGlass.applyWindowBlur(window)
         }
 
         if (LiquidMotion.areAnimationsEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

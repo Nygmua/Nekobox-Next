@@ -41,6 +41,7 @@ class GroupSettingsActivity(
 
     private lateinit var frontProxyPreference: OutboundPreference
     private lateinit var landingProxyPreference: OutboundPreference
+    private var editingUngrouped: Boolean = false
 
     fun ProxyGroup.init() {
         DataStore.groupName = name ?: ""
@@ -64,8 +65,12 @@ class GroupSettingsActivity(
     }
 
     fun ProxyGroup.serialize() {
-        name = DataStore.groupName.takeIf { it.isNotBlank() } ?: "My group"
-        type = DataStore.groupType
+        name = if (ungrouped) {
+            DataStore.groupName.trim().takeIf { it.isNotBlank() }
+        } else {
+            DataStore.groupName.takeIf { it.isNotBlank() } ?: "My group"
+        }
+        type = if (ungrouped) GroupType.BASIC else DataStore.groupType
         order = DataStore.groupOrder
         isSelector = DataStore.groupIsSelector
 
@@ -133,9 +138,12 @@ class GroupSettingsActivity(
         val subscriptionUpdate = findPreference<PreferenceCategory>(Key.SUBSCRIPTION_UPDATE)!!
 
         fun updateGroupType(groupType: Int = DataStore.groupType) {
-            val isSubscription = groupType == GroupType.SUBSCRIPTION
+            val isSubscription = !editingUngrouped && groupType == GroupType.SUBSCRIPTION
             groupSubscription.isVisible = isSubscription
             subscriptionUpdate.isVisible = isSubscription
+        }
+        if (editingUngrouped) {
+            groupType.isVisible = false
         }
         updateGroupType()
         groupType.setOnPreferenceChangeListener { _, newValue ->
@@ -212,6 +220,7 @@ class GroupSettingsActivity(
             DataStore.editingId = editingId
             runOnDefaultDispatcher {
                 if (editingId == 0L) {
+                    editingUngrouped = false
                     ProxyGroup().init()
                 } else {
                     val entity = SagerDatabase.groupDao.getById(editingId)
@@ -221,10 +230,12 @@ class GroupSettingsActivity(
                         }
                         return@runOnDefaultDispatcher
                     }
+                    editingUngrouped = entity.ungrouped
                     entity.init()
                 }
 
                 onMainDispatcher {
+                    invalidateOptionsMenu()
                     supportFragmentManager.beginTransaction()
                         .replace(R.id.settings, MyPreferenceFragmentCompat())
                         .commit()
@@ -266,6 +277,9 @@ class GroupSettingsActivity(
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.profile_config_menu, menu)
+        if (editingUngrouped) {
+            menu.findItem(R.id.action_delete)?.isVisible = false
+        }
         return true
     }
 

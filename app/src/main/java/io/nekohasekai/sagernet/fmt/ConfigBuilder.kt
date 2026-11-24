@@ -8,6 +8,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.database.VpnAppRouting
 import io.nekohasekai.sagernet.fmt.ConfigBuildResult.IndexEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
@@ -61,7 +62,44 @@ const val TAG_BLOCK = "block"
 
 const val LOCALHOST = "127.0.0.1"
 
-internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boolean, useFakeDns: Boolean) {
+internal fun MyOptions.addForceProxyAppRules(
+    forceProxyPackages: Collection<String>,
+    defaultProxyTag: String,
+    isVPN: Boolean,
+    useFakeDns: Boolean,
+    lookupUid: (String) -> Int? = { PackageCache[it] },
+) {
+    if (!isVPN || forceProxyPackages.isEmpty()) return
+    val uids = resolveRuleUids(forceProxyPackages, vpn = true, lookup = lookupUid)
+    if (uids.isNullOrEmpty()) return
+    route.find_process = true
+    route.rules.add(Rule_DefaultOptions().apply {
+        user_id = uids
+        outbound = defaultProxyTag
+    })
+    if (useFakeDns) {
+        dns.rules.add(DNSRule_DefaultOptions().apply {
+            user_id = uids
+            inbound = listOf("tun-in")
+            query_type = listOf("A", "AAAA")
+            server = "dns-fake"
+            disable_cache = true
+        })
+    }
+    dns.rules.add(DNSRule_DefaultOptions().apply {
+        user_id = uids
+        server = "dns-remote"
+    })
+}
+
+internal fun MyOptions.addMetaRouting(
+    defaultProxyTag: String,
+    useHttpProxy: Boolean,
+    useFakeDns: Boolean,
+    ruleSource: String = "metacubex",
+    mode: String = "bypass_cn",
+    blockAds: Boolean = false,
+) {
     val metaTag = "meta-auto"
     val inboundsWithMeta = if (useHttpProxy) listOf("tun-in", TAG_MIXED) else listOf("tun-in")
     route.find_process = true
@@ -70,6 +108,9 @@ internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boo
         tag = metaTag
         this.proxy = defaultProxyTag
         direct = TAG_BYPASS
+        this.rule_source = ruleSource
+        this.mode = mode
+        this.block_ads = blockAds
     })
     route.rules.add(Rule_DefaultOptions().apply {
         inbound = inboundsWithMeta
@@ -159,8 +200,15 @@ class ConfigBuildResult(
     data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
 }
 
-fun buildConfig(
-    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false, metaAutoRouting: Boolean? = null
+internal fun buildConfig(
+    proxy: ProxyEntity,
+    forTest: Boolean = false,
+    forExport: Boolean = false,
+    metaAutoRouting: Boolean? = null,
+    vpnAppRouting: VpnAppRouting? = null,
+    metaRuleSource: String? = null,
+    metaRoutingMode: String? = null,
+    metaBlockAds: Boolean? = null,
 ): ConfigBuildResult {
 
     if (proxy.type == TYPE_CONFIG) {
@@ -872,9 +920,23 @@ fun buildConfig(
         dns.strategy = autoDnsDomainStrategy(
             SingBoxOptionsUtil.domainStrategy(if (forTest) "dns-direct" else "dns-remote")
         )
+        if (!forTest && !forExport && isVPN) {
+            val activeForced = (vpnAppRouting ?: DataStore.vpnAppRouting).activeForcedProxy
+            if (activeForced.isNotEmpty()) {
+                PackageCache.awaitLoadSync()
+                addForceProxyAppRules(activeForced, defaultProxyTag, isVPN = true, useFakeDns = useFakeDns)
+            }
+        }
         if (useMetaRouting) {
             val useHttpProxy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && DataStore.appendHttpProxy
-            addMetaRouting(defaultProxyTag, useHttpProxy, useFakeDns)
+            addMetaRouting(
+                defaultProxyTag = defaultProxyTag,
+                useHttpProxy = useHttpProxy,
+                useFakeDns = useFakeDns,
+                ruleSource = metaRuleSource ?: DataStore.metaRuleSource,
+                mode = metaRoutingMode ?: DataStore.metaRoutingMode,
+                blockAds = metaBlockAds ?: DataStore.metaBlockAds,
+            )
         }
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {

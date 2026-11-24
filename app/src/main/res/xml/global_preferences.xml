@@ -109,31 +109,25 @@
             app:key="classicUi"
             app:title="@string/classic_ui"
             app:summary="@string/classic_ui_summary" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="2"
-            app:entries="@array/liquid_jelly_mode_entries"
-            app:entryValues="@array/int_array_4"
+        <Preference
             app:icon="@drawable/ic_maps_360"
             app:key="liquidJellyMode"
-            app:title="@string/liquid_jelly_mode"
-            app:useSimpleSummaryProvider="true" />
-        <SwitchPreference
-            app:defaultValue="true"
+            app:persistent="false"
+            app:title="@string/liquid_jelly_mode" />
+        <Preference
             app:icon="@drawable/ic_baseline_texture_24"
-            app:key="liquidDialogBlur"
-            app:summary="@string/liquid_dialog_blur_summary"
+            app:key="liquidDialogBlurLevel"
+            app:persistent="false"
             app:title="@string/liquid_dialog_blur" />
-        <SwitchPreference
-            app:defaultValue="true"
+        <Preference
             app:icon="@drawable/ic_baseline_wb_sunny_24"
-            app:key="liquidAmbientGlow"
-            app:summary="@string/liquid_ambient_glow_summary"
+            app:key="liquidAmbientGlowLevel"
+            app:persistent="false"
             app:title="@string/liquid_ambient_glow" />
-        <SwitchPreference
-            app:defaultValue="true"
+        <Preference
             app:icon="@drawable/ic_baseline_stream_24"
-            app:key="liquidScrollEffect"
-            app:summary="@string/liquid_scroll_effect_summary"
+            app:key="liquidScrollEffectLevel"
+            app:persistent="false"
             app:title="@string/liquid_scroll_effect" />
         <SwitchPreference
             app:defaultValue="true"

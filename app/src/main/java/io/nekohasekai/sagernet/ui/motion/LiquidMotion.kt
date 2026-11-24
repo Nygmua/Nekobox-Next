@@ -61,28 +61,49 @@ object LiquidMotion {
     private val TAG_LEFT_ICON = R.id.liquid_tag_left_icon_target
 
     private fun jellyMode(): Int = if (LiquidGlass.isClassic()) 0
-        else runCatching { DataStore.liquidJellyMode }.getOrDefault(2)
+        else runCatching { DataStore.liquidJellyMode }.getOrDefault(1).coerceIn(0, 5)
 
-    fun jellyIntensity(): Float = when (jellyMode()) {
+    fun jellyIntensity(level: Int = jellyMode()): Float = when (level.coerceIn(0, 5)) {
         0 -> 0f
-        1 -> 0.60f
-        3 -> 1.35f
-        else -> 1f
+        1 -> 0.38f
+        2 -> 0.62f
+        3 -> 0.90f
+        4 -> 1.15f
+        else -> 1.40f
     }
+
+    fun scrollEffectLevel(): Int = if (LiquidGlass.isClassic()) 0
+        else runCatching { DataStore.liquidScrollEffectLevel }.getOrDefault(1).coerceIn(0, 5)
+
+    fun scrollEffectIntensity(level: Int = scrollEffectLevel()): Float = when (level.coerceIn(0, 5)) {
+        0 -> 0f
+        1 -> 0.35f
+        2 -> 0.60f
+        3 -> 0.90f
+        4 -> 1.18f
+        else -> 1.45f
+    }
+
+    private fun allowTouchTilt(): Boolean = jellyMode() >= 2
+    private fun allowTouchGlow(): Boolean = jellyMode() >= 3
+    private fun allowGlassSheenSweep(): Boolean = jellyMode() >= 3
 
     fun isHapticsEnabled(): Boolean = !LiquidGlass.isClassic() &&
         runCatching { DataStore.liquidHaptics }.getOrDefault(true)
 
-    fun isScrollEffectEnabled(): Boolean = !LiquidGlass.isClassic() &&
-        runCatching { DataStore.liquidScrollEffect }.getOrDefault(true)
+    fun isScrollEffectEnabled(): Boolean = scrollEffectLevel() > 0
+
+    private fun areSystemAnimatorsEnabled(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled() else true
 
     fun areAnimationsEnabled(): Boolean {
         if (jellyMode() == 0) return false
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ValueAnimator.areAnimatorsEnabled()
-        } else {
-            true
-        }
+        return areSystemAnimatorsEnabled()
+    }
+
+    private fun areScrollAnimationsEnabled(): Boolean {
+        if (scrollEffectLevel() == 0) return false
+        return areSystemAnimatorsEnabled()
     }
 
     fun View.performSubtleHaptic() {
@@ -271,7 +292,7 @@ object LiquidMotion {
 
     /** Plays a brief diagonal refractive glass light sweep across a newly opened glass surface. */
     fun View.playGlassSheenSweep(cornerRadiusDp: Float = 26f, durationMs: Long = 440L) {
-        if (!areAnimationsEnabled()) return
+        if (!areAnimationsEnabled() || !allowGlassSheenSweep()) return
         doOnPreDraw {
             if (width <= 2 || height <= 2) return@doOnPreDraw
             val density = resources.displayMetrics.density
@@ -347,38 +368,48 @@ object LiquidMotion {
         setTag(TAG_JELLY_ATTACHED, true)
 
         val density = resources.displayMetrics.density
-        val glow = if (enableGlow) {
-            LiquidTouchGlowDrawable(cornerRadiusDp * density).also {
-                setTag(TAG_TOUCH_GLOW, it)
-                overlay.add(it)
+        var glow: LiquidTouchGlowDrawable? = null
+
+        fun getOrCreateGlow(view: View): LiquidTouchGlowDrawable? {
+            if (!enableGlow) return null
+            glow?.let { return it }
+            return LiquidTouchGlowDrawable(cornerRadiusDp * density).also {
+                glow = it
+                view.setTag(TAG_TOUCH_GLOW, it)
+                view.overlay.add(it)
             }
-        } else null
+        }
 
         setOnTouchListener { v, event ->
             if (!areAnimationsEnabled() || !v.isEnabled) return@setOnTouchListener false
-            val intensity = jellyIntensity()
-            val effSquashX = (1f - (1f - squashX) * intensity).coerceIn(0.76f, 0.98f)
-            val effSquashY = (1f - (1f - squashY) * intensity).coerceIn(0.72f, 0.98f)
+            val mode = jellyMode()
+            val intensity = jellyIntensity(mode)
+            val effSquashX = (1f - (1f - squashX) * intensity).coerceIn(0.76f, 0.99f)
+            val effSquashY = (1f - (1f - squashY) * intensity).coerceIn(0.72f, 0.99f)
             val effVelX = popVelocityX * intensity
             val effVelY = popVelocityY * intensity
-            val effTilt = tiltDegrees * intensity
-            val boundIcon = v.getTag(TAG_LEFT_ICON) as? View
+            val effTilt = if (allowTouchTilt()) tiltDegrees * intensity else 0f
+            val useGlow = allowTouchGlow()
+            val animateIcon = mode >= 2
+            val boundIcon = if (animateIcon) v.getTag(TAG_LEFT_ICON) as? View else null
+            val releaseDampingX = if (mode == 1) 0.56f else 0.29f
+            val releaseDampingY = if (mode == 1) 0.52f else 0.25f
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     LiquidOrigin.capturePoint(event.rawX, event.rawY)
                     if (v.width > 0 && v.height > 0) {
-                        v.cameraDistance = 8000f * density
-                        v.pivotX = v.width * 0.5f
-                        v.pivotY = v.height * 0.5f
-                        val nx = ((event.x / v.width) - 0.5f) * 2f
-                        val ny = ((event.y / v.height) - 0.5f) * 2f
                         if (effTilt > 0f) {
+                            v.cameraDistance = 8000f * density
+                            v.pivotX = v.width * 0.5f
+                            v.pivotY = v.height * 0.5f
+                            val nx = ((event.x / v.width) - 0.5f) * 2f
+                            val ny = ((event.y / v.height) - 0.5f) * 2f
                             v.springFor(TAG_SPRING_RY, DynamicAnimation.ROTATION_Y, 0f, 0.62f, 520f)
                                 .animateToFinalPosition((nx * effTilt).coerceIn(-effTilt, effTilt))
                             v.springFor(TAG_SPRING_RX, DynamicAnimation.ROTATION_X, 0f, 0.62f, 520f)
                                 .animateToFinalPosition((-ny * effTilt).coerceIn(-effTilt, effTilt))
                         }
-                        glow?.onPress(event.x, event.y, v.width, v.height)
+                        if (useGlow) getOrCreateGlow(v)?.onPress(event.x, event.y, v.width, v.height)
                     }
                     v.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.62f, 600f)
                         .animateToFinalPosition(effSquashX)
@@ -398,39 +429,39 @@ object LiquidMotion {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (v.width > 0 && v.height > 0) {
-                        val nx = ((event.x / v.width) - 0.5f) * 2f
-                        val ny = ((event.y / v.height) - 0.5f) * 2f
+                    if (v.width > 0 && v.height > 0 && (effTilt > 0f || useGlow)) {
                         if (effTilt > 0f) {
+                            val nx = ((event.x / v.width) - 0.5f) * 2f
+                            val ny = ((event.y / v.height) - 0.5f) * 2f
                             v.springFor(TAG_SPRING_RY, DynamicAnimation.ROTATION_Y, 0f, 0.68f, 480f)
                                 .animateToFinalPosition((nx * effTilt).coerceIn(-effTilt, effTilt))
                             v.springFor(TAG_SPRING_RX, DynamicAnimation.ROTATION_X, 0f, 0.68f, 480f)
                                 .animateToFinalPosition((-ny * effTilt).coerceIn(-effTilt, effTilt))
                         }
-                        glow?.onMove(event.x, event.y)
+                        if (useGlow) glow?.onMove(event.x, event.y)
                     }
                 }
 
                 MotionEvent.ACTION_UP -> {
                     LiquidOrigin.capturePoint(event.rawX, event.rawY)
-                    glow?.onRelease(expand = true)
+                    if (useGlow) glow?.onRelease(expand = true) else glow?.reset()
                     if (effTilt > 0f) {
                         v.springFor(TAG_SPRING_RY, DynamicAnimation.ROTATION_Y, 0f, 0.34f, 360f)
                             .animateToFinalPosition(0f)
                         v.springFor(TAG_SPRING_RX, DynamicAnimation.ROTATION_X, 0f, 0.34f, 360f)
                             .animateToFinalPosition(0f)
                     }
-                    v.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.29f, 330f)
+                    v.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, releaseDampingX, 360f)
                         .setStartVelocity(effVelX)
                         .animateToFinalPosition(1f)
-                    v.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.25f, 265f)
+                    v.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, releaseDampingY, 310f)
                         .setStartVelocity(effVelY)
                         .animateToFinalPosition(1f)
                     boundIcon?.playIconSpring(intensity = 1.05f, tiltSign = 1f)
                 }
 
                 MotionEvent.ACTION_CANCEL -> {
-                    glow?.onRelease(expand = false)
+                    if (useGlow) glow?.onRelease(expand = false) else glow?.reset()
                     if (effTilt > 0f) {
                         v.springFor(TAG_SPRING_RY, DynamicAnimation.ROTATION_Y, 0f, 0.55f, 380f)
                             .animateToFinalPosition(0f)
@@ -456,15 +487,18 @@ object LiquidMotion {
     }
 
     /** Plays a juicy, volume-preserving asymmetric jelly wobble pulse. */
-    fun View.playJellyPop(intensity: Float = 1f) {
-        if (!areAnimationsEnabled()) return
-        val k = (intensity * jellyIntensity()).coerceIn(0.3f, 1.6f)
+    fun View.playJellyPop(intensity: Float = 1f, levelOverride: Int? = null) {
+        val level = levelOverride ?: jellyMode()
+        if (level <= 0 || !areSystemAnimatorsEnabled()) return
+        val k = (intensity * jellyIntensity(level)).coerceIn(0.22f, 1.6f)
         scaleX = (1f - 0.10f * k).coerceAtLeast(0.80f)
         scaleY = (1f + 0.09f * k).coerceAtMost(1.16f)
-        springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.27f, 330f)
+        val dampX = if (level == 1) 0.56f else 0.27f
+        val dampY = if (level == 1) 0.52f else 0.24f
+        springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, dampX, 360f)
             .setStartVelocity(3.6f * k)
             .animateToFinalPosition(1f)
-        springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.24f, 265f)
+        springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, dampY, 300f)
             .setStartVelocity(-2.4f * k)
             .animateToFinalPosition(1f)
     }
@@ -485,6 +519,27 @@ object LiquidMotion {
             val h = height.toFloat()
             if (w <= 1f || h <= 1f) return@doOnPreDraw
 
+            val mode = jellyMode()
+            val k = jellyIntensity(mode)
+            if (mode == 1) {
+                // Ultra-light crisp pop for Level 1 (Light): zero heavy cascade/sheen overhead.
+                pivotX = w * 0.5f
+                pivotY = h * 0.5f
+                translationX = 0f
+                translationY = resources.displayMetrics.density * 8f
+                scaleX = 0.92f
+                scaleY = 0.92f
+                alpha = 0f
+                animate().alpha(1f).setDuration(110L).start()
+                springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.78f, 500f)
+                    .animateToFinalPosition(0f)
+                springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.68f, 520f)
+                    .animateToFinalPosition(1f)
+                springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.68f, 520f)
+                    .animateToFinalPosition(1f)
+                return@doOnPreDraw
+            }
+
             val loc = IntArray(2)
             getLocationOnScreen(loc)
             val cx = loc[0] + w * 0.5f
@@ -496,18 +551,20 @@ object LiquidMotion {
                 val dx = (origin.x - cx).coerceIn(-w * 0.85f, w * 0.85f)
                 val dy = (origin.y - cy).coerceIn(-h * 0.85f, h * 0.85f)
                 val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                val travelFactor = if (dist > 12f) 0.58f else 0f
+                val travelFactor = if (dist > 12f) (0.42f * k).coerceAtMost(0.58f) else 0f
                 translationX = dx * travelFactor
                 translationY = dy * travelFactor
             } else {
                 pivotX = w * 0.5f
                 pivotY = h * 0.5f
                 translationX = 0f
-                translationY = resources.displayMetrics.density * 16f
+                translationY = resources.displayMetrics.density * 14f
             }
 
-            scaleX = 0.22f
-            scaleY = 0.16f
+            val startScaleX = (1f - 0.65f * k.coerceAtMost(1.1f)).coerceIn(0.22f, 0.78f)
+            val startScaleY = (1f - 0.70f * k.coerceAtMost(1.1f)).coerceIn(0.16f, 0.74f)
+            scaleX = startScaleX
+            scaleY = startScaleY
             alpha = 0f
 
             animate().alpha(1f).setDuration(140L).start()
@@ -515,16 +572,19 @@ object LiquidMotion {
                 .animateToFinalPosition(0f)
             springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.56f, 340f)
                 .animateToFinalPosition(0f)
-            val k = jellyIntensity()
-            springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, (0.39f / k).coerceIn(0.28f, 0.58f), 330f)
-                .setStartVelocity(2.1f * k)
+            springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, (0.39f / k).coerceIn(0.28f, 0.62f), 340f)
+                .setStartVelocity(2.0f * k)
                 .animateToFinalPosition(1f)
-            springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, (0.33f / k).coerceIn(0.24f, 0.54f), 270f)
-                .setStartVelocity(2.5f * k)
+            springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, (0.33f / k).coerceIn(0.24f, 0.58f), 280f)
+                .setStartVelocity(2.3f * k)
                 .animateToFinalPosition(1f)
 
-            playGlassSheenSweep(cornerRadiusDp = cornerRadiusDp, durationMs = 460L)
-            cascadeInnerContent(this)
+            if (allowGlassSheenSweep()) {
+                playGlassSheenSweep(cornerRadiusDp = cornerRadiusDp, durationMs = 460L)
+            }
+            if (mode >= 3) {
+                cascadeInnerContent(this)
+            }
         }
     }
 
@@ -583,32 +643,37 @@ object LiquidMotion {
 
         addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
-                if (!areAnimationsEnabled() || !isScrollEffectEnabled()) return
+                val level = scrollEffectLevel()
+                // Level 0 = off; Level 1 (Light) skips per-item entrance springs for lag-free fast scrolling.
+                if (level < 2 || !areScrollAnimationsEnabled()) return
                 if (!isUserScrolling && lastScrollDy == 0) return
+                val k = scrollEffectIntensity(level)
                 val density = view.resources.displayMetrics.density
                 val dir = if (lastScrollDy >= 0) 1f else -1f
-                view.translationY = dir * density * 15f
-                view.scaleX = 0.93f
-                view.scaleY = 0.95f
-                view.alpha = 0.78f
+                view.translationY = dir * density * (15f * k).coerceAtMost(24f)
+                view.scaleX = (1f - 0.07f * k).coerceAtLeast(0.88f)
+                view.scaleY = (1f - 0.05f * k).coerceAtLeast(0.90f)
+                view.alpha = (1f - 0.22f * k).coerceAtLeast(0.66f)
                 view.animate().alpha(1f).setDuration(155L).start()
-                view.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.44f, 360f)
-                    .setStartVelocity(1.5f).animateToFinalPosition(1f)
-                view.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.40f, 320f)
-                    .setStartVelocity(1.7f).animateToFinalPosition(1f)
-                view.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.54f, 330f)
+                view.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.48f, 380f)
+                    .setStartVelocity(1.4f * k).animateToFinalPosition(1f)
+                view.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.44f, 340f)
+                    .setStartVelocity(1.6f * k).animateToFinalPosition(1f)
+                view.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.56f, 350f)
                     .animateToFinalPosition(0f)
-                (view.getTag(TAG_LEFT_ICON) as? View)?.let { icon ->
-                    if (icon.visibility == View.VISIBLE) {
-                        icon.scaleX = 0.78f
-                        icon.scaleY = 0.78f
-                        icon.rotation = if (dir > 0f) -7f else 7f
-                        icon.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.36f, 360f)
-                            .setStartVelocity(2.2f).animateToFinalPosition(1f)
-                        icon.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.36f, 360f)
-                            .setStartVelocity(2.2f).animateToFinalPosition(1f)
-                        icon.springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.34f, 310f)
-                            .animateToFinalPosition(0f)
+                if (level >= 3) {
+                    (view.getTag(TAG_LEFT_ICON) as? View)?.let { icon ->
+                        if (icon.visibility == View.VISIBLE) {
+                            icon.scaleX = (1f - 0.22f * k).coerceAtLeast(0.70f)
+                            icon.scaleY = (1f - 0.22f * k).coerceAtLeast(0.70f)
+                            icon.rotation = (if (dir > 0f) -7f else 7f) * k.coerceAtMost(1.3f)
+                            icon.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.36f, 360f)
+                                .setStartVelocity(2.2f * k).animateToFinalPosition(1f)
+                            icon.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.36f, 360f)
+                                .setStartVelocity(2.2f * k).animateToFinalPosition(1f)
+                            icon.springFor(TAG_SPRING_ROT, DynamicAnimation.ROTATION, 0f, 0.34f, 310f)
+                                .animateToFinalPosition(0f)
+                        }
                     }
                 }
             }
@@ -653,7 +718,7 @@ object LiquidMotion {
                 abs(child.scaleY - 1f) > 0.005f ||
                 abs(child.scaleX - 1f) > 0.005f
             if (!shifted) continue
-            if (areAnimationsEnabled()) {
+            if (areScrollAnimationsEnabled()) {
                 child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.48f, 320f)
                     .animateToFinalPosition(0f)
                 child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.42f, 340f)
@@ -668,7 +733,7 @@ object LiquidMotion {
         }
     }
 
-    /** Controlled half-amplitude progressive-wave elastic jelly overscroll for vertical RecyclerViews. */
+    /** Controlled progressive-wave elastic jelly overscroll scaled by 5-level intensity. */
     private class JellyEdgeEffectFactory : RecyclerView.EdgeEffectFactory() {
         override fun createEdgeEffect(recyclerView: RecyclerView, direction: Int): EdgeEffect {
             return object : EdgeEffect(recyclerView.context) {
@@ -697,13 +762,13 @@ object LiquidMotion {
                 }
 
                 private fun handlePull(deltaDistance: Float) {
-                    if (!areAnimationsEnabled() || !isScrollEffectEnabled()) return
+                    if (!areScrollAnimationsEnabled()) return
                     if (direction != DIRECTION_TOP && direction != DIRECTION_BOTTOM) return
+                    val k = scrollEffectIntensity()
                     val h = recyclerView.height.toFloat().coerceAtLeast(1f)
                     val sign = if (direction == DIRECTION_BOTTOM) -1f else 1f
-                    // Tightened 50% compared to v1 so downward scrolling never over-stretches
-                    val maxShift = h * 0.082f
-                    val baseDelta = sign * h * deltaDistance * 0.24f
+                    val maxShift = h * (0.082f * k).coerceAtMost(0.135f)
+                    val baseDelta = sign * h * deltaDistance * (0.24f * k)
                     val count = recyclerView.childCount
                     for (i in 0 until count) {
                         val child = recyclerView.getChildAt(i)
@@ -715,7 +780,7 @@ object LiquidMotion {
                         val waveWeight = 1.08f - distRatio * 0.56f
                         val nextY = (child.translationY + baseDelta * waveWeight).coerceIn(-maxShift, maxShift)
                         child.translationY = nextY
-                        val stretch = (abs(nextY) / maxShift) * 0.036f * waveWeight
+                        val stretch = (abs(nextY) / maxShift.coerceAtLeast(1f)) * (0.036f * k) * waveWeight
                         child.scaleY = 1f + stretch
                         child.scaleX = 1f - stretch * 0.40f
                     }
@@ -726,38 +791,45 @@ object LiquidMotion {
                 }
 
                 override fun onAbsorb(velocity: Int) {
-                    if (!areAnimationsEnabled() || !isScrollEffectEnabled()) return
+                    if (!areScrollAnimationsEnabled()) return
                     if (direction != DIRECTION_TOP && direction != DIRECTION_BOTTOM) return
+                    val k = scrollEffectIntensity()
                     val sign = if (direction == DIRECTION_BOTTOM) -1f else 1f
-                    val impulse = sign * (velocity * 0.24f).coerceIn(-1150f, 1150f)
+                    val maxImpulse = 1150f * k
+                    val impulse = sign * (velocity * 0.24f * k).coerceIn(-maxImpulse, maxImpulse)
                     val count = recyclerView.childCount
+                    val dampY = if (scrollEffectLevel() == 1) 0.62f else 0.42f
                     for (i in 0 until count) {
                         val child = recyclerView.getChildAt(i)
                         val rank = if (direction == DIRECTION_TOP) i else (count - 1 - i)
                         val waveStiffness = (300f - rank * 12f).coerceAtLeast(200f)
-                        child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.42f, waveStiffness)
+                        child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, dampY, waveStiffness)
                             .setStartVelocity(impulse * (1f - rank * 0.06f).coerceAtLeast(0.45f))
                             .animateToFinalPosition(0f)
-                        child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.38f, waveStiffness + 20f)
-                            .setStartVelocity(sign(impulse) * 0.7f)
+                        child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, dampY, waveStiffness + 20f)
+                            .setStartVelocity(sign(impulse) * 0.65f * k)
                             .animateToFinalPosition(1f)
-                        child.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.42f, waveStiffness + 30f)
+                        child.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, dampY, waveStiffness + 30f)
                             .animateToFinalPosition(1f)
                     }
                 }
 
                 private fun springBack() {
-                    if (!areAnimationsEnabled()) return
+                    if (!areScrollAnimationsEnabled()) {
+                        resetResidualOverscroll(recyclerView)
+                        return
+                    }
+                    val damp = if (scrollEffectLevel() == 1) 0.64f else 0.44f
                     val count = recyclerView.childCount
                     for (i in 0 until count) {
                         val child = recyclerView.getChildAt(i)
                         val rank = if (direction == DIRECTION_TOP) i else (count - 1 - i)
                         val waveStiffness = (320f - rank * 12f).coerceAtLeast(210f)
-                        child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, 0.44f, waveStiffness)
+                        child.springFor(TAG_SPRING_TY, DynamicAnimation.TRANSLATION_Y, 0f, damp, waveStiffness)
                             .animateToFinalPosition(0f)
-                        child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, 0.38f, waveStiffness + 15f)
+                        child.springFor(TAG_SPRING_Y, DynamicAnimation.SCALE_Y, 1f, damp, waveStiffness + 15f)
                             .animateToFinalPosition(1f)
-                        child.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, 0.40f, waveStiffness + 25f)
+                        child.springFor(TAG_SPRING_X, DynamicAnimation.SCALE_X, 1f, damp, waveStiffness + 25f)
                             .animateToFinalPosition(1f)
                     }
                 }
@@ -777,11 +849,12 @@ object LiquidMotion {
                 page.translationX = 0f
                 return@setPageTransformer
             }
+            val k = jellyIntensity().coerceAtMost(1.1f)
             val absPos = abs(position).coerceAtMost(1f)
-            page.scaleX = 1f - absPos * 0.06f
-            page.scaleY = 1f - absPos * 0.04f
-            page.alpha = 1f - absPos * 0.28f
-            page.translationX = -position * page.width * 0.05f
+            page.scaleX = 1f - absPos * 0.055f * k
+            page.scaleY = 1f - absPos * 0.035f * k
+            page.alpha = 1f - absPos * 0.24f * k
+            page.translationX = -position * page.width * 0.045f * k
         }
     }
 

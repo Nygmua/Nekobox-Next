@@ -115,16 +115,59 @@ object LiquidGlass {
     fun inkPrimary(context: Context): Int = context.getColorAttr(R.attr.appTextPrimary)
     fun inkSecondary(context: Context): Int = context.getColorAttr(R.attr.appTextSecondary)
 
-    fun isDialogBlurEnabled(): Boolean = !isClassic() &&
-        runCatching { DataStore.liquidDialogBlur }.getOrDefault(true)
+    fun dialogBlurLevel(): Int = if (isClassic()) 0
+        else runCatching { DataStore.liquidDialogBlurLevel }.getOrDefault(3).coerceIn(0, 5)
 
-    fun isAmbientGlowEnabled(): Boolean = runCatching { DataStore.liquidAmbientGlow }.getOrDefault(true)
+    fun isDialogBlurEnabled(): Boolean = dialogBlurLevel() > 0
+
+    fun dialogBlurBehindRadius(level: Int = dialogBlurLevel()): Int = when (level.coerceIn(0, 5)) {
+        0 -> 0
+        1 -> 14
+        2 -> 26
+        3 -> 40
+        4 -> 56
+        else -> 76
+    }
+
+    fun dialogBackgroundBlurRadius(level: Int = dialogBlurLevel()): Int = when (level.coerceIn(0, 5)) {
+        0 -> 0
+        1 -> 10
+        2 -> 20
+        3 -> 30
+        4 -> 42
+        else -> 58
+    }
+
+    fun applyWindowBlur(window: android.view.Window, level: Int = dialogBlurLevel()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val effective = if (isClassic()) 0 else level.coerceIn(0, 5)
+        runCatching {
+            if (effective <= 0) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = 0
+                }
+                window.setBackgroundBlurRadius(0)
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = dialogBlurBehindRadius(effective)
+                }
+                window.setBackgroundBlurRadius(dialogBackgroundBlurRadius(effective))
+            }
+        }
+    }
+
+    fun ambientGlowLevel(): Int = if (isClassic()) 0
+        else runCatching { DataStore.liquidAmbientGlowLevel }.getOrDefault(1).coerceIn(0, 5)
+
+    fun isAmbientGlowEnabled(): Boolean = ambientGlowLevel() > 0
 
     /**
-     * Ambient Apple Liquid Glass frosted canvas with whisper-subtle theme-tinted radial
+     * Ambient Apple Liquid Glass frosted canvas with configurable 5-level theme-tinted radial
      * glow pools so translucent glass surfaces refract realistic color depth behind them.
      */
-    fun createAmbientCanvas(context: Context): Drawable {
+    fun createAmbientCanvas(context: Context, levelOverride: Int? = null): Drawable {
         if (isAmoledBlack(context)) return ColorDrawable(Color.BLACK)
         if (isClassic()) return ColorDrawable(classicWindowBackgroundColor(context))
         val dark = isDark(context)
@@ -135,27 +178,56 @@ object LiquidGlass {
             intArrayOf(Color.parseColor("#E6EEFA"), Color.parseColor("#F2F6FE"), Color.parseColor("#E2EBF8"))
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, baseColors)
-        if (!isAmbientGlowEnabled()) return base
+        val level = (levelOverride ?: ambientGlowLevel()).coerceIn(0, 5)
+        if (level <= 0) return base
+        val topAlpha = when (level) {
+            1 -> if (dark) 16 else 10
+            2 -> if (dark) 26 else 16
+            3 -> if (dark) 36 else 22
+            4 -> if (dark) 52 else 32
+            else -> if (dark) 72 else 46
+        }
+        val bottomAlpha = when (level) {
+            1 -> if (dark) 11 else 7
+            2 -> if (dark) 18 else 11
+            3 -> if (dark) 26 else 16
+            4 -> if (dark) 38 else 24
+            else -> if (dark) 54 else 34
+        }
+        val topRadiusDp = when (level) {
+            1 -> 300f
+            2 -> 330f
+            3 -> 360f
+            4 -> 400f
+            else -> 440f
+        }
+        val bottomRadiusDp = when (level) {
+            1 -> 260f
+            2 -> 290f
+            3 -> 320f
+            4 -> 360f
+            else -> 400f
+        }
         val topGlow = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(
-                ColorUtils.setAlphaComponent(accent, if (dark) 36 else 22),
+                ColorUtils.setAlphaComponent(accent, topAlpha),
                 Color.TRANSPARENT
             )
         ).apply {
             gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = dp(context, 360f)
+            gradientRadius = dp(context, topRadiusDp)
             setGradientCenter(0.14f, 0.08f)
         }
         val bottomGlow = GradientDrawable(
             GradientDrawable.Orientation.BR_TL,
             intArrayOf(
-                ColorUtils.setAlphaComponent(accent, if (dark) 26 else 16),
+                ColorUtils.setAlphaComponent(accent, bottomAlpha),
                 Color.TRANSPARENT
             )
         ).apply {
             gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = dp(context, 320f)
+            gradientRadius = dp(context, bottomRadiusDp)
             setGradientCenter(0.88f, 0.90f)
         }
         return LayerDrawable(arrayOf(base, topGlow, bottomGlow))
@@ -773,14 +845,8 @@ object LiquidGlass {
         if (applyGlassBackground) {
             win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDialogBlurEnabled()) {
-            runCatching {
-                win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                win.attributes = win.attributes.apply {
-                    blurBehindRadius = 40
-                }
-                win.setBackgroundBlurRadius(30)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            applyWindowBlur(win)
         }
         if (!alreadyPolished) {
             // Animate dialog surface radially from the user's exact tap origin!

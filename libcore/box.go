@@ -218,8 +218,27 @@ func (b *BoxInstance) MetaRoutingStatus() string {
 	return mihomobridge.RoutingStatus(b.Outbound())
 }
 
+func (b *BoxInstance) RefreshMetaRules() (string, error) {
+	b.access.Lock()
+	if b.state != 1 {
+		b.access.Unlock()
+		return "", errors.New("core not started")
+	}
+	outbounds := b.Outbound()
+	b.access.Unlock()
+	return mihomobridge.RefreshRulesNow(outbounds)
+}
+
 func CachedMetaRoutingStatus() string {
 	return mihomobridge.CachedRoutingStatus(internalAssetsPath)
+}
+
+func CachedMetaRoutingStatusForSource(source string) string {
+	return mihomobridge.CachedRoutingStatusForSource(internalAssetsPath, source)
+}
+
+func RefreshCachedMetaRules(source string, socksPort int32) (string, error) {
+	return mihomobridge.RefreshCachedRules(internalAssetsPath, source, int(socksPort), defaultRootCAs())
 }
 
 func (b *BoxInstance) SetAsMain() {

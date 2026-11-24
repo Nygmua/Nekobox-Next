@@ -127,6 +127,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         init {
+            setHasStableIds(true)
             runOnDefaultDispatcher {
                 reload()
             }
@@ -205,9 +206,9 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         override suspend fun onUpdated(rule: RuleEntity) {
-            val index = ruleList.indexOfFirst { it.id == rule.id }
-            if (index == -1) return
             ruleListView.post {
+                val index = ruleList.indexOfFirst { it.id == rule.id }
+                if (index == -1) return@post
                 ruleList[index] = rule
                 ruleAdapter.notifyItemChanged(index)
                 needReload()
@@ -215,14 +216,12 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         override suspend fun onRemoved(ruleId: Long) {
-            val index = ruleList.indexOfFirst { it.id == ruleId }
-            if (index == -1) {
-                onMainDispatcher {
-                    needReload()
+            ruleListView.post {
+                val index = ruleList.indexOfFirst { it.id == ruleId }
+                if (index != -1) {
+                    ruleList.removeAt(index)
+                    ruleAdapter.notifyItemRemoved(index)
                 }
-            } else ruleListView.post {
-                ruleList.removeAt(index)
-                ruleAdapter.notifyItemRemoved(index)
                 needReload()
             }
         }
@@ -238,6 +237,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         inner class RuleHolder(binding: LayoutRouteItemBinding) : RecyclerView.ViewHolder(binding.root) {
 
             lateinit var rule: RuleEntity
+            private var lastSelectedCard: Boolean? = null
             val profileName = binding.profileName
             val profileType = binding.profileType
             val routeOutbound = binding.routeOutbound
@@ -248,7 +248,10 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             fun bind(ruleEntity: RuleEntity) {
                 rule = ruleEntity
                 val card = itemView as? MaterialCardView
-                card?.applyLiquidGlassCard(selected = rule.enabled)
+                if (lastSelectedCard != rule.enabled) {
+                    lastSelectedCard = rule.enabled
+                    card?.applyLiquidGlassCard(selected = rule.enabled)
+                }
                 itemView.attachJellyTouch(squashX = 0.92f, squashY = 0.88f, cornerRadiusDp = 24f)
                 editButton.attachJellyTouch(squashX = 0.84f, squashY = 0.80f, cornerRadiusDp = 12f)
                 enableSwitch.attachJellyTouch(squashX = 0.88f, squashY = 0.84f, enableGlow = false)
@@ -262,7 +265,10 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 enableSwitch.setOnCheckedChangeListener(null)
                 enableSwitch.isChecked = rule.enabled
                 enableSwitch.setOnCheckedChangeListener { _, isChecked ->
-                    card?.applyLiquidGlassCard(selected = isChecked)
+                    if (lastSelectedCard != isChecked) {
+                        lastSelectedCard = isChecked
+                        card?.applyLiquidGlassCard(selected = isChecked)
+                    }
                     itemView.playJellyPop(0.75f)
                     runOnDefaultDispatcher {
                         rule.enabled = isChecked

@@ -1,30 +1,17 @@
 package io.nekohasekai.sagernet.utils
 
 import android.os.Build
-import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.fmt.LOCALHOST
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import libcore.Libcore
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
-import java.io.IOException
-import java.net.InetSocketAddress
-import java.net.Proxy
-import java.util.concurrent.TimeUnit
 
 internal object CoreUpdates {
-    private const val APP_REPO = "shixiaoheia/Nekobox-Next"
     private val tagPattern = Regex("[A-Za-z0-9._-]{1,100}")
     private val versionPattern = Regex("v?(\\d+)\\.(\\d+)\\.(\\d+)")
     private val libraryXrayVersion = Regex("v1\\.(\\d{6})\\.\\d+")
-    private val client = OkHttpClient.Builder()
-        .callTimeout(12, TimeUnit.SECONDS)
-        .build()
 
     private enum class Core(val title: String, val repo: String, val module: String) {
         SING_BOX("sing-box", "SagerNet/sing-box", "github.com/sagernet/sing-box"),
@@ -48,10 +35,13 @@ internal object CoreUpdates {
         }
         val released = async(Dispatchers.IO) {
             runCatching {
-                val release = latest(APP_REPO)
+                val release = latest(AppUpdater.APP_REPO)
                 val tag = release.getString("tag_name")
                 require(tagPattern.matches(tag) && !release.optBoolean("draft") && !release.optBoolean("prerelease"))
-                val module = get("https://raw.githubusercontent.com/$APP_REPO/$tag/libcore/go.mod")
+                val module = AppUpdater.getText(
+                    "https://raw.githubusercontent.com/${AppUpdater.APP_REPO}/$tag/libcore/go.mod",
+                    accept = ""
+                )
                 release to moduleVersions(module)
             }.getOrNull()
         }
@@ -61,7 +51,7 @@ internal object CoreUpdates {
             CoreVersion(core.title, installed[core.title], official[index], bundled[core.title])
         }
         val comparisons = rows.map { row -> compareVersions(row.release, row.installed) }
-        val abiOrder = (listOfNotNull(runtimeAbi(runtime)) + Build.SUPPORTED_ABIS).distinct()
+        val abiOrder = (listOfNotNull(AppUpdater.runtimeAbi(runtime)) + Build.SUPPORTED_ABIS).distinct()
         val hasCoreUpdate = release != null && comparisons.all { it != null && it >= 0 } &&
             comparisons.any { it != null && it > 0 }
         val releaseInfo = if (hasCoreUpdate && release != null) {
@@ -73,33 +63,8 @@ internal object CoreUpdates {
         Report(rows, apk, releaseInfo)
     }
 
-    private fun latest(repo: String): JSONObject = JSONObject(get("https://api.github.com/repos/$repo/releases/latest"))
-
-    private fun get(url: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", "Nekobox-Next").build()
-        val activeClient = if (runCatching { DataStore.serviceState.started }.getOrDefault(false)) {
-            client.newBuilder()
-                .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOCALHOST, DataStore.mixedPort)))
-                .build()
-        } else {
-            client
-        }
-        return try {
-            execute(activeClient, request)
-        } catch (e: IOException) {
-            if (activeClient !== client) execute(client, request) else throw e
-        }
-    }
-
-    private fun execute(httpClient: OkHttpClient, request: Request): String {
-        return httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = requireNotNull(response.body)
-            val source = body.source()
-            if (source.request(1_048_577)) throw IOException("GitHub response exceeds size limit")
-            source.readUtf8()
-        }
-    }
+    private fun latest(repo: String): JSONObject =
+        JSONObject(AppUpdater.getText("https://api.github.com/repos/$repo/releases/latest"))
 
     internal fun moduleVersions(moduleFile: String): Map<String, String> =
         Core.entries.mapNotNull { core ->
@@ -124,33 +89,6 @@ internal object CoreUpdates {
         return 0
     }
 
-    internal fun findApk(release: JSONObject, abis: List<String>): String? {
-        val tag = release.optString("tag_name").takeIf(tagPattern::matches) ?: return null
-        val assets = release.optJSONArray("assets") ?: return null
-        for (abi in abis) {
-            for (index in 0 until assets.length()) {
-                val asset = assets.optJSONObject(index) ?: continue
-                val name = asset.optString("name")
-                val base = name.removeSuffix(".apk").removeSuffix("-debug").removeSuffix("-release")
-                if (!name.endsWith(".apk") || !base.endsWith("-$abi") ||
-                    asset.optString("state") != "uploaded" || asset.optLong("size") <= 0) continue
-                val url = asset.optString("browser_download_url").toHttpUrlOrNull() ?: continue
-                if (url.isHttps && url.host == "github.com" && url.port == 443 &&
-                    url.pathSegments == APP_REPO.split('/') + listOf("releases", "download", tag, name)) {
-                    return url.toString()
-                }
-            }
-        }
-        return null
-    }
-
-    private fun runtimeAbi(version: String): String? = when (
-        Regex("android/(arm64|arm|amd64|386)\\b").find(version)?.groupValues?.get(1)
-    ) {
-        "arm64" -> "arm64-v8a"
-        "arm" -> "armeabi-v7a"
-        "amd64" -> "x86_64"
-        "386" -> "x86"
-        else -> null
-    }
+    internal fun findApk(release: JSONObject, abis: List<String>): String? =
+        AppUpdater.selectApkAsset(release, abis)?.url
 }

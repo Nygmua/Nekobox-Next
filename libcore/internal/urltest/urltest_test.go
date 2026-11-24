@@ -21,12 +21,47 @@ import (
 	"github.com/sagernet/sing-box/include"
 	"github.com/sagernet/sing-box/option"
 	SJSON "github.com/sagernet/sing/common/json"
+	M "github.com/sagernet/sing/common/metadata"
 )
 
-func TestSingleRequestHTTPAndRedirect(t *testing.T) {
+type lazyHandshakeConn struct {
+	net.Conn
+	delay time.Duration
+	once  sync.Once
+}
+
+func (c *lazyHandshakeConn) Write(p []byte) (int, error) {
+	c.once.Do(func() {
+		time.Sleep(c.delay)
+	})
+	return c.Conn.Write(p)
+}
+
+type lazyHandshakeDialer struct {
+	delay time.Duration
+}
+
+func (d *lazyHandshakeDialer) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
+	var nd net.Dialer
+	conn, err := nd.DialContext(ctx, network, destination.String())
+	if err != nil {
+		return nil, err
+	}
+	return &lazyHandshakeConn{Conn: conn, delay: d.delay}, nil
+}
+
+func (d *lazyHandshakeDialer) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
+	return nil, os.ErrPermission
+}
+
+func TestKeepAliveHTTPAndRedirect(t *testing.T) {
 	var hits atomic.Int32
+	var finalHits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
+		if r.URL.Path == "/final" {
+			finalHits.Add(1)
+		}
 		if r.URL.Path == "/redirect" {
 			w.Header().Set("Location", "/final")
 			w.WriteHeader(http.StatusFound)
@@ -43,8 +78,8 @@ func TestSingleRequestHTTPAndRedirect(t *testing.T) {
 	if latency < 1 {
 		t.Fatalf("expected positive latency >= 1ms, got %d", latency)
 	}
-	if got := hits.Load(); got != 1 {
-		t.Fatalf("expected exactly 1 HTTP request, got %d", got)
+	if got := hits.Load(); got != 2 {
+		t.Fatalf("expected warm+reused 2 HTTP requests, got %d", got)
 	}
 
 	latency, err = urltest.Test(nil, srv.URL+"/redirect", 3000, nil)
@@ -54,8 +89,45 @@ func TestSingleRequestHTTPAndRedirect(t *testing.T) {
 	if latency < 1 {
 		t.Fatalf("expected positive latency >= 1ms, got %d", latency)
 	}
-	if got := hits.Load(); got != 2 {
-		t.Fatalf("expected redirect not to be followed (total 2 hits), got %d", got)
+	if got := finalHits.Load(); got != 0 {
+		t.Fatalf("expected redirect not to be followed, got %d hits to /final", got)
+	}
+}
+
+func TestPureRTTExcludesLazyProxyHandshake(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	dialer := &lazyHandshakeDialer{delay: 250 * time.Millisecond}
+	latency, err := urltest.Test(dialer, srv.URL+"/generate_204", 3000, nil)
+	if err != nil {
+		t.Fatalf("HTTP pure RTT test failed: %v", err)
+	}
+	if latency >= 150 {
+		t.Fatalf("expected pure 1-RTT latency excluding 250ms cold handshake, got %dms", latency)
+	}
+}
+
+func TestFallbackWhenServerClosesKeepAlive(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	latency, err := urltest.Test(nil, srv.URL+"/generate_204", 3000, nil)
+	if err != nil {
+		t.Fatalf("HTTP Connection:close fallback failed: %v", err)
+	}
+	if latency < 1 {
+		t.Fatalf("expected positive latency >= 1ms, got %d", latency)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("expected 1 request when server closes keep-alive, got %d", got)
 	}
 }
 
@@ -70,12 +142,13 @@ func TestSingleRequestHTTPSWithRootCA(t *testing.T) {
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
 
-	latency, err := urltest.Test(nil, srv.URL+"/generate_204", 3000, roots)
+	dialer := &lazyHandshakeDialer{delay: 250 * time.Millisecond}
+	latency, err := urltest.Test(dialer, srv.URL+"/generate_204", 3000, roots)
 	if err != nil {
 		t.Fatalf("HTTPS test failed: %v", err)
 	}
-	if latency < 1 {
-		t.Fatalf("expected positive latency >= 1ms, got %d", latency)
+	if latency < 1 || latency >= 150 {
+		t.Fatalf("expected pure HTTPS 1-RTT excluding 250ms cold handshake, got %dms", latency)
 	}
 	if got := hits.Load(); got != 1 {
 		t.Fatalf("expected single HTTPS request, got %d", got)

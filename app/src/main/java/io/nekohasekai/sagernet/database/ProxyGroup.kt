@@ -84,7 +84,11 @@ data class ProxyGroup(
         }
     }
 
+    val isAllGroup: Boolean
+        get() = id == GROUP_ID_ALL
+
     fun displayName(): String {
+        if (id == GROUP_ID_ALL) return app.getString(R.string.group_all)
         return name.takeIf { !it.isNullOrBlank() } ?: app.getString(R.string.group_default)
     }
 
@@ -127,6 +131,8 @@ data class ProxyGroup(
     }
 
     companion object {
+        const val GROUP_ID_ALL = -100L
+
         @JvmField
         val CREATOR = object : Serializable.CREATOR<ProxyGroup>() {
 
