@@ -6,6 +6,8 @@
 
 **Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 新老配置全兼容模式**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
 
+> 📢 **`v1.5.2` 重要更新**：已彻底解决此前反馈的已知问题（URL Test 测速全部显示不可用、订阅拉取与 DoH 误导入异常等），并且**现已支持应用内直接下载并一键覆盖安装更新**，老版本无痛原地升级，不再需要跳转浏览器折腾安装包！
+
 ## 📦 下载与安装
 
 - 🔗 **官方下载**：前往右侧 [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) 或直达 [最新版本 (Latest)](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 下载 APK。
@@ -19,7 +21,8 @@
 
 ## 📝 最近版本更新（Changelog）
 
-### 🚀 `v1.5.2`（最新）
+### 🚀 `v1.5.2`（最新 · 已知问题全修复 & 应用内直装更新）
+- ✅ **已全面解决近期反馈的已知问题**：彻底修复正常节点 URL Test 全部显示「不可使用」、订阅更新直连失败及误导入报错等核心问题，并正式上线**应用内直接下载与覆盖安装**。
 - ⚡ **彻底根治 URL Test 全部显示「不可使用」的深层核心 Bug**：
   - **消除 `sing-box 1.14` `cache.db` 独占文件锁死锁**：新增独立 `NewSingBoxTestInstance` 测速构造器，测速实例彻底关闭 `PlatformLogWriter` 与 `CacheFile`，根治 VPN 运行中（`:bg` 进程持有 `bbolt` 文件锁）或并发批量测速时所有测速实例因抢锁失败而把正常节点全部标为「不可使用」的问题；
   - **补全 Android 14+ Conscrypt APEX 根证书池**：为 `UrlTest` 透传 `sing-box` Android `CertificateStore`（并让 `libcore` 扫描 `/apex/com.android.conscrypt/cacerts`），彻底修复 Android 14/15/16 设备使用 `https://` 测速目标时因证书链校验失败导致全部节点不可用的问题；
