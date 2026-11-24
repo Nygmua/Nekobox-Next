@@ -1,5 +1,13 @@
 # 🐱 Nekobox-Next
 
+<p align="center">
+  <strong>简体中文</strong> |
+  <a href="README.zh-TW.md">繁體中文</a> |
+  <a href="README.en.md">English</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.fa.md">فارسی</a>
+</p>
+
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
@@ -112,8 +120,8 @@
 
 ### 3. 🌐 默认 IPv6、Meta 智能分流与可编辑分应用代理
 - 🌐 **默认开启 IPv6（可随时在设置中关闭）**：新安装默认启用 `IPv6（启用）` 双栈路由与 IPv6 FakeDNS（`fc00::/18`），服务器解析策略自动跟随 IPv6 模式；关闭 IPv6 时 FakeDNS 自动关闭 `inet6_range` 避免返回无效 FakeIPv6。可在「设置 → 路由设置 → IPv6」随时切换 **禁用 / 启用 / 优先 / 仅使用**。
-- 🧭 **默认 Meta 核心自动分流 + 本地 DNS 分流**：新安装默认启用「Meta 自动分流」（内置 [MetaCubeX 官方 MRS 规则](https://github.com/MetaCubeX/meta-rules-dat/tree/13c258bce343dfc81d5600e535a59588386ef4b9)），通过 `mihomo-dns` 传输层让局域网与中国大陆域名走本地 `dns-direct`（命中本地最优 CDN），海外域名走远端 DNS / FakeDNS；未命中域名列表但解析为中国大陆 IP 的流量自动回落匹配 `GEOIP,cn` 直连。启动使用随包规则或最近一次有效缓存。连接 VPN 并启用 Meta 时，通常每 24 小时检查一次上游版本。
-- 📱 **分应用代理与诊断**：新安装默认让全部应用进入 VPN 由 Meta 分流，升级时读取现有设置。可在侧边栏查看应用的 VPN 范围，切换名单模式后手动选择。应用进入 VPN 后先匹配自定义路由规则，其余流量由启用的 Meta 按目的地址分流。在「Meta 分流诊断」可查看由 Meta 处理的近期连接。出口 IP 检测反映打开检测页的浏览器连接。
+- 🧭 **默认 Meta 核心自动分流 + 本地 DNS 分流**：新安装默认启用「Meta 自动分流」，内置 17 套完整的 [MetaCubeX 官方 MRS 规则](https://github.com/MetaCubeX/meta-rules-dat) 并支持随时切换 [DustinWin 精校规则](https://github.com/DustinWin/ruleset_geodata)（15 套在线规则），支持绕过大陆 / GFW 精简双模式、可选广告拦截与手动一键刷新；通过 `mihomo-dns` 传输层让局域网与中国大陆域名走本地 `dns-direct`，海外域名走远端 DNS / FakeDNS，并对未收录国内域名增加 `GEOIP,cn` 探测与纯 IPv4 域名防 FakeIPv6 劫持保护。连接 VPN 并启用 Meta 时，通常每 24 小时自动检查上游更新。
+- 📱 **三态分应用代理与诊断**：新安装默认让全部应用进入 VPN 由 Meta 分流，升级时保留现有设置。进入侧边栏「分应用代理」后，所有应用随时可直接点击切换 **「默认分流 / 绕过直连 / 强制代理」**，严格保持 **「路由」自定义规则（#1） > 分应用「强制代理」（#2） > Meta 自动分流（#3）** 的优先级。在「Meta 分流诊断」可查看由 Meta 处理的近期连接与命中规则。
 - 🔄 **内核更新检查 & 性能优化**：支持在「设置 → 内核更新」对照 sing-box / Xray / Mihomo 已安装版本、上游最新版本与本仓库正式版（连接代理时自动经代理拉取并支持直连回退）；流量统计采用批量二进制 `QueryTrafficStats` 降低 JNI 开销，Xray 内核仅在首次需要时按需懒加载。
 
 ### 4. ✨ 双界面体系（Liquid Glass 3.0 液态玻璃 & 1:1 怀旧界面）
@@ -123,7 +131,7 @@
   - 🐱 全新重绘液态玻璃风格桌面图标（致敬原版纸箱猫娘形象）与 24dp 极简锐利单色通知栏「盒中猫」图标（`ic_service_active`）。
 - 🕰️ **1:1 还原原版 NekoBox 怀旧界面**：在「设置 → 界面与动效 → 怀旧界面」一键切回原版实色顶栏、同色主标签栏、纯白/深灰实色卡片、底部深色状态栏白字与经典 Material 控件/弹窗，完整适配浅色、深色、纯黑及黄色等全部 21 套主题色。
 - ⚙️ **丰富的界面与日常实用设置**：
-  - **界面与动效**：液态果冻动效强度（关闭/柔和/标准/灵动 Q 弹）、Android 12+ 弹窗背景毛玻璃模糊、主题环境流光底色、列表弹性滚动动效、灵动触感微震反馈。
+  - **界面与动效**：液态果冻动效强度、Android 12+ 弹窗背景毛玻璃模糊（支持实时预览）、主题环境流光底色（支持实时预览）、列表弹性滚动动效全部支持 **关闭 + 1~5 档可视化五档强度条**（默认轻度流畅，毛玻璃保持 3 档默认强度），另支持灵动触感微震反馈。
   - **效率工具**：批量测速并发线程数快捷选择（`1 / 3 / 5 / 8 / 12 / 16`）、自定义 MetaCubeXD 面板地址、移除原版推广与无关外链。
 
 ### 5. 🛡️ 稳定性与关键 Bug 修复
@@ -178,7 +186,8 @@ cd libcore && ./build.sh && cd ..
   - [SagerNet / sing-box](https://github.com/SagerNet/sing-box)
   - [XTLS / Xray-core](https://github.com/XTLS/Xray-core) & [XTLS / libXray](https://github.com/XTLS/libXray)
   - [MetaCubeX / mihomo](https://github.com/MetaCubeX/mihomo)
-- 🖥️ **Web 管理面板**：
+- 🖥️ **Web 管理面板与规则集**：
   - [MetaCubeX / metacubexd](https://github.com/MetaCubeX/metacubexd)（以及早期内置的 [MetaCubeX / Yacd-meta](https://github.com/MetaCubeX/Yacd-meta)）
+  - [MetaCubeX / meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) & [DustinWin / ruleset_geodata](https://github.com/DustinWin/ruleset_geodata)
 
 📜 本项目继续遵循 **GNU General Public License v3.0 (GPL-3.0)** 开源协议。
