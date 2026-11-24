@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.bg
 
 import android.annotation.SuppressLint
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ProxyInfo
@@ -16,6 +17,7 @@ import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.VpnRequestActivity
 import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.database.androidFilter
+import io.nekohasekai.sagernet.utils.AppLanguage
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.utils.Subnet
 import android.net.VpnService as BaseVpnService
@@ -35,6 +37,10 @@ class VpnService : BaseVpnService(),
     }
 
     var conn: ParcelFileDescriptor? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapServiceContext(newBase))
+    }
 
 
     override var upstreamInterfaceName: String? = null

@@ -2,11 +2,16 @@ package io.nekohasekai.sagernet.bg
 
 import android.annotation.SuppressLint
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.utils.AppLanguage
 
 class ProxyService : Service(), BaseService.Interface {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapServiceContext(newBase))
+    }
     override val data = BaseService.Data(this)
     override val tag: String get() = "SagerNetProxyService"
     override fun createNotification(profileName: String): ServiceNotification =

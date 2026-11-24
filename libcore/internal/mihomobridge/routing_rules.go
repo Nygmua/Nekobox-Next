@@ -180,7 +180,41 @@ type ruleMatcher interface {
 	FromMrs(io.Reader, int) error
 }
 
+const domainMatchCacheLimit = 1024
+
+type domainMatchKey struct {
+	host string
+	matchOptions
+	fakeIP bool
+}
+
+type domainMatchResult struct {
+	action routeAction
+	rule   string
+}
+
+type domainMatchCache struct {
+	mu      sync.RWMutex
+	entries map[domainMatchKey]domainMatchResult
+}
+
+func (c *domainMatchCache) store(key domainMatchKey, result domainMatchResult) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.entries) >= domainMatchCacheLimit {
+		if _, exists := c.entries[key]; exists {
+			return
+		}
+		for victim := range c.entries {
+			delete(c.entries, victim)
+			break
+		}
+	}
+	c.entries[key] = result
+}
+
 type routingPolicy struct {
+	domainCache   *domainMatchCache
 	sourceID      string
 	sourceRepo    string
 	ruleSetCount  int
@@ -210,11 +244,34 @@ func matchIfPresent(matcher ruleMatcher, meta *MC.Metadata, helper MC.RuleMatchH
 	return matcher != nil && matcher.Match(meta, helper)
 }
 
-func (p *routingPolicy) matchDomainAction(host string, opts matchOptions) (action routeAction, matched bool, rule string) {
+func (p *routingPolicy) matchDomainAction(host string, opts matchOptions) (routeAction, bool, string) {
+	return p.cachedDomainAction(host, opts, false)
+}
+
+func (p *routingPolicy) cachedDomainAction(host string, opts matchOptions, fakeIP bool) (routeAction, bool, string) {
 	if host == "" {
 		return actionProxy, false, ""
 	}
-	meta := MC.Metadata{Host: strings.ToLower(strings.TrimSuffix(host, "."))}
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	key := domainMatchKey{host: host, matchOptions: opts, fakeIP: fakeIP}
+	cache := p.domainCache
+	if cache != nil {
+		cache.mu.RLock()
+		result, ok := cache.entries[key]
+		cache.mu.RUnlock()
+		if ok {
+			return result.action, true, result.rule
+		}
+	}
+	action, matched, rule := p.matchDomainRules(host, opts)
+	if matched && cache != nil {
+		cache.store(key, domainMatchResult{action: action, rule: rule})
+	}
+	return action, matched, rule
+}
+
+func (p *routingPolicy) matchDomainRules(host string, opts matchOptions) (routeAction, bool, string) {
+	meta := MC.Metadata{Host: host}
 	var helper MC.RuleMatchHelper
 
 	// 1. Optional Ad Blocking
@@ -298,7 +355,7 @@ func (p *routingPolicy) matchAction(meta *MC.Metadata, fakeIP bool, opts matchOp
 			return actionDirect, "PRIVATE-IP"
 		}
 	}
-	if action, matched, rule := p.matchDomainAction(meta.Host, opts); matched {
+	if action, matched, rule := p.cachedDomainAction(meta.Host, opts, fakeIP); matched {
 		return action, rule
 	}
 	if !fakeIP && ip.IsValid() {
@@ -401,6 +458,7 @@ func (s ruleSnapshot) policy() (*routingPolicy, error) {
 		loadedCount++
 	}
 	policy := &routingPolicy{
+		domainCache:   &domainMatchCache{entries: make(map[domainMatchKey]domainMatchResult)},
 		sourceID:      spec.id,
 		sourceRepo:    repo,
 		ruleSetCount:  loadedCount,

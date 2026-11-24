@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cag_interface_motion">ظاهر و انیمیشن‌ها</string>
+    <string name="liquid_jelly_mode">شدت انیمیشن ژله‌ای (Liquid)</string>
+    <string name="liquid_jelly_mode_summary">تنظیم کشسانی لمس، پرش فنری و باز شدن پنجره‌ها (۵ سطح؛ سطح سبک روان‌ترین است)</string>
+    <string name="liquid_dialog_blur">تاری پس‌زمینه پنجره‌ها</string>
+    <string name="liquid_dialog_blur_summary">تنظیم میزان تاری شیشه‌ای پشت پنجره‌های بازشو (اندروید ۱۲ به بالا؛ برای پیش‌نمایش روی سطوح ضربه بزنید)</string>
+    <string name="liquid_ambient_glow">درخشش پس‌زمینه تم</string>
+    <string name="liquid_ambient_glow_summary">تنظیم هاله رنگی ملایم پشت کارت‌های شیشه‌ای (۵ سطح؛ برای پیش‌نمایش ضربه بزنید)</string>
+    <string name="liquid_scroll_effect">پیمایش کشسانی فهرست‌ها</string>
+    <string name="liquid_scroll_effect_summary">تنظیم پرش انتهای فهرست و جلوه ورود آیتم‌ها (۵ سطح؛ سطح سبک کم‌مصرف‌تر است)</string>
+    <string name="liquid_haptics">بازخورد لمسی ملایم</string>
+    <string name="liquid_haptics_summary">لرزش ظریف هنگام باز کردن منوها و پنجره‌های بازشو</string>
+    <string name="liquid_intensity_recommended_tag">پیشنهادی</string>
+    <string name="liquid_intensity_turn_off">خاموش کردن</string>
+    <string name="connection_test_concurrent">تعداد تست هم‌زمان</string>
+    <string name="connection_test_concurrent_summary">%d بررسی هم‌زمان</string>
+    <string name="dashboard_url">نشانی داشبورد MetaCubeXD</string>
+    <string name="about_repo_title">مخزن GitHub</string>
+    <string name="about_releases_title">انتشارها و دانلودها</string>
+    <string name="about_no_stable_release_title">هنوز نسخه پایداری منتشر نشده است</string>
+    <string name="about_no_stable_release_message">در حال حاضر فقط نسخه‌های پیش‌انتشار (Pre-release) در این مخزن موجود است. آیا می‌خواهید آخرین نسخه آزمایشی را بررسی کنید؟</string>
+    <string name="about_check_preview_action">بررسی نسخه آزمایشی</string>
+    <string name="about_versions_copied">اطلاعات نسخه هسته‌ها کپی شد</string>
+    <string name="selected_apps_count">%d برنامه انتخاب شده</string>
+    <string name="backup_export_section">پشتیبان‌گیری و خروجی</string>
+    <string name="backup_restore_section">بازیابی و بازنشانی</string>
+
+    <string-array name="liquid_intensity_levels">
+        <item>خاموش</item>
+        <item>سطح ۱ · سبک</item>
+        <item>سطح ۲ · ملایم</item>
+        <item>سطح ۳ · استاندارد</item>
+        <item>سطح ۴ · قوی</item>
+        <item>سطح ۵ · حداکثر</item>
+    </string-array>
+
+    <string-array name="liquid_intensity_short_labels">
+        <item>خاموش</item>
+        <item>سبک</item>
+        <item>ملایم</item>
+        <item>استاندارد</item>
+        <item>قوی</item>
+        <item>حداکثر</item>
+    </string-array>
+
+    <string-array name="liquid_jelly_mode_entries">
+        <item>خاموش</item>
+        <item>سبک</item>
+        <item>ملایم</item>
+        <item>استاندارد</item>
+        <item>قوی</item>
+        <item>حداکثر</item>
+    </string-array>
+</resources>

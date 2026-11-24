@@ -160,7 +160,7 @@ class SettingsCompatibilityTest {
             assertEquals("chosen-node", dispatch.proxy)
             assertEquals(TAG_BYPASS, dispatch.direct)
             assertEquals(custom, options.route.rules.first())
-            assertTrue(options.route.find_process)
+            assertEquals(false, options.route.find_process == true)
             val meta = options.route.rules.last() as Rule_DefaultOptions
             assertEquals(inbounds, meta.inbound)
             assertEquals(dispatch.tag, meta.outbound)

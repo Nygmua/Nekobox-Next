@@ -105,6 +105,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var allowInsecureOnRequest by configurationStore.boolean(Key.ALLOW_INSECURE_ON_REQUEST)
     var networkChangeResetConnections by configurationStore.boolean(Key.NETWORK_CHANGE_RESET_CONNECTIONS) { true }
     var wakeResetConnections by configurationStore.boolean(Key.WAKE_RESET_CONNECTIONS)
+    var powerSmartFindProcess by configurationStore.boolean(Key.POWER_SMART_FIND_PROCESS) { true }
+    var powerPauseTrafficScreenOff by configurationStore.boolean(Key.POWER_PAUSE_TRAFFIC_SCREEN_OFF) { true }
+    var powerDozeCoreSleep by configurationStore.boolean(Key.POWER_DOZE_CORE_SLEEP) { true }
 
     //
 
@@ -159,6 +162,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     }
 
     var ipv6Mode by configurationStore.stringToInt(Key.IPV6_MODE) { IPv6Mode.ENABLE }
+    var appLanguage by configurationStore.string(Key.APP_LANGUAGE) { "" }
 
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
     var metaAutoRouting: Boolean
@@ -191,7 +195,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var connectionTestConcurrent by configurationStore.int("connectionTestConcurrent") { 5 }
     var alwaysShowAddress by configurationStore.boolean(Key.ALWAYS_SHOW_ADDRESS)
 
-    var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.GVISOR }
+    var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.MIXED }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
 
     var yacdURL by configurationStore.string(Key.YACD_URL) { "http://127.0.0.1:9090/ui" }

@@ -96,16 +96,15 @@ func (o *routingOutbound) Start(stage adapter.StartStage, scope *adapter.Scope) 
 		if o.proxy == nil || o.direct == nil {
 			return fmt.Errorf("Mihomo routing outbounds are unavailable")
 		}
-		policy, err := bundledPolicy()
+		dir, _ := o.ctx.Value(cacheKey{}).(string)
+		policy, err := readCachedPolicyForSource(dir, o.sourceID)
 		if err != nil {
-			return err
-		}
-		o.policy.Store(policy)
-		if dir, _ := o.ctx.Value(cacheKey{}).(string); dir != "" {
-			if cached, err := readCachedPolicyForSource(dir, o.sourceID); err == nil {
-				o.policy.Store(cached)
+			policy, err = bundledPolicy()
+			if err != nil {
+				return err
 			}
 		}
+		o.policy.Store(policy)
 	case adapter.StartStatePostStart:
 		if file := o.cacheFile(); file != "" {
 			ctx, cancel := context.WithCancel(o.ctx)

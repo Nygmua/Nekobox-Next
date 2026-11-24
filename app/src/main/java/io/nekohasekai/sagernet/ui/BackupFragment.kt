@@ -27,6 +27,7 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillButton
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.polishLiquidInteractiveTree
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import io.nekohasekai.sagernet.utils.AppLanguage
 import kotlinx.coroutines.delay
 import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
@@ -80,6 +81,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                 .setNegativeButton(R.string.no, null)
                 .setPositiveButton(R.string.yes) { _, _ ->
                     DataStore.configurationStore.reset()
+                    AppLanguage.apply(AppLanguage.SYSTEM)
                     triggerFullRestart(requireContext())
                 }
                 .showLiquid(btn)

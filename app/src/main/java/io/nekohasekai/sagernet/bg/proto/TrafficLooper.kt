@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.bg.proto
 
+import android.os.IBinder
 import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.aidl.TrafficData
 import io.nekohasekai.sagernet.bg.BaseService
@@ -11,6 +12,9 @@ import io.nekohasekai.sagernet.fmt.TAG_PROXY
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import kotlinx.coroutines.*
+
+internal fun shouldPollTraffic(pauseOnScreenOff: Boolean, screenOn: Boolean, hasForeground: Boolean) =
+    !pauseOnScreenOff || screenOn || hasForeground
 
 class TrafficLooper
     (
@@ -118,7 +122,25 @@ class TrafficLooper
         val showDirectSpeed = DataStore.showDirectSpeed
         val profileTrafficStatistics = DataStore.profileTrafficStatistics
 
+        val delivered = mutableMapOf<IBinder, MutableMap<Long, TrafficData>>()
+        val callbacks = data.binder.callbackIdMap
+        val foregroundId = SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND
+        var refreshPolicy = true
+        var pauseOnScreenOff = true
         while (currentCoroutineContext().isActive) {
+            // Read the preference on visibility or service events, outside regular polling ticks.
+            if (data.trafficUpdates.tryReceive().isSuccess || refreshPolicy) {
+                pauseOnScreenOff = DataStore.powerPauseTrafficScreenOff
+            }
+            delivered.keys.retainAll(callbacks.keys)
+            val hasForeground = callbacks.containsValue(foregroundId)
+            if (data.state != BaseService.State.Connected ||
+                !shouldPollTraffic(pauseOnScreenOff, data.notification?.listenPostSpeed == true, hasForeground)
+            ) {
+                data.trafficUpdates.receive()
+                refreshPolicy = true
+                continue
+            }
             synchronized(this) { trafficUpdater?.updateAll() }
             if (!currentCoroutineContext().isActive) return
 
@@ -147,17 +169,21 @@ class TrafficLooper
             )
 
             // broadcast (MainActivity)
-            if (data.state == BaseService.State.Connected
-                && data.binder.callbackIdMap.containsValue(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
-            ) {
+            if (hasForeground && data.state == BaseService.State.Connected) {
                 data.binder.broadcast { b ->
-                    if (data.binder.callbackIdMap[b] == SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND) {
-                        b.cbSpeedUpdate(speed)
-                        if (profileTrafficStatistics) {
-                            idMap.forEach { (id, item) ->
-                                b.cbTrafficUpdate(
-                                    TrafficData(id = id, rx = item.rx, tx = item.tx) // display
-                                )
+                    val key = b.asBinder()
+                    if (callbacks[key] != foregroundId) return@broadcast
+                    b.cbSpeedUpdate(speed)
+                    if (profileTrafficStatistics) {
+                        val last = delivered.getOrPut(key) { mutableMapOf() }
+                        idMap.forEach { (id, item) ->
+                            val previous = last[id]
+                            val rx = item.rx
+                            val tx = item.tx
+                            if (rx != (previous?.rx ?: item.rxBase) || tx != (previous?.tx ?: item.txBase)) {
+                                val update = TrafficData(id = id, rx = rx, tx = tx)
+                                b.cbTrafficUpdate(update)
+                                last[id] = update
                             }
                         }
                     }
@@ -169,7 +195,7 @@ class TrafficLooper
                 if (listenPostSpeed) postNotificationSpeedUpdate(speed)
             }
 
-            delay(displayInterval)
+            refreshPolicy = withTimeoutOrNull(displayInterval) { data.trafficUpdates.receive() } != null
         }
     }
 }

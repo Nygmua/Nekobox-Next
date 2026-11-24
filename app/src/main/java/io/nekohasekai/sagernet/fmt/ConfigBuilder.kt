@@ -102,7 +102,6 @@ internal fun MyOptions.addMetaRouting(
 ) {
     val metaTag = "meta-auto"
     val inboundsWithMeta = if (useHttpProxy) listOf("tun-in", TAG_MIXED) else listOf("tun-in")
-    route.find_process = true
     outbounds.add(Outbound_MihomoRoutingOptions().apply {
         type = "mihomo-routing"
         tag = metaTag
@@ -144,6 +143,39 @@ internal fun MyOptions.addMetaRouting(
         server = "dns-meta"
     })
 }
+
+private val processRuleFields = setOf(
+    "user", "user_id", "package_name", "package_name_regex",
+    "process_name", "process_path", "process_path_regex",
+)
+
+// Inspect the effective rules after custom JSON has been merged.
+internal fun enableProcessLookupForRules(
+    config: Map<*, *>,
+    metaRouting: Boolean = false,
+    smartFindProcess: Boolean = true,
+) {
+    @Suppress("UNCHECKED_CAST")
+    val route = config["route"] as? MutableMap<String, Any?> ?: return
+    if (route["find_process"] == true) return
+    val dns = config["dns"] as? Map<*, *>
+    if ((metaRouting && !smartFindProcess) || rulesNeedProcess(route["rules"]) ||
+        rulesNeedProcess(dns?.get("rules")) || rulesNeedProcess(route["rule_set"])
+    ) {
+        route["find_process"] = true
+    }
+}
+
+private fun rulesNeedProcess(rules: Any?): Boolean = (rules as? List<*>)?.any { entry ->
+    val rule = entry as? Map<*, *> ?: return@any false
+    rule.any { (field, value) ->
+        field in processRuleFields && when (value) {
+            is Collection<*> -> value.isNotEmpty()
+            is String -> value.isNotBlank()
+            else -> value != null
+        }
+    } || rulesNeedProcess(rule["rules"])
+} == true
 
 internal fun sanitizeFullConfigForTest(raw: String): String = runCatching {
     val root = JSONObject(raw)
@@ -942,6 +974,9 @@ internal fun buildConfig(
     }.let {
         val configMap = it.asMap()
         Util.mergeJSON(configMap, proxy.requireBean().customConfigJson)
+        if (isVPN && !forTest) {
+            enableProcessLookupForRules(configMap, useMetaRouting, DataStore.powerSmartFindProcess)
+        }
         ConfigBuildResult(
             gson.toJson(configMap),
             externalIndexMap,

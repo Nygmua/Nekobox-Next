@@ -8,8 +8,10 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/matsuridayo/libneko/neko_log"
 	"github.com/sagernet/sing-box/adapter"
@@ -24,6 +26,32 @@ var boxPlatformInterfaceInstance adapter.PlatformInterface = &boxPlatformInterfa
 
 type boxPlatformInterfaceWrapper struct {
 	tunAddresses atomic.Pointer[[]netip.Addr]
+	packageNames uidPackageCache
+}
+
+// Each slot serializes cold lookups for the same UID without holding a global
+// lock across the Android callback. A colliding UID replaces only its slot.
+type uidPackageCache [256]struct {
+	sync.Mutex
+	uid     int32
+	name    string
+	expires time.Time
+}
+
+func (c *uidPackageCache) lookup(uid int32, resolve func(int32) (string, error)) string {
+	entry := &c[uint32(uid)%uint32(len(c))]
+	entry.Lock()
+	defer entry.Unlock()
+	if entry.uid == uid && entry.name != "" && time.Now().Before(entry.expires) {
+		return entry.name
+	}
+	name, err := resolve(uid)
+	if err != nil || name == "" {
+		return ""
+	}
+	entry.uid, entry.name = uid, name
+	entry.expires = time.Now().Add(5 * time.Minute)
+	return name
 }
 
 func (*boxPlatformInterfaceWrapper) Initialize(adapter.NetworkManager) error     { return nil }
@@ -100,7 +128,7 @@ func (*boxPlatformInterfaceWrapper) ReadWIFIState(context.Context) adapter.WIFIS
 
 func (*boxPlatformInterfaceWrapper) UsePlatformConnectionOwnerFinder() bool { return true }
 
-func (*boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindConnectionOwnerRequest) (*adapter.ConnectionOwner, error) {
+func (p *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindConnectionOwnerRequest) (*adapter.ConnectionOwner, error) {
 	var uid int32
 	if useProcfs {
 		src, err := netip.ParseAddr(request.SourceAddress)
@@ -129,7 +157,7 @@ func (*boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindCon
 		}
 	}
 	owner := &adapter.ConnectionOwner{UserId: uid}
-	if name, err := intfBox.PackageNameByUid(uid); err == nil && name != "" {
+	if name := p.packageNames.lookup(uid, intfBox.PackageNameByUid); name != "" {
 		owner.AndroidPackageNames = []string{name}
 	}
 	return owner, nil

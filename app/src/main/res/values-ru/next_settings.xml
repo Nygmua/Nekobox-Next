@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_ui">Классический интерфейс</string>
+    <string name="classic_ui_summary">Вернуть оригинальный стиль NekoBox с сохранением всех новых функций</string>
+    <string name="meta_auto_routing">Автомаршрутизация Meta</string>
+    <string name="meta_auto_routing_summary">Для трафика внутри VPN локальная сеть и ресурсы материкового Китая идут напрямую, остальной трафик — через текущий узел.</string>
+
+    <string name="core_updates">Обновления ядер</string>
+    <string name="core_updates_summary">Проверить версии sing-box, Xray и Mihomo и скачать совместимое обновление</string>
+    <string name="core_updates_checking">Проверка версий ядер…</string>
+    <string name="core_updates_unavailable">Недоступно</string>
+    <string name="core_updates_version_line">%1$s · установлено %2$s · апстрим %3$s · релиз %4$s</string>
+    <string name="core_updates_install_note">Все ядра обновляются вместе при установке совместимого APK. Android проверяет подпись пакета.</string>
+    <string name="core_updates_no_compatible_package">Совместимый APK с более новыми ядрами сейчас недоступен.</string>
+    <string name="core_updates_download">Скачать обновление</string>
+    <string name="core_updates_open_failed">Не удалось открыть ссылку на обновление</string>
+    <string name="meta_rules_status">Диагностика маршрутизации Meta</string>
+    <string name="meta_rules_status_summary">Недавние подключения, обработанные Meta. Пользовательские правила имеют более высокий приоритет.</string>
+    <string name="meta_rules_details">Правила Meta и обновления</string>
+    <string name="meta_rules_source">Источник · %1$s</string>
+    <string name="meta_rules_last_check">Последняя проверка · %1$s</string>
+    <string name="meta_rules_schedule">Обновления проверяются при подключённом VPN с активным Meta, обычно раз в 24 часа.</string>
+    <string name="meta_rules_on_connect">Meta начнёт действовать после подключения VPN.</string>
+    <string name="meta_rules_not_active">Текущее подключение использует собственную конфигурацию маршрутизации.</string>
+    <string name="meta_rules_last_update">Последнее успешное обновление правил · %1$s</string>
+    <string name="meta_rules_no_update">Время обновления не зафиксировано</string>
+    <string name="meta_rules_revision">Версия правил · %1$s</string>
+    <string name="meta_rules_no_match">Подключите VPN и откройте приложение из его области действия, чтобы увидеть срабатывание правил Meta.</string>
+    <string name="meta_rules_direct">Напрямую</string>
+    <string name="meta_rules_proxy">Прокси</string>
+    <string name="meta_rules_match">%1$s · %5$s\n%2$s\n%3$s → %4$s</string>
+    <string name="meta_rules_app_uid">UID приложения %1$d</string>
+    <string name="meta_rules_app_unknown">Неизвестное приложение</string>
+    <string name="meta_rules_connection_failed">%1$s · Ошибка подключения</string>
+    <string name="meta_rules_refresh_view">Обновить статус</string>
+    <string name="app_rules_auto_select">Автовыбор приложений</string>
+    <string name="app_proxy_subtitle_bypass">Вне VPN: %1$d · В VPN: %2$d</string>
+
+    <string name="app_proxy_hint_bypass">Отмеченные приложения работают в обход VPN, остальные — через VPN.</string>
+    <string name="app_proxy_hint_proxy">Только отмеченные приложения используют VPN, остальные работают в обход.</string>
+    <string name="auto_select_bypass_china_message">Заменить список исключений установленными приложениями из материкового Китая?</string>
+    <string name="edit_proxy_apps_summary_bypass">В обход VPN выбрано: %1$d</string>
+    <string name="edit_proxy_apps_summary_proxy">Через VPN выбрано: %1$d</string>
+    <string name="vpn_app_scope">Область VPN по приложениям</string>
+    <string name="app_scope_all">Все приложения</string>
+    <string name="app_scope_include">Только выбранные</string>
+    <string name="app_scope_bypass">Исключить выбранные</string>
+    <string name="app_scope_all_hint">Все приложения используют VPN.</string>
+    <string name="app_scope_meta_on">Трафик VPN сначала проверяется пользовательскими правилами, затем Meta распределяет его по назначению.</string>
+    <string name="app_scope_meta_off">Трафик VPN следует вашим правилам маршрутизации и по умолчанию идёт через текущий узел.</string>
+    <string name="menu_app_proxy">Прокси по приложениям</string>
+    <string name="cag_app_proxy">Прокси по приложениям и умная маршрутизация</string>
+    <string name="cag_routing_check">Проверка маршрутизации и справка</string>
+    <string name="app_proxy_vpn_only_hint">Доступно только в режиме VPN. Переключите режим службы на VPN в настройках.</string>
+    <string name="routing_check_site_title">Проверка маршрутов и IP (ip.net.coffee)</string>
+    <string name="routing_check_site_summary">Открыть ip.net.coffee для проверки разделения трафика и текущего внешнего IP.</string>
+    <string name="routing_open_failed">Не удалось открыть ссылку</string>
+    <string name="routing_notice_title">Как это работает</string>
+    <string name="routing_notice_summary">По умолчанию Meta автоматически разделяет трафик. Откройте «Прокси по приложениям», чтобы в одно касание переключить любое приложение между Авто, Обход или Принудительно прокси. Пользовательские правила в разделе «Маршруты» всегда имеют наивысший приоритет.</string>
+    <string name="app_vpn_included">В VPN</string>
+    <string name="app_vpn_bypassed">В обход VPN</string>
+    <string name="app_vpn_status">%1$s\n%2$s (%3$d)</string>
+
+    <string name="group_all">Все</string>
+    <string name="app_scope_smart">Умное разделение (Все)</string>
+    <string name="app_filter_customized">Только изменённые</string>
+    <string name="app_action_default_meta">Авто</string>
+    <string name="app_action_default_vpn">VPN</string>
+    <string name="app_action_bypass">Обход</string>
+    <string name="app_action_force_proxy">Прокси</string>
+    <string name="app_action_option_default_meta">По умолчанию (автомаршрутизация Meta)</string>
+    <string name="app_action_option_default_vpn">По умолчанию (VPN и пользовательские правила)</string>
+    <string name="app_action_option_bypass">Обход VPN (напрямую)</string>
+    <string name="app_action_option_force_proxy">Принудительно прокси (всегда через узел)</string>
+    <string name="app_status_default_meta">По умолч. · Meta</string>
+    <string name="app_status_force_proxy">Принуд. прокси</string>
+    <string name="app_proxy_subtitle_three_state">Авто %1$d · Обход %2$d · Прокси %3$d</string>
+    <string name="app_scope_smart_meta_hint">По умолчанию все приложения используют автомаршрутизацию Meta. Нажмите на значок для переключения Авто / Обход / Прокси или на строку для выбора.</string>
+    <string name="app_scope_smart_vpn_hint">По умолчанию все приложения идут через VPN. Нажмите на значок для переключения VPN / Обход / Принудительно прокси.</string>
+    <string name="app_scope_include_interactive_hint">Только выбранные приложения идут через VPN; остальные в обход. Нажмите на значок для переключения Обход / Авто / Прокси.</string>
+    <string name="app_scope_smart_summary_default">Все приложения используют автомаршрутизацию Meta (нажмите для настройки обхода или прокси)</string>
+    <string name="app_scope_smart_summary_counts">Авто · Обход %1$d · Прокси %2$d</string>
+    <string name="edit_proxy_apps_summary_proxy_forced">В VPN выбрано %1$d · Принудительно прокси: %2$d</string>
+    <string name="app_rules_auto_select_china">В обход китайских приложений</string>
+    <string name="app_rules_auto_select_proxy">Автовыбор зарубежных приложений</string>
+
+    <string name="meta_rule_source_title">Источник наборов правил</string>
+    <string name="meta_routing_mode_title">Режим маршрутизации</string>
+    <string name="meta_block_ads_title">Блокировка рекламы</string>
+    <string name="meta_block_ads_summary">Отклонять известные рекламные домены по набору правил (выключено по умолчанию, чтобы не нарушать работу приложений)</string>
+    <string name="meta_rules_refresh_now">Обновить правила сейчас</string>
+    <string name="meta_rules_refresh_now_summary">Загрузить актуальные наборы правил .mrs из выбранного источника</string>
+    <string name="meta_rules_refreshing">Обновление наборов правил Meta…</string>
+    <string name="meta_rules_refresh_success">Наборы правил Meta обновлены</string>
+    <string name="meta_rules_refresh_failed">Не удалось обновить правила: %1$s</string>
+    <string name="meta_rules_sets_count">Загружено · %1$d наборов правил</string>
+    <string name="meta_rules_rejected">Заблокировано</string>
+
+    <string-array name="meta_rule_source_entries">
+        <item>MetaCubeX Full (17 встроенных · Рекомендуется)</item>
+        <item>DustinWin Curated (15 онлайн-наборов)</item>
+    </string-array>
+    <string-array name="meta_routing_mode_entries">
+        <item>Обход материкового Китая (По умолчанию)</item>
+        <item>Только список GFW (Заблокированные и ИИ через прокси)</item>
+    </string-array>
+
+    <string name="subscription_doh_url_error">Эта ссылка является адресом DNS-over-HTTPS (DoH), а не подпиской на прокси. Проверьте и замените её в настройках группы.</string>
+
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_download_and_install">Скачать и установить</string>
+    <string name="update_open_in_browser">Открыть в браузере</string>
+    <string name="update_checksum_unavailable">Этот APK не удалось проверить для установки внутри приложения. Откройте страницу релиза для подробностей.</string>
+    <string name="update_downloading_title">Загрузка обновления</string>
+    <string name="update_downloading_connecting">Подключение к GitHub…</string>
+    <string name="update_downloading_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="update_verifying_package">Проверка целостности пакета…</string>
+    <string name="update_download_failed_title">Ошибка загрузки обновления</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_install_permission_title">Разрешить установку приложений</string>
+    <string name="update_install_permission_message">Для обновления внутри приложения включите «Разрешить установку из этого источника» для Nekobox-Next. Установка продолжится автоматически после возврата.</string>
+    <string name="update_go_to_settings">Открыть настройки</string>
+    <string name="update_install_permission_denied">Разрешение на установку не предоставлено. Включите его в настройках системы и попробуйте снова.</string>
+    <string name="update_install_launch_failed">Не удалось запустить системный установщик пакетов.</string>
+
+    <string name="app_language">Язык</string>
+    <string name="app_language_follow_system">Системный язык</string>
+
+    <string name="menu_power_saver">Энергосбережение</string>
+    <string name="power_saver_hero_summary">Снижает фоновые пробуждения, копирование пакетов и системные вызовы IPC без ограничения многоядерной пиковой скорости.</string>
+    <string name="power_status_all_on">Активно %1$d из %2$d · Оптимально</string>
+    <string name="power_status_partial">Активно %1$d из %2$d · Свои настройки</string>
+    <string name="power_status_all_off">Все переключатели выключены</string>
+    <string name="power_controls_section">Параметры энергосбережения</string>
+    <string name="power_mixed_tun_title">Стек TUN с ядерным TCP (Mixed)</string>
+    <string name="power_mixed_tun_summary">TCP обрабатывается ядром Linux, UDP — через gVisor: меньше нагрузка на ЦП и полная гигабитная скорость. Отключите для возврата к gVisor.</string>
+    <string name="power_smart_find_process_title">Определение процессов по требованию</string>
+    <string name="power_smart_find_process_summary">Определяет UID приложения только при наличии правил по пакетам или принудительного прокси. Отключите для показа имён приложений в диагностике Meta.</string>
+    <string name="power_pause_traffic_title">Пауза опроса трафика при выключенном экране</string>
+    <string name="power_pause_traffic_summary">Приостанавливает ежесекундный опрос статистики при погашенном экране в фоне и мгновенно обновляет данные при возврате.</string>
+    <string name="power_doze_sleep_title">Сон ядра в режиме Doze</string>
+    <string name="power_doze_sleep_summary">Приостанавливает внутренние таймеры ядра при переходе Android в глубокий сон Doze и мгновенно пробуждает их без разрыва VPN.</string>
+    <string name="power_builtin_section">Встроенные оптимизации ядра</string>
+    <string name="power_builtin_badge">Всегда активны</string>
+    <string name="power_builtin_runtime_title">Все ядра ЦП и настройка памяти Go</string>
+    <string name="power_builtin_runtime_summary">Сохраняет все ядра для 1–2 Гбит/с нагрузок, исключает двойную компиляцию правил и ограничивает пиковую память Go.</string>
+    <string name="power_builtin_uid_cache_title">Кэш сопоставления UID и пакетов</string>
+    <string name="power_builtin_uid_cache_summary">Кэширует имена пакетов в Go, избавляя систему от повторных межпроцессных вызовов PackageManager.</string>
+    <string name="power_builtin_domain_cache_title">Кэш частых доменов Meta</string>
+    <string name="power_builtin_domain_cache_summary">Повторные запросы к доменам обрабатываются за O(1); кэш автоматически обновляется при смене правил.</string>
+    <string name="power_builtin_ipc_title">Умное обновление уведомлений и интерфейса</string>
+    <string name="power_builtin_ipc_summary">Пропускает перерисовку уведомления при неизменном тексте и отправляет в интерфейс только изменившиеся счётчики трафика.</string>
+</resources>

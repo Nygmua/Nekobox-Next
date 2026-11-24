@@ -13,7 +13,7 @@
     <string name="liquid_haptics_summary">彈出選單或對話方塊時提供細膩的輕觸震動回饋</string>
     <string name="liquid_intensity_recommended_tag">推薦</string>
     <string name="liquid_intensity_turn_off">關閉此效果</string>
-    <string name="connection_test_concurrent">批次測速並發執行緒數</string>
+    <string name="connection_test_concurrent">批次測速並行數</string>
     <string name="connection_test_concurrent_summary">同時測試 %d 個節點</string>
     <string name="dashboard_url">MetaCubeXD 面板位址</string>
     <string name="about_repo_title">專案倉庫（GitHub）</string>

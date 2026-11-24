@@ -122,4 +122,32 @@
     <string name="update_go_to_settings">前往开启</string>
     <string name="update_install_permission_denied">未授予安装未知应用权限，请在系统设置开启后重试。</string>
     <string name="update_install_launch_failed">无法启动系统安装器。</string>
+
+    <string name="app_language">语言</string>
+    <string name="app_language_follow_system">跟随系统</string>
+
+    <string name="menu_power_saver">省电开关</string>
+    <string name="power_saver_hero_summary">在不限制多核峰值网速的前提下，全面降低息屏唤醒、数据包拷贝与跨进程调度开销。</string>
+    <string name="power_status_all_on">已开启 %1$d / %2$d 项 · 高效节能中</string>
+    <string name="power_status_partial">已开启 %1$d / %2$d 项 · 自定义</string>
+    <string name="power_status_all_off">已关闭全部可控省电项</string>
+    <string name="power_controls_section">可控省电项</string>
+    <string name="power_mixed_tun_title">内核级省电协议栈（Mixed）</string>
+    <string name="power_mixed_tun_summary">TCP 走系统内核、UDP 走 gVisor，大幅降低高流量 CPU 占用并兼顾千兆/两千兆满速；关闭将切回 gVisor。</string>
+    <string name="power_smart_find_process_title">按需进程识别（智能 find_process）</string>
+    <string name="power_smart_find_process_summary">仅在强制代理应用、包名或 UID 路由需要时查询应用归属；关闭后可在 Meta 诊断页显示全部连接的应用名。</string>
+    <string name="power_pause_traffic_title">息屏暂停流量轮询</string>
+    <string name="power_pause_traffic_summary">锁屏且主界面不在前台时暂停每秒统计唤醒，亮屏或切回应用瞬间补刷累计流量。</string>
+    <string name="power_doze_sleep_title">深度待机核心休眠（Doze）</string>
+    <string name="power_doze_sleep_summary">手机进入系统 Doze 深度休眠时自动暂停核心后台定时器，亮屏瞬间唤醒且不断连。</string>
+    <string name="power_builtin_section">底层无感省电引擎</string>
+    <string name="power_builtin_badge">默认生效</string>
+    <string name="power_builtin_runtime_title">全核满速调度与 Go 内存调优</string>
+    <string name="power_builtin_runtime_summary">保留系统全核应对 1G/2G 高速测速，消除启动双倍规则编译并配置移动端内存软上限。</string>
+    <string name="power_builtin_uid_cache_title">UID → 包名本地缓存</string>
+    <string name="power_builtin_uid_cache_summary">在 Go 侧缓存应用包名映射，避免重复跨进程回调系统 PackageManager。</string>
+    <string name="power_builtin_domain_cache_title">Meta 热点域名匹配缓存</string>
+    <string name="power_builtin_domain_cache_summary">高频重复域名 O(1) 命中分流结果，规则热更新后自动随新策略失效。</string>
+    <string name="power_builtin_ipc_title">通知栏文案去重与增量推送</string>
+    <string name="power_builtin_ipc_summary">显示文案无变化时跳过系统通知重绘，主界面仅推送流量发生变化的节点。</string>
 </resources>

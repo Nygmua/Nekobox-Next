@@ -130,4 +130,48 @@
     <string name="update_go_to_settings">Open settings</string>
     <string name="update_install_permission_denied">Install permission was not granted. You can try again after enabling it in system settings.</string>
     <string name="update_install_launch_failed">Could not start the system package installer.</string>
+
+    <string name="app_language">Language</string>
+    <string name="app_language_follow_system">Follow system</string>
+    <string-array name="app_language_entries" translatable="false">
+        <item>@string/app_language_follow_system</item>
+        <item>简体中文</item>
+        <item>繁體中文</item>
+        <item>English</item>
+        <item>Русский</item>
+        <item>فارسی</item>
+    </string-array>
+    <string-array name="app_language_values" translatable="false">
+        <item></item>
+        <item>zh-CN</item>
+        <item>zh-TW</item>
+        <item>en</item>
+        <item>ru</item>
+        <item>fa</item>
+    </string-array>
+
+    <string name="menu_power_saver">Power Saver</string>
+    <string name="power_saver_hero_summary">Reduces standby wakeups, packet copying, and system IPC overhead without throttling multi-core peak throughput.</string>
+    <string name="power_status_all_on">%1$d / %2$d active · Optimal efficiency</string>
+    <string name="power_status_partial">%1$d / %2$d active · Custom</string>
+    <string name="power_status_all_off">All toggles off</string>
+    <string name="power_controls_section">Power controls</string>
+    <string name="power_mixed_tun_title">Kernel-assisted TUN stack (Mixed)</string>
+    <string name="power_mixed_tun_summary">Handles TCP in the Linux kernel and UDP in gVisor for lower CPU usage and full multi-gigabit speed. Turn off to use gVisor.</string>
+    <string name="power_smart_find_process_title">On-demand process lookup</string>
+    <string name="power_smart_find_process_summary">Only resolves app UIDs when force-proxy or package rules need them. Turn off to show app names for all Meta diagnostics entries.</string>
+    <string name="power_pause_traffic_title">Pause traffic polling on screen off</string>
+    <string name="power_pause_traffic_summary">Suspends 1-second stats polling while the screen is off and the app is hidden; refreshes totals instantly when you return.</string>
+    <string name="power_doze_sleep_title">Deep idle core sleep (Doze)</string>
+    <string name="power_doze_sleep_summary">Pauses internal background timers when Android enters Doze and wakes instantly on exit without dropping the VPN.</string>
+    <string name="power_builtin_section">Always-on efficiency engine</string>
+    <string name="power_builtin_badge">Always on</string>
+    <string name="power_builtin_runtime_title">Full-core speed &amp; tuned Go memory</string>
+    <string name="power_builtin_runtime_summary">Keeps all CPU cores available for 1G/2G+ bursts, avoids double rule compilation, and sets mobile memory limits.</string>
+    <string name="power_builtin_uid_cache_title">UID-to-package memory cache</string>
+    <string name="power_builtin_uid_cache_summary">Caches app package lookups in Go to avoid repeated cross-process PackageManager IPC calls.</string>
+    <string name="power_builtin_domain_cache_title">Hot-domain rule match cache</string>
+    <string name="power_builtin_domain_cache_summary">Serves repeated domain lookups in O(1) and refreshes automatically whenever Meta rule sets update.</string>
+    <string name="power_builtin_ipc_title">Smart notification &amp; UI delta updates</string>
+    <string name="power_builtin_ipc_summary">Skips redundant notification redraws when displayed text is unchanged and pushes only modified traffic counters.</string>
 </resources>

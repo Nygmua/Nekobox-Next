@@ -73,8 +73,9 @@ type BoxInstance struct {
 	access sync.Mutex
 
 	*box.Box
-	cancel context.CancelFunc
-	state  int
+	cancel  context.CancelFunc
+	state   int
+	forTest bool
 
 	v2api        *v2rayapi.StatsService
 	selector     *group.Selector
@@ -142,6 +143,7 @@ func newSingBoxInstance(config string, localTransport LocalDNSTransport, forTest
 
 	b = &BoxInstance{
 		Box:          instance,
+		forTest:      forTest,
 		cancel:       cancel,
 		pauseManager: service.FromContext[pause.Manager](ctx),
 		certStore:    service.FromContext[adapter.CertificateStore](ctx),
@@ -165,7 +167,13 @@ func (b *BoxInstance) Start() (err error) {
 
 	if b.state == 0 {
 		b.state = 1
-		return b.Box.Start()
+		if err := b.Box.Start(); err != nil {
+			return err
+		}
+		if isBgProcess && !b.forTest {
+			go debug.FreeOSMemory()
+		}
+		return nil
 	}
 	return errors.New("already started")
 }

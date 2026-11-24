@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="protocol_advanced">協定進階設定</string>
+    <string name="protocol_tuic_heartbeat">TUIC 心跳間隔</string>
+    <string name="protocol_duration_hint">例如 3s 或 800ms。留空則使用核心預設值。</string>
+    <string name="protocol_udp_over_stream">UDP over Stream</string>
+    <string name="protocol_udp_over_stream_hint">使用 sing-box 的 UDP-over-TCP 封裝，伺服器端亦須支援。</string>
+    <string name="protocol_network">允許轉發的流量</string>
+    <string name="protocol_quic_packet_size">QUIC 初始封包大小</string>
+    <string name="protocol_quic_packet_size_hint">1200–65527 位元組，填 0 使用核心預設值。</string>
+    <string name="protocol_disable_path_mtu">停用 QUIC 路徑 MTU 探索</string>
+    <string name="protocol_spki_pins">TLS 公鑰 SHA-256 指紋</string>
+    <string name="protocol_spki_pins_hint">填入 Base64 或十六進位 SPKI 雜湊，多個指紋請以逗號分隔。使用指紋時請將 CA 憑證留空。</string>
+    <string name="protocol_hysteria2_pin">伺服器憑證指紋（pinSHA256）</string>
+    <string name="protocol_hysteria2_pin_hint">請輸入 64 個十六進位字元的憑證指紋，可包含冒號或連字號。</string>
+    <string name="protocol_ech_hint">填入 Base64 或 ECH CONFIGS PEM 格式的設定清單。</string>
+    <string name="protocol_hysteria_ports">伺服器連接埠</string>
+    <string name="protocol_hysteria_ports_hint">可填入單一連接埠，或填入 443,20000-21000 這樣的連接埠清單。</string>
+    <string name="protocol_hysteria2_advanced">Hysteria 2 設定</string>
+    <string name="protocol_obfs_type">混淆類型</string>
+    <string name="protocol_gecko_min">Gecko 最小封包大小</string>
+    <string name="protocol_gecko_max">Gecko 最大封包大小</string>
+    <string name="protocol_hop_max">最大跳埠間隔（秒）</string>
+    <string name="protocol_hop_max_hint">填 0 使用固定間隔。</string>
+    <string name="protocol_bbr_profile">BBR 壅塞控制模式</string>
+    <string name="protocol_wg_allowed_ips">對端允許的 IP 網段</string>
+    <string name="protocol_wg_allowed_ips_hint">以逗號分隔 CIDR 網段。全部位址請填 0.0.0.0/0 與 ::/0。</string>
+    <string name="protocol_wg_keepalive">持久保活間隔（秒）</string>
+    <string name="protocol_wg_listen">本機 UDP 監聽連接埠</string>
+    <string name="protocol_wg_zero_port">填 0 時自動選取本機連接埠。</string>
+    <string name="protocol_wg_reserved">WireGuard 保留位元組</string>
+    <string name="protocol_xray">Xray（VLESS、VMess、Trojan）</string>
+    <string name="protocol_xray_invalid">Xray 無法載入此節點。請檢查伺服器、憑證、傳輸方式與 TLS 設定。</string>
+    <string name="protocol_xray_flow">VLESS 流控</string>
+    <string name="protocol_xray_encryption">VLESS 加密</string>
+    <string name="protocol_xray_cipher">VMess 加密演算法</string>
+    <string name="protocol_xray_transport">Xray 傳輸方式</string>
+    <string name="protocol_xray_host">HTTP 主機名稱</string>
+    <string name="protocol_xray_path">傳輸路徑</string>
+    <string name="protocol_xray_service_name">gRPC 服務名稱</string>
+    <string name="protocol_xray_authority">gRPC Authority</string>
+    <string name="protocol_xray_mode">XHTTP 模式</string>
+    <string name="protocol_xray_extra">XHTTP 進階設定（JSON）</string>
+    <string name="protocol_xray_kcp_tti">mKCP 發包間隔（毫秒）</string>
+    <string name="protocol_xray_finalmask">FinalMask 設定（JSON）</string>
+    <string name="protocol_xray_security">傳輸加密</string>
+    <string name="protocol_xray_fingerprint">TLS 指紋</string>
+    <string name="protocol_xray_cert_pin">TLS 憑證 SHA-256 指紋</string>
+    <string name="protocol_xray_verify_names">憑證驗證網域</string>
+    <string name="protocol_xray_ech">ECH 設定</string>
+    <string name="protocol_xray_reality_key">REALITY 公鑰</string>
+    <string name="protocol_xray_reality_short_id">REALITY 短 ID</string>
+    <string name="protocol_xray_spiderx">REALITY SpiderX</string>
+    <string name="protocol_xray_mldsa">REALITY ML-DSA-65 驗證金鑰</string>
+    <string name="action_trusttunnel">TrustTunnel（Mihomo）</string>
+    <string name="action_sudoku">Sudoku（Mihomo）</string>
+    <string name="action_shadowquic">ShadowQUIC（Mihomo）</string>
+    <string name="action_masque">MASQUE（Mihomo）</string>
+    <string name="action_snell">Snell（Mihomo）</string>
+    <string name="action_amneziawg">AmneziaWG（Mihomo）</string>
+    <string name="action_ssr">ShadowsocksR（Mihomo）</string>
+    <string name="protocol_mihomo_invalid">Mihomo 無法載入此節點。請檢查伺服器、憑證與協定參數。</string>
+    <string name="protocol_mihomo_udp">啟用 UDP 轉發</string>
+    <string name="protocol_mihomo_cwnd">初始壅塞視窗（CWND）</string>
+    <string name="protocol_trusttunnel_quic">啟用 HTTP/3 QUIC 傳輸</string>
+    <string name="protocol_trusttunnel_health_check">啟用連線健康檢查</string>
+    <string name="protocol_sudoku_key">Sudoku 金鑰（PSK 或金鑰對）</string>
+    <string name="protocol_sudoku_aead">AEAD 加密方式</string>
+    <string name="protocol_sudoku_table">編碼表類型</string>
+    <string name="protocol_sudoku_custom_table">自訂位元組表</string>
+    <string name="protocol_sudoku_padding_min">最小填充比例（%）</string>
+    <string name="protocol_sudoku_padding_max">最大填充比例（%）</string>
+    <string name="protocol_sudoku_pure_downlink">啟用純淨下行</string>
+    <string name="protocol_sudoku_http_mask">啟用 HTTP 偽裝</string>
+    <string name="protocol_sudoku_http_mask_mode">HTTP 偽裝模式</string>
+    <string name="protocol_sudoku_http_mask_tls">HTTP 偽裝啟用 TLS</string>
+    <string name="protocol_sudoku_http_mask_host">HTTP 偽裝 Host / SNI</string>
+    <string name="protocol_sudoku_path_root">HTTP 偽裝路徑前綴</string>
+    <string name="protocol_sudoku_multiplex">工作階段多工模式</string>
+    <string name="protocol_masque_network">MASQUE 傳輸模式</string>
+    <string name="protocol_masque_ip">本機 IPv4 位址</string>
+    <string name="protocol_masque_ipv6">本機 IPv6 位址</string>
+    <string name="protocol_masque_uri">MASQUE 端點 URI</string>
+    <string name="protocol_masque_remote_dns">啟用遠端 DNS 解析</string>
+    <string name="protocol_masque_dns">遠端 DNS 伺服器</string>
+    <string name="protocol_snell_psk">預先共用金鑰（PSK）</string>
+    <string name="protocol_snell_version">Snell 協定版本</string>
+    <string name="protocol_snell_mode">Snell v6 模式</string>
+    <string name="protocol_snell_reuse">啟用連線重複使用</string>
+    <string name="protocol_awg_jc">AmneziaWG 垃圾封包數量（Jc）</string>
+    <string name="protocol_awg_jmin">AmneziaWG 垃圾封包最小長度（Jmin）</string>
+    <string name="protocol_awg_jmax">AmneziaWG 垃圾封包最大長度（Jmax）</string>
+    <string name="protocol_awg_s1">握手初始化填充長度（S1）</string>
+    <string name="protocol_awg_s2">握手回應填充長度（S2）</string>
+    <string name="protocol_awg_h1">初始化封包魔數標頭（H1）</string>
+    <string name="protocol_awg_h2">回應封包魔數標頭（H2）</string>
+    <string name="protocol_awg_h3">負載封包魔數標頭（H3）</string>
+    <string name="protocol_awg_h4">傳輸封包魔數標頭（H4）</string>
+    <string name="protocol_ssr_cipher">加密演算法</string>
+    <string name="protocol_ssr_protocol">SSR 協定外掛</string>
+    <string name="protocol_ssr_protocol_param">SSR 協定參數</string>
+    <string name="protocol_ssr_obfs">SSR 混淆外掛</string>
+    <string name="protocol_ssr_obfs_param">SSR 混淆參數</string>
+    <string-array name="protocol_network_entries">
+        <item>TCP 與 UDP</item>
+        <item>僅 TCP</item>
+        <item>僅 UDP</item>
+    </string-array>
+    <string-array name="hysteria2_obfs_entries">
+        <item>無</item>
+        <item>Salamander</item>
+        <item>Gecko</item>
+    </string-array>
+    <string-array name="hysteria2_bbr_entries">
+        <item>核心預設</item>
+        <item>標準</item>
+        <item>保守</item>
+        <item>積極</item>
+    </string-array>
+</resources>

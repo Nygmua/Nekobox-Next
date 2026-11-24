@@ -12,6 +12,7 @@ object Key {
     const val APP_EXPERT = "isExpert"
     const val APP_THEME = "appTheme"
     const val NIGHT_THEME = "nightTheme"
+    const val APP_LANGUAGE = "appLanguage"
     const val SERVICE_MODE = "serviceMode"
     const val MODE_VPN = "vpn"
     const val MODE_PROXY = "proxy"
@@ -57,6 +58,9 @@ object Key {
 
     const val NETWORK_CHANGE_RESET_CONNECTIONS = "networkChangeResetConnections"
     const val WAKE_RESET_CONNECTIONS = "wakeResetConnections"
+    const val POWER_SMART_FIND_PROCESS = "powerSmartFindProcess"
+    const val POWER_PAUSE_TRAFFIC_SCREEN_OFF = "powerPauseTrafficScreenOff"
+    const val POWER_DOZE_CORE_SLEEP = "powerDozeCoreSleep"
     const val RULES_PROVIDER = "rulesProvider"
     const val LOG_LEVEL = "logLevel"
     const val LOG_BUF_SIZE = "logBufSize"

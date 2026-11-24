@@ -24,6 +24,7 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPreferenceStyle
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
 import io.nekohasekai.sagernet.ui.theme.LiquidIntensityDialog
+import io.nekohasekai.sagernet.utils.AppLanguage
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.utils.CoreUpdates
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     private lateinit var globalCustomConfig: EditConfigPreference
 
     private lateinit var connectionTestConcurrentMenu: SimpleMenuPreference
+    private lateinit var appLanguageMenu: SimpleMenuPreference
 
     private val updateController = AppUpdateController(this)
 
@@ -79,6 +81,15 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
         nightTheme.setOnPreferenceChangeListener { _, newTheme ->
             Theme.currentNightMode = (newTheme as String).toInt()
             Theme.applyNightTheme()
+            true
+        }
+        appLanguageMenu = findPreference(Key.APP_LANGUAGE)!!
+        appLanguageMenu.value = AppLanguage.currentTag()
+        appLanguageMenu.setOnPreferenceChangeListener { _, newValue ->
+            val targetTag = AppLanguage.normalizeTag(newValue?.toString())
+            if (targetTag != AppLanguage.currentTag()) {
+                AppLanguage.apply(targetTag)
+            }
             true
         }
         val mixedPort = findPreference<EditTextPreference>(Key.MIXED_PORT)!!
@@ -352,6 +363,9 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             connectionTestConcurrentMenu.value = current.toString()
             connectionTestConcurrentMenu.summary =
                 getString(R.string.connection_test_concurrent_summary, current)
+        }
+        if (::appLanguageMenu.isInitialized) {
+            appLanguageMenu.value = AppLanguage.currentTag()
         }
     }
 

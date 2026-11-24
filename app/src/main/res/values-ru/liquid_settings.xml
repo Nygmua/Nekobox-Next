@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cag_interface_motion">Интерфейс и анимации</string>
+    <string name="liquid_jelly_mode">Интенсивность «жидкой» анимации</string>
+    <string name="liquid_jelly_mode_summary">Настройка упругости нажатий, пружинного отклика и появления диалогов (5 уровней; «Лёгкий» самый плавный)</string>
+    <string name="liquid_dialog_blur">Размытие фона диалогов</string>
+    <string name="liquid_dialog_blur_summary">Настройка радиуса размытия по Гауссу за окнами и диалогами (Android 12+, нажмите на полосу для предпросмотра)</string>
+    <string name="liquid_ambient_glow">Фоновое свечение темы</string>
+    <string name="liquid_ambient_glow_summary">Настройка мягкого цветного свечения за стеклянными карточками (5 уровней, нажмите для предпросмотра)</string>
+    <string name="liquid_scroll_effect">Эластичная прокрутка списков</string>
+    <string name="liquid_scroll_effect_summary">Настройка отскока и анимации появления элементов списка (5 уровней; «Лёгкий» экономичнее)</string>
+    <string name="liquid_haptics">Деликатный тактильный отклик</string>
+    <string name="liquid_haptics_summary">Лёгкая вибрация при открытии меню и всплывающих окон</string>
+    <string name="liquid_intensity_recommended_tag">Рекомендуется</string>
+    <string name="liquid_intensity_turn_off">Отключить эффект</string>
+    <string name="connection_test_concurrent">Параллельность URL-теста</string>
+    <string name="connection_test_concurrent_summary">Одновременных проверок: %d</string>
+    <string name="dashboard_url">URL панели MetaCubeXD</string>
+    <string name="about_repo_title">Репозиторий GitHub</string>
+    <string name="about_releases_title">Релизы и загрузки</string>
+    <string name="about_no_stable_release_title">Стабильных релизов пока нет</string>
+    <string name="about_no_stable_release_message">В репозитории сейчас опубликованы только предварительные сборки. Проверить последнюю превью-версию?</string>
+    <string name="about_check_preview_action">Проверить превью</string>
+    <string name="about_versions_copied">Версии ядер скопированы</string>
+    <string name="selected_apps_count">Выбрано: %d</string>
+    <string name="backup_export_section">Резервное копирование и экспорт</string>
+    <string name="backup_restore_section">Восстановление и сброс</string>
+
+    <string-array name="liquid_intensity_levels">
+        <item>Выкл.</item>
+        <item>Уровень 1 · Лёгкий</item>
+        <item>Уровень 2 · Умеренный</item>
+        <item>Уровень 3 · Стандартный</item>
+        <item>Уровень 4 · Выраженный</item>
+        <item>Уровень 5 · Максимум</item>
+    </string-array>
+
+    <string-array name="liquid_intensity_short_labels">
+        <item>Выкл.</item>
+        <item>Лёгкий</item>
+        <item>Умеренный</item>
+        <item>Стандарт</item>
+        <item>Сильный</item>
+        <item>Макс.</item>
+    </string-array>
+
+    <string-array name="liquid_jelly_mode_entries">
+        <item>Выкл.</item>
+        <item>Лёгкий</item>
+        <item>Умеренный</item>
+        <item>Стандарт</item>
+        <item>Сильный</item>
+        <item>Максимум</item>
+    </string-array>
+</resources>

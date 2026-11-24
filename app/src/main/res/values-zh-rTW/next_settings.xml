@@ -53,10 +53,10 @@
     <string name="cag_routing_check">路由檢測與說明</string>
     <string name="app_proxy_vpn_only_hint">僅在 VPN 服務模式下生效，請在設定中將服務模式切換為 VPN 後使用。</string>
     <string name="routing_check_site_title">路由與出口 IP 檢測（ip.net.coffee）</string>
-    <string name="routing_check_site_summary">點擊造訪 ip.net.coffee，快速檢查國內外分流與目前出口 IP 是否正常。</string>
+    <string name="routing_check_site_summary">點擊造訪 ip.net.coffee，快速檢查目前分流結果與出口 IP 是否正常。</string>
     <string name="routing_open_failed">無法開啟連結</string>
     <string name="routing_notice_title">使用方式</string>
-    <string name="routing_notice_summary">預設由 Meta 自動分流國內外流量；進入「分應用代理」可直接點擊任意應用程式切換預設分流 / 繞過直連 / 強制代理；如需指定網站走特定節點，可在側邊欄「路由」新增（始終最高優先順序）。</string>
+    <string name="routing_notice_summary">預設由 Meta 自動分流中國大陸與海外流量；進入「分應用代理」可直接點擊任意應用程式切換預設分流 / 繞過直連 / 強制代理；如需指定網站走特定節點，可在側邊欄「路由」新增（始終最高優先順序）。</string>
     <string name="app_vpn_included">進入 VPN</string>
     <string name="app_vpn_bypassed">繞過 VPN</string>
     <string name="app_vpn_status">%1$s\n%2$s (%3$d)</string>
@@ -71,7 +71,7 @@
     <string name="app_action_option_default_meta">預設分流（遵循自訂路由 + Meta 智慧規則）</string>
     <string name="app_action_option_default_vpn">預設進入 VPN（遵循自訂路由規則）</string>
     <string name="app_action_option_bypass">繞過直連（不進入 VPN，本地直連）</string>
-    <string name="app_action_option_force_proxy">強制代理（跳過國內直連，強制走目前節點）</string>
+    <string name="app_action_option_force_proxy">強制代理（略過中國大陸直連，強制走目前節點）</string>
     <string name="app_status_default_meta">預設 · Meta 分流</string>
     <string name="app_status_force_proxy">強制走代理</string>
     <string name="app_proxy_subtitle_three_state">預設 %1$d 個 · 繞過 %2$d 個 · 強制代理 %3$d 個</string>
@@ -81,8 +81,8 @@
     <string name="app_scope_smart_summary_default">全部應用程式預設智慧分流（點擊可單獨設為繞過或強制代理）</string>
     <string name="app_scope_smart_summary_counts">預設分流 · 繞過 %1$d 個 · 強制代理 %2$d 個</string>
     <string name="edit_proxy_apps_summary_proxy_forced">僅選取 %1$d 個進入 VPN · 其中強制代理 %2$d 個</string>
-    <string name="app_rules_auto_select_china">一鍵國產直連</string>
-    <string name="app_rules_auto_select_proxy">自動選擇海外應用程式</string>
+    <string name="app_rules_auto_select_china">一鍵繞過中國大陸應用</string>
+    <string name="app_rules_auto_select_proxy">自動選取海外應用程式</string>
 
     <string name="meta_rule_source_title">規則來源</string>
     <string name="meta_routing_mode_title">分流模式</string>
@@ -101,8 +101,8 @@
         <item>DustinWin 精校版（15 套線上）</item>
     </string-array>
     <string-array name="meta_routing_mode_entries">
-        <item>繞過大陸（國內直連，其餘代理 · 預設）</item>
-        <item>GFW 精簡模式（僅被封與 AI 走代理）</item>
+        <item>繞過中國大陸（中國大陸直連，其餘代理 · 預設）</item>
+        <item>GFW 精簡模式（僅封鎖網站與 AI 走代理）</item>
     </string-array>
 
     <string name="subscription_doh_url_error">此連結是 DoH 加密 DNS 位址，並非節點訂閱連結，請在群組設定中檢查並替換為正確的訂閱網址。</string>
@@ -114,7 +114,7 @@
     <string name="update_downloading_title">正在下載更新</string>
     <string name="update_downloading_connecting">正在連線下載伺服器…</string>
     <string name="update_downloading_progress">%1$s / %2$s · %3$d%%</string>
-    <string name="update_verifying_package">正在驗證安裝包完整性…</string>
+    <string name="update_verifying_package">正在驗證安裝檔完整性…</string>
     <string name="update_download_failed_title">更新下載失敗</string>
     <string name="update_retry">重試</string>
     <string name="update_install_permission_title">需要安裝應用程式權限</string>
@@ -122,4 +122,32 @@
     <string name="update_go_to_settings">前往開啟</string>
     <string name="update_install_permission_denied">未授予安裝未知應用程式權限，請在系統設定開啟後重試。</string>
     <string name="update_install_launch_failed">無法啟動系統安裝程式。</string>
+
+    <string name="app_language">語言</string>
+    <string name="app_language_follow_system">跟隨系統</string>
+
+    <string name="menu_power_saver">省電開關</string>
+    <string name="power_saver_hero_summary">在不限制多核心峰值網速的前提下，全面降低待機喚醒、封包複製與跨行程排程開銷。</string>
+    <string name="power_status_all_on">已開啟 %1$d / %2$d 項 · 高效節能中</string>
+    <string name="power_status_partial">已開啟 %1$d / %2$d 項 · 自訂</string>
+    <string name="power_status_all_off">已關閉全部可控省電項</string>
+    <string name="power_controls_section">省電控制項</string>
+    <string name="power_mixed_tun_title">核心級省電協定堆疊（Mixed）</string>
+    <string name="power_mixed_tun_summary">TCP 由 Linux 核心處理、UDP 由 gVisor 處理，高流量更省電且兼顧 1G/2G 滿速；關閉將切回 gVisor。</string>
+    <string name="power_smart_find_process_title">按需行程識別（智慧 find_process）</string>
+    <string name="power_smart_find_process_summary">僅在強制代理、套裝名稱或 UID 路由需要時查詢應用程式歸屬；關閉後可在 Meta 診斷顯示全部應用名稱。</string>
+    <string name="power_pause_traffic_title">關閉螢幕暫停流量輪詢</string>
+    <string name="power_pause_traffic_summary">關閉螢幕且主畫面不在前景時暫停每秒統計喚醒，亮屏或切回應用時立即補刷累計流量。</string>
+    <string name="power_doze_sleep_title">深度待機核心休眠（Doze）</string>
+    <string name="power_doze_sleep_summary">裝置進入系統 Doze 深度休眠時自動暫停核心背景計時器，喚醒時立即恢復且不斷線。</string>
+    <string name="power_builtin_section">底層無感省電引擎</string>
+    <string name="power_builtin_badge">預設生效</string>
+    <string name="power_builtin_runtime_title">全核心滿速排程與 Go 記憶體最佳化</string>
+    <string name="power_builtin_runtime_summary">保留全核心因應 1G/2G 高速測速，消除啟動雙倍規則編譯並設定行動端記憶體上限。</string>
+    <string name="power_builtin_uid_cache_title">UID → 套件名稱記憶體快取</string>
+    <string name="power_builtin_uid_cache_summary">於 Go 端快取應用程式套件名稱，避免重複跨行程呼叫系統 PackageManager。</string>
+    <string name="power_builtin_domain_cache_title">Meta 熱點網域比對快取</string>
+    <string name="power_builtin_domain_cache_summary">高頻重複網域 O(1) 命中分流結果，規則熱更新後自動隨新策略失效。</string>
+    <string name="power_builtin_ipc_title">通知文案去重與增量推送</string>
+    <string name="power_builtin_ipc_summary">顯示文字未變更時略過系統通知重繪，主畫面僅推送流量有變動的節點。</string>
 </resources>

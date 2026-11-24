@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="protocol_advanced">Расширенные настройки протокола</string>
+    <string name="protocol_tuic_heartbeat">Интервал heartbeat TUIC</string>
+    <string name="protocol_duration_hint">Укажите длительность, например 3s или 800ms. Оставьте пустым для значения ядра по умолчанию.</string>
+    <string name="protocol_udp_over_stream">UDP поверх потока (UoT)</string>
+    <string name="protocol_udp_over_stream_hint">Использовать инкапсуляцию UDP-over-TCP в sing-box. Требуется поддержка на стороне сервера.</string>
+    <string name="protocol_network">Разрешённый трафик</string>
+    <string name="protocol_quic_packet_size">Начальный размер пакета QUIC</string>
+    <string name="protocol_quic_packet_size_hint">От 1200 до 65527 байт. Укажите 0 для значения ядра по умолчанию.</string>
+    <string name="protocol_disable_path_mtu">Отключить определение MTU пути QUIC</string>
+    <string name="protocol_spki_pins">SHA-256 пины открытого ключа TLS</string>
+    <string name="protocol_spki_pins_hint">Хеши SPKI в Base64 или Hex через запятую. При использовании пинов оставьте поле CA-сертификатов пустым.</string>
+    <string name="protocol_hysteria2_pin">Отпечаток сертификата сервера (pinSHA256)</string>
+    <string name="protocol_hysteria2_pin_hint">Введите 64-символьный Hex-отпечаток сертификата. Допускаются двоеточия и дефисы.</string>
+    <string name="protocol_ech_hint">Введите список конфигураций ECH в формате Base64 или ECH CONFIGS PEM.</string>
+    <string name="protocol_hysteria_ports">Порты сервера</string>
+    <string name="protocol_hysteria_ports_hint">Укажите один порт или диапазон/список, например 443,20000-21000.</string>
+    <string name="protocol_hysteria2_advanced">Настройки Hysteria 2</string>
+    <string name="protocol_obfs_type">Тип обфускации</string>
+    <string name="protocol_gecko_min">Минимальный размер пакета Gecko</string>
+    <string name="protocol_gecko_max">Максимальный размер пакета Gecko</string>
+    <string name="protocol_hop_max">Макс. интервал смены портов (сек.)</string>
+    <string name="protocol_hop_max_hint">Укажите 0 для фиксированного интервала.</string>
+    <string name="protocol_bbr_profile">Профиль управления перегрузкой BBR</string>
+    <string name="protocol_wg_allowed_ips">Разрешённые IP пира</string>
+    <string name="protocol_wg_allowed_ips_hint">Подсети CIDR через запятую. Для всего трафика укажите 0.0.0.0/0 и ::/0.</string>
+    <string name="protocol_wg_keepalive">Интервал keepalive (сек.)</string>
+    <string name="protocol_wg_listen">Локальный UDP-порт прослушивания</string>
+    <string name="protocol_wg_zero_port">Укажите 0 для автоматического выбора порта.</string>
+    <string name="protocol_wg_reserved">Зарезервированные байты WireGuard</string>
+    <string name="protocol_xray">Xray (VLESS, VMess, Trojan)</string>
+    <string name="protocol_xray_invalid">Ядро Xray отклонило этот профиль. Проверьте адрес сервера, учётные данные, транспорт и настройки TLS.</string>
+    <string name="protocol_xray_flow">Поток VLESS (Flow)</string>
+    <string name="protocol_xray_encryption">Шифрование VLESS</string>
+    <string name="protocol_xray_cipher">Алгоритм шифрования VMess</string>
+    <string name="protocol_xray_transport">Транспорт Xray</string>
+    <string name="protocol_xray_host">HTTP-хост (Host)</string>
+    <string name="protocol_xray_path">Путь транспорта (Path)</string>
+    <string name="protocol_xray_service_name">Имя сервиса gRPC</string>
+    <string name="protocol_xray_authority">gRPC Authority</string>
+    <string name="protocol_xray_mode">Режим XHTTP</string>
+    <string name="protocol_xray_extra">Дополнительные параметры XHTTP (JSON)</string>
+    <string name="protocol_xray_kcp_tti">Интервал пакетов mKCP (мс)</string>
+    <string name="protocol_xray_finalmask">Настройки FinalMask (JSON)</string>
+    <string name="protocol_xray_security">Защита транспорта</string>
+    <string name="protocol_xray_fingerprint">Отпечаток TLS (uTLS)</string>
+    <string name="protocol_xray_cert_pin">SHA-256 пины сертификата TLS</string>
+    <string name="protocol_xray_verify_names">Имена для проверки сертификата</string>
+    <string name="protocol_xray_ech">Конфигурация ECH</string>
+    <string name="protocol_xray_reality_key">Публичный ключ REALITY</string>
+    <string name="protocol_xray_reality_short_id">Короткий ID REALITY (ShortId)</string>
+    <string name="protocol_xray_spiderx">REALITY SpiderX</string>
+    <string name="protocol_xray_mldsa">Ключ проверки REALITY ML-DSA-65</string>
+    <string name="action_trusttunnel">TrustTunnel (Mihomo)</string>
+    <string name="action_sudoku">Sudoku (Mihomo)</string>
+    <string name="action_shadowquic">ShadowQUIC (Mihomo)</string>
+    <string name="action_masque">MASQUE (Mihomo)</string>
+    <string name="action_snell">Snell (Mihomo)</string>
+    <string name="action_amneziawg">AmneziaWG (Mihomo)</string>
+    <string name="action_ssr">ShadowsocksR (Mihomo)</string>
+    <string name="protocol_mihomo_invalid">Ядро Mihomo отклонило этот профиль. Проверьте адрес сервера, учётные данные и параметры протокола.</string>
+    <string name="protocol_mihomo_udp">Включить передачу UDP</string>
+    <string name="protocol_mihomo_cwnd">Начальное окно перегрузки (CWND)</string>
+    <string name="protocol_trusttunnel_quic">Использовать транспорт HTTP/3 QUIC</string>
+    <string name="protocol_trusttunnel_health_check">Включить проверку состояния соединения</string>
+    <string name="protocol_sudoku_key">Ключ Sudoku (PSK или пара ключей)</string>
+    <string name="protocol_sudoku_aead">Шифр AEAD</string>
+    <string name="protocol_sudoku_table">Тип таблицы кодирования</string>
+    <string name="protocol_sudoku_custom_table">Пользовательская байтовая раскладка</string>
+    <string name="protocol_sudoku_padding_min">Минимальное заполнение (%)</string>
+    <string name="protocol_sudoku_padding_max">Максимальное заполнение (%)</string>
+    <string name="protocol_sudoku_pure_downlink">Чистый нисходящий канал</string>
+    <string name="protocol_sudoku_http_mask">Включить HTTP-маскировку</string>
+    <string name="protocol_sudoku_http_mask_mode">Режим HTTP-маскировки</string>
+    <string name="protocol_sudoku_http_mask_tls">TLS для HTTP-маскировки</string>
+    <string name="protocol_sudoku_http_mask_host">Host / SNI для HTTP-маскировки</string>
+    <string name="protocol_sudoku_path_root">Префикс пути HTTP-маскировки</string>
+    <string name="protocol_sudoku_multiplex">Мультиплексирование сессий</string>
+    <string name="protocol_masque_network">Режим транспорта MASQUE</string>
+    <string name="protocol_masque_ip">Локальный IPv4-адрес</string>
+    <string name="protocol_masque_ipv6">Локальный IPv6-адрес</string>
+    <string name="protocol_masque_uri">URI конечной точки MASQUE</string>
+    <string name="protocol_masque_remote_dns">Удалённое разрешение DNS</string>
+    <string name="protocol_masque_dns">Удалённые DNS-серверы</string>
+    <string name="protocol_snell_psk">Общий ключ (PSK)</string>
+    <string name="protocol_snell_version">Версия Snell</string>
+    <string name="protocol_snell_mode">Режим Snell v6</string>
+    <string name="protocol_snell_reuse">Повторно использовать соединения</string>
+    <string name="protocol_awg_jc">Кол-во мусорных пакетов AmneziaWG (Jc)</string>
+    <string name="protocol_awg_jmin">Мин. размер мусорного пакета (Jmin)</string>
+    <string name="protocol_awg_jmax">Макс. размер мусорного пакета (Jmax)</string>
+    <string name="protocol_awg_s1">Размер заполнения пакета Init (S1)</string>
+    <string name="protocol_awg_s2">Размер заполнения пакета Response (S2)</string>
+    <string name="protocol_awg_h1">Магический заголовок Init (H1)</string>
+    <string name="protocol_awg_h2">Магический заголовок Response (H2)</string>
+    <string name="protocol_awg_h3">Магический заголовок Underload (H3)</string>
+    <string name="protocol_awg_h4">Магический заголовок Transport (H4)</string>
+    <string name="protocol_ssr_cipher">Алгоритм шифрования</string>
+    <string name="protocol_ssr_protocol">Протокол SSR</string>
+    <string name="protocol_ssr_protocol_param">Параметр протокола SSR</string>
+    <string name="protocol_ssr_obfs">Обфускация SSR</string>
+    <string name="protocol_ssr_obfs_param">Параметр обфускации SSR</string>
+    <string-array name="protocol_network_entries">
+        <item>TCP и UDP</item>
+        <item>Только TCP</item>
+        <item>Только UDP</item>
+    </string-array>
+    <string-array name="hysteria2_obfs_entries">
+        <item>Нет</item>
+        <item>Salamander</item>
+        <item>Gecko</item>
+    </string-array>
+    <string-array name="hysteria2_bbr_entries">
+        <item>По умолчанию ядра</item>
+        <item>Стандартный</item>
+        <item>Консервативный</item>
+        <item>Агрессивный</item>
+    </string-array>
+</resources>

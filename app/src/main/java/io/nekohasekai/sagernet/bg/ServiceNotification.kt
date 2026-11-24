@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+import android.content.res.Configuration
 import android.os.Build
 import android.text.format.Formatter
 import android.widget.Toast
@@ -55,47 +56,47 @@ class ServiceNotification(
 
     @Volatile
     var listenPostSpeed = SagerNet.power.isInteractive
-    private var lastPostedSpeed: SpeedDisplayData? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            service.data.trafficUpdates.trySend(Unit)
+        }
+
+    private var lastSpeed: SpeedDisplayData? = null
+    private var lastFormatConfig: Configuration? = null
+    private var lastContentText: String? = null
+    private var lastSubText: String? = null
 
     suspend fun postNotificationSpeedUpdate(stats: SpeedDisplayData) {
-        if (lastPostedSpeed == stats) return
+        val context = service as Context
+        fun speed(bytes: Long) = context.getString(R.string.speed, Formatter.formatFileSize(context, bytes))
+
         useBuilder {
-            if (showDirectSpeed) {
-                val speedDetail = (service as Context).getString(
-                    R.string.speed_detail, service.getString(
-                        R.string.speed, Formatter.formatFileSize(service, stats.txRateProxy)
-                    ), service.getString(
-                        R.string.speed, Formatter.formatFileSize(service, stats.rxRateProxy)
-                    ), service.getString(
-                        R.string.speed,
-                        Formatter.formatFileSize(service, stats.txRateDirect)
-                    ), service.getString(
-                        R.string.speed,
-                        Formatter.formatFileSize(service, stats.rxRateDirect)
-                    )
+            val config = context.resources.configuration
+            if (!listenPostSpeed || (stats == lastSpeed && config == lastFormatConfig)) return@useBuilder
+            val contentText = if (showDirectSpeed) {
+                context.getString(
+                    R.string.speed_detail, speed(stats.txRateProxy), speed(stats.rxRateProxy),
+                    speed(stats.txRateDirect), speed(stats.rxRateDirect)
                 )
-                it.setStyle(NotificationCompat.BigTextStyle().bigText(speedDetail))
-                it.setContentText(speedDetail)
             } else {
-                val speedSimple = (service as Context).getString(
-                    R.string.traffic, service.getString(
-                        R.string.speed, Formatter.formatFileSize(service, stats.txRateProxy)
-                    ), service.getString(
-                        R.string.speed, Formatter.formatFileSize(service, stats.rxRateProxy)
-                    )
-                )
-                it.setContentText(speedSimple)
+                context.getString(R.string.traffic, speed(stats.txRateProxy), speed(stats.rxRateProxy))
             }
-            it.setSubText(
-                service.getString(
-                    R.string.traffic,
-                    Formatter.formatFileSize(service, stats.txTotal),
-                    Formatter.formatFileSize(service, stats.rxTotal)
-                )
+            val subText = context.getString(
+                R.string.traffic, Formatter.formatFileSize(context, stats.txTotal),
+                Formatter.formatFileSize(context, stats.rxTotal)
             )
+            if (contentText != lastContentText || subText != lastSubText) {
+                if (showDirectSpeed) it.setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+                it.setContentText(contentText)
+                it.setSubText(subText)
+                postUpdate(it)
+                lastContentText = contentText
+                lastSubText = subText
+            }
+            lastSpeed = stats
+            if (config != lastFormatConfig) lastFormatConfig = Configuration(config)
         }
-        update()
-        lastPostedSpeed = stats
     }
 
     suspend fun postNotificationTitle(newTitle: String) {
@@ -207,9 +208,11 @@ class ServiceNotification(
             }
         }
 
-    private suspend fun update() = useBuilder {
-        NotificationManagerCompat.from(service as Service).notify(notificationId, it.build())
+    private fun postUpdate(updated: NotificationCompat.Builder) {
+        NotificationManagerCompat.from(service as Service).notify(notificationId, updated.build())
     }
+
+    private suspend fun update() = useBuilder(::postUpdate)
 
     fun destroy() {
         listenPostSpeed = false

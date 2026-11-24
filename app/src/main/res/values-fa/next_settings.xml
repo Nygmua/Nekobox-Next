@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_ui">ظاهر کلاسیک</string>
+    <string name="classic_ui_summary">بازگرداندن ظاهر کلاسیک NekoBox با حفظ تمام قابلیت‌های جدید</string>
+    <string name="meta_auto_routing">مسیریابی خودکار Meta</string>
+    <string name="meta_auto_routing_summary">در ترافیک داخل VPN، شبکه محلی و مقصدهای سرزمین اصلی چین به‌صورت مستقیم متصل می‌شوند و سایر مقصدها از سرور فعلی عبور می‌کنند.</string>
+
+    <string name="core_updates">به‌روزرسانی هسته‌ها</string>
+    <string name="core_updates_summary">بررسی نسخه sing-box، Xray و Mihomo و دریافت بسته به‌روزرسانی سازگار</string>
+    <string name="core_updates_checking">در حال بررسی نسخه هسته‌ها…</string>
+    <string name="core_updates_unavailable">در دسترس نیست</string>
+    <string name="core_updates_version_line">%1$s · نصب‌شده %2$s · منبع اصلی %3$s · منتشرشده %4$s</string>
+    <string name="core_updates_install_note">با نصب APK سازگار، هر سه هسته هم‌زمان به‌روز می‌شوند. اندروید امضای فایل APK را بررسی می‌کند.</string>
+    <string name="core_updates_no_compatible_package">در حال حاضر بسته APK سازگار با هسته‌های جدیدتر موجود نیست.</string>
+    <string name="core_updates_download">دریافت به‌روزرسانی</string>
+    <string name="core_updates_open_failed">باز کردن پیوند به‌روزرسانی ناموفق بود</string>
+    <string name="meta_rules_status">عیب‌یابی مسیریابی Meta</string>
+    <string name="meta_rules_status_summary">اتصال‌های اخیر پردازش‌شده توسط Meta. قوانین مسیریابی سفارشی اولویت بالاتری دارند.</string>
+    <string name="meta_rules_details">قوانین Meta و به‌روزرسانی‌ها</string>
+    <string name="meta_rules_source">منبع · %1$s</string>
+    <string name="meta_rules_last_check">آخرین بررسی · %1$s</string>
+    <string name="meta_rules_schedule">هنگام اتصال VPN با Meta فعال، به‌صورت خودکار (معمولاً هر ۲۴ ساعت) برای به‌روزرسانی بررسی می‌شود.</string>
+    <string name="meta_rules_on_connect">قوانین Meta پس از اتصال VPN اعمال می‌شوند.</string>
+    <string name="meta_rules_not_active">اتصال فعلی از تنظیمات مسیریابی اختصاصی خود پیروی می‌کند.</string>
+    <string name="meta_rules_last_update">آخرین به‌روزرسانی موفق قوانین · %1$s</string>
+    <string name="meta_rules_no_update">زمان به‌روزرسانی ثبت نشده است</string>
+    <string name="meta_rules_revision">نسخه قوانین · %1$s</string>
+    <string name="meta_rules_no_match">VPN را متصل کنید و از یک برنامه در محدوده آن استفاده کنید تا تطبیق قوانین Meta نمایش داده شود.</string>
+    <string name="meta_rules_direct">مستقیم</string>
+    <string name="meta_rules_proxy">پروکسی</string>
+    <string name="meta_rules_match">%1$s · %5$s\n%2$s\n%3$s → %4$s</string>
+    <string name="meta_rules_app_uid">شناسه برنامه (UID) %1$d</string>
+    <string name="meta_rules_app_unknown">برنامه ناشناس</string>
+    <string name="meta_rules_connection_failed">%1$s · اتصال ناموفق</string>
+    <string name="meta_rules_refresh_view">تازه‌سازی وضعیت</string>
+    <string name="app_rules_auto_select">انتخاب خودکار برنامه‌ها</string>
+    <string name="app_proxy_subtitle_bypass">خارج از VPN: %1$d · داخل VPN: %2$d</string>
+
+    <string name="app_proxy_hint_bypass">برنامه‌های انتخاب‌شده بدون VPN متصل می‌شوند؛ سایر برنامه‌ها از VPN عبور می‌کنند.</string>
+    <string name="app_proxy_hint_proxy">فقط برنامه‌های انتخاب‌شده از VPN استفاده می‌کنند؛ سایر برنامه‌ها مستقیم متصل می‌شوند.</string>
+    <string name="auto_select_bypass_china_message">فهرست دور زدن VPN با برنامه‌های چینی نصب‌شده جایگزین شود؟</string>
+    <string name="edit_proxy_apps_summary_bypass">%1$d برنامه برای دور زدن VPN انتخاب شده</string>
+    <string name="edit_proxy_apps_summary_proxy">%1$d برنامه برای استفاده از VPN انتخاب شده</string>
+    <string name="vpn_app_scope">محدوده برنامه‌های VPN</string>
+    <string name="app_scope_all">همه برنامه‌ها</string>
+    <string name="app_scope_include">فقط انتخاب‌شده‌ها</string>
+    <string name="app_scope_bypass">دور زدن انتخاب‌شده‌ها</string>
+    <string name="app_scope_all_hint">همه برنامه‌ها از VPN استفاده می‌کنند.</string>
+    <string name="app_scope_meta_on">ترافیک VPN ابتدا با قوانین سفارشی بررسی می‌شود و سپس Meta بر اساس مقصد مسیریابی می‌کند.</string>
+    <string name="app_scope_meta_off">ترافیک VPN از قوانین مسیریابی شما پیروی می‌کند و به‌طور پیش‌فرض از سرور فعلی عبور می‌کند.</string>
+    <string name="menu_app_proxy">پروکسی به تفکیک برنامه</string>
+    <string name="cag_app_proxy">پروکسی برنامه‌ها و مسیریابی هوشمند</string>
+    <string name="cag_routing_check">بررسی مسیریابی و راهنما</string>
+    <string name="app_proxy_vpn_only_hint">فقط در حالت سرویس VPN فعال است. برای پیکربندی، حالت سرویس را در تنظیمات روی VPN قرار دهید.</string>
+    <string name="routing_check_site_title">بررسی مسیریابی و IP (ip.net.coffee)</string>
+    <string name="routing_check_site_summary">باز کردن ip.net.coffee برای بررسی تفکیک ترافیک و نشانی IP خروجی فعلی.</string>
+    <string name="routing_open_failed">باز کردن پیوند ناموفق بود</string>
+    <string name="routing_notice_title">راهنمای شروع</string>
+    <string name="routing_notice_summary">به‌طور پیش‌فرض، مسیریابی خودکار Meta ترافیک را مدیریت می‌کند. در بخش «پروکسی به تفکیک برنامه» می‌توانید با یک ضربه وضعیت هر برنامه را بین خودکار، دور زدن یا پروکسی اجباری تغییر دهید. قوانین سفارشی در بخش «مسیرها» همیشه بالاترین اولویت را دارند.</string>
+    <string name="app_vpn_included">داخل VPN</string>
+    <string name="app_vpn_bypassed">دور زدن VPN</string>
+    <string name="app_vpn_status">%1$s\n%2$s (%3$d)</string>
+
+    <string name="group_all">همه</string>
+    <string name="app_scope_smart">تفکیک هوشمند (همه)</string>
+    <string name="app_filter_customized">فقط سفارشی‌شده‌ها</string>
+    <string name="app_action_default_meta">خودکار</string>
+    <string name="app_action_default_vpn">VPN</string>
+    <string name="app_action_bypass">دور زدن</string>
+    <string name="app_action_force_proxy">پروکسی</string>
+    <string name="app_action_option_default_meta">پیروی از مسیریابی خودکار Meta</string>
+    <string name="app_action_option_default_vpn">پیروی از VPN پیش‌فرض و قوانین سفارشی</string>
+    <string name="app_action_option_bypass">دور زدن VPN (اتصال مستقیم)</string>
+    <string name="app_action_option_force_proxy">پروکسی اجباری (همیشه از طریق سرور)</string>
+    <string name="app_status_default_meta">پیش‌فرض · تفکیک Meta</string>
+    <string name="app_status_force_proxy">پروکسی اجباری</string>
+    <string name="app_proxy_subtitle_three_state">خودکار %1$d · دور زدن %2$d · پروکسی اجباری %3$d</string>
+    <string name="app_scope_smart_meta_hint">به‌طور پیش‌فرض همه برنامه‌ها از مسیریابی خودکار Meta استفاده می‌کنند. برای تغییر بین خودکار، دور زدن یا پروکسی اجباری روی برچسب یا ردیف هر برنامه ضربه بزنید.</string>
+    <string name="app_scope_smart_vpn_hint">به‌طور پیش‌فرض همه برنامه‌ها وارد VPN می‌شوند. برای تغییر بین VPN، دور زدن یا پروکسی اجباری روی برچسب ضربه بزنید.</string>
+    <string name="app_scope_include_interactive_hint">فقط برنامه‌های انتخاب‌شده وارد VPN می‌شوند و بقیه مستقیم متصل می‌شوند. برای تغییر بین دور زدن، خودکار یا پروکسی اجباری روی برچسب ضربه بزنید.</string>
+    <string name="app_scope_smart_summary_default">همه برنامه‌ها از مسیریابی خودکار Meta پیروی می‌کنند (برای سفارشی‌سازی ضربه بزنید)</string>
+    <string name="app_scope_smart_summary_counts">خودکار · دور زدن %1$d · پروکسی اجباری %2$d</string>
+    <string name="edit_proxy_apps_summary_proxy_forced">%1$d برنامه در VPN · %2$d پروکسی اجباری</string>
+    <string name="app_rules_auto_select_china">دور زدن یک‌ضربه‌ای برنامه‌های چینی</string>
+    <string name="app_rules_auto_select_proxy">انتخاب خودکار برنامه‌های بین‌المللی</string>
+
+    <string name="meta_rule_source_title">منبع مجموعه قوانین</string>
+    <string name="meta_routing_mode_title">حالت مسیریابی</string>
+    <string name="meta_block_ads_title">مسدودسازی تبلیغات رایج</string>
+    <string name="meta_block_ads_summary">مسدود کردن دامنه‌های تبلیغاتی شناخته‌شده (به‌طور پیش‌فرض خاموش است تا در عملکرد برنامه‌ها اختلال ایجاد نشود)</string>
+    <string name="meta_rules_refresh_now">به‌روزرسانی فوری قوانین</string>
+    <string name="meta_rules_refresh_now_summary">دریافت جدیدترین فایل‌های قوانین .mrs از منبع انتخاب‌شده</string>
+    <string name="meta_rules_refreshing">در حال به‌روزرسانی مجموعه قوانین Meta…</string>
+    <string name="meta_rules_refresh_success">مجموعه قوانین Meta به‌روزرسانی شد</string>
+    <string name="meta_rules_refresh_failed">به‌روزرسانی قوانین ناموفق بود: %1$s</string>
+    <string name="meta_rules_sets_count">قوانین بارگذاری‌شده · %1$d مجموعه قانون</string>
+    <string name="meta_rules_rejected">مسدود شد</string>
+
+    <string-array name="meta_rule_source_entries">
+        <item>نسخه کامل MetaCubeX (۱۷ مجموعه داخلی · پیشنهادی)</item>
+        <item>مجموعه منتخب DustinWin (۱۵ مجموعه آنلاین)</item>
+    </string-array>
+    <string-array name="meta_routing_mode_entries">
+        <item>دور زدن سرزمین اصلی چین (پیش‌فرض)</item>
+        <item>فقط فهرست GFW (پروکسی سایت‌های مسدود و هوش مصنوعی)</item>
+    </string-array>
+
+    <string name="subscription_doh_url_error">این پیوند یک نشانی DNS-over-HTTPS (DoH) است، نه لینک اشتراک پروکسی. لطفاً آن را در تنظیمات گروه بررسی و اصلاح کنید.</string>
+
+    <string name="update_checking">در حال بررسی به‌روزرسانی…</string>
+    <string name="update_download_and_install">دانلود و نصب</string>
+    <string name="update_open_in_browser">باز کردن در مرورگر</string>
+    <string name="update_checksum_unavailable">امکان تأیید اعتبار این فایل APK برای نصب درون‌برنامه‌ای وجود ندارد. برای جزئیات صفحه انتشار را باز کنید.</string>
+    <string name="update_downloading_title">در حال دانلود به‌روزرسانی</string>
+    <string name="update_downloading_connecting">در حال اتصال به GitHub…</string>
+    <string name="update_downloading_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="update_verifying_package">در حال بررسی اصالت بسته…</string>
+    <string name="update_download_failed_title">دانلود به‌روزرسانی ناموفق بود</string>
+    <string name="update_retry">تلاش مجدد</string>
+    <string name="update_install_permission_title">اجازه نصب برنامه</string>
+    <string name="update_install_permission_message">برای به‌روزرسانی مستقیم درون برنامه، لطفاً گزینه «اجازه نصب از این منبع» را برای Nekobox-Next فعال کنید. پس از بازگشت، نصب به‌طور خودکار ادامه می‌یابد.</string>
+    <string name="update_go_to_settings">باز کردن تنظیمات</string>
+    <string name="update_install_permission_denied">مجوز نصب داده نشد. پس از فعال‌سازی در تنظیمات سیستم دوباره تلاش کنید.</string>
+    <string name="update_install_launch_failed">اجرای نصب‌کننده سیستم ناموفق بود.</string>
+
+    <string name="app_language">زبان برنامه</string>
+    <string name="app_language_follow_system">مطابق با سیستم</string>
+
+    <string name="menu_power_saver">ذخیره انرژی</string>
+    <string name="power_saver_hero_summary">بیدارباش‌های پس‌زمینه، کپی بسته‌ها و تماس‌های بین‌فرآیندی سیستم را بدون محدود کردن حداکثر سرعت چند‌هسته‌ای کاهش می‌دهد.</string>
+    <string name="power_status_all_on">%1$d از %2$d فعال · بهینه‌ترین حالت</string>
+    <string name="power_status_partial">%1$d از %2$d فعال · سفارشی</string>
+    <string name="power_status_all_off">همه گزینه‌ها خاموش است</string>
+    <string name="power_controls_section">تنظیمات صرفه‌جویی در باتری</string>
+    <string name="power_mixed_tun_title">پشته TUN بهینه با هسته سیستم (Mixed)</string>
+    <string name="power_mixed_tun_summary">ترافیک TCP را در هسته لینوکس و UDP را در gVisor پردازش می‌کند تا مصرف CPU کاهش یابد و سرعت گیگابیتی حفظ شود. با خاموش کردن به gVisor برمی‌گردد.</string>
+    <string name="power_smart_find_process_title">تشخیص هوشمند برنامه متصل</string>
+    <string name="power_smart_find_process_summary">تنها زمانی که قانون برنامه یا پروکسی اجباری فعال باشد UID برنامه را بررسی می‌کند. برای نمایش نام همه برنامه‌ها در عیب‌یابی Meta خاموش کنید.</string>
+    <string name="power_pause_traffic_title">توقف سنجش ترافیک هنگام خاموشی صفحه</string>
+    <string name="power_pause_traffic_summary">هنگام خاموش بودن صفحه و قرار داشتن برنامه در پس‌زمینه، بررسی ثانیه‌ای آمار را متوقف کرده و با بازگشت فوراً به‌روزرسانی می‌کند.</string>
+    <string name="power_doze_sleep_title">خواب عمیق هسته در حالت Doze</string>
+    <string name="power_doze_sleep_summary">با ورود اندروید به خواب عمیق Doze، زمان‌سنج‌های داخلی هسته را متوقف و هنگام بیدار شدن بدون قطع VPN فوراً فعال می‌کند.</string>
+    <string name="power_builtin_section">بهینه‌سازی‌های همیشه فعال هسته</string>
+    <string name="power_builtin_badge">همیشه فعال</string>
+    <string name="power_builtin_runtime_title">توان کامل هسته‌های CPU و مدیریت حافظه Go</string>
+    <string name="power_builtin_runtime_summary">تمام هسته‌ها را برای سرعت‌های ۱ تا ۲ گیگابیت آزاد نگه می‌دارد، از بارگذاری دوباره قوانین جلوگیری می‌کند و سقف حافظه موبایل را تنظیم می‌کند.</string>
+    <string name="power_builtin_uid_cache_title">حافظه نهان نگاشت UID به بسته</string>
+    <string name="power_builtin_uid_cache_summary">نام بسته‌های برنامه را در Go ذخیره می‌کند تا از فراخوانی‌های تکراری PackageManager جلوگیری شود.</string>
+    <string name="power_builtin_domain_cache_title">حافظه نهان تطبیق دامنه‌های پرتکرار Meta</string>
+    <string name="power_builtin_domain_cache_summary">نتیجه مسیریابی دامنه‌های تکراری را با سرعت O(1) برمی‌گرداند و با به‌روزرسانی قوانین به‌طور خودکار تازه می‌شود.</string>
+    <string name="power_builtin_ipc_title">به‌روزرسانی هوشمند اعلان و رابط کاربری</string>
+    <string name="power_builtin_ipc_summary">در صورت تغییر نکردن متن اعلان از بازترسیم بی‌مورد جلوگیری می‌کند و فقط شمارنده‌های تغییریافته را به صفحه اصلی می‌فرستد.</string>
+</resources>

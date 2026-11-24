@@ -19,6 +19,7 @@ import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
 import io.nekohasekai.sagernet.utils.DefaultNetworkListener
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import libcore.Libcore
@@ -26,6 +27,21 @@ import moe.matsuri.nb4a.Protocols
 import moe.matsuri.nb4a.utils.Util
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
+
+internal class DozeCorePolicy {
+    private var sleepEnabledForIdle: Boolean? = null
+
+    fun update(
+        idle: Boolean, sleepEnabled: Boolean, resetOnWake: Boolean,
+        setSleeping: (Boolean) -> Unit, resetConnections: () -> Unit,
+    ) {
+        // Pair entry and exit even if the preference changes during this idle period.
+        val manageSleep = sleepEnabledForIdle ?: sleepEnabled
+        sleepEnabledForIdle = if (idle) manageSleep else null
+        if (manageSleep) setSleeping(idle)
+        if (!idle && resetOnWake) resetConnections()
+    }
+}
 
 class BaseService {
 
@@ -43,9 +59,11 @@ class BaseService {
     interface ExpectedException
 
     class Data internal constructor(private val service: Interface) {
-        var state = State.Stopped
+        @Volatile var state = State.Stopped
         var proxy: ProxyInstance? = null
-        var notification: ServiceNotification? = null
+        @Volatile var notification: ServiceNotification? = null
+        val trafficUpdates = Channel<Unit>(Channel.CONFLATED)
+        private var dozePolicy = DozeCorePolicy()
 
         val receiver = broadcastReceiver { ctx, intent ->
             when (intent.action) {
@@ -53,11 +71,7 @@ class BaseService {
                 Action.RELOAD -> service.reload(intent.getBooleanExtra(Action.EXTRA_SWITCH_PROFILE, false))
                 // Action.SWITCH_WAKE_LOCK -> runOnDefaultDispatcher { service.switchWakeLock() }
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                        !SagerNet.power.isDeviceIdleMode && DataStore.wakeResetConnections
-                    ) {
-                        Libcore.resetAllConnections(true)
-                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) updateDoze(SagerNet.power.isDeviceIdleMode)
                 }
 
                 Action.RESET_UPSTREAM_CONNECTIONS -> runOnDefaultDispatcher {
@@ -77,9 +91,26 @@ class BaseService {
         val binder = Binder(this)
         var connectingJob: Job? = null
 
+        @Synchronized
+        fun updateDoze(idle: Boolean) {
+            val running = proxy ?: return
+            if (state != State.Connected || !running.isInitialized()) return
+            dozePolicy.update(
+                idle, DataStore.powerDozeCoreSleep, !idle && DataStore.wakeResetConnections,
+                setSleeping = {
+                    runCatching {
+                        if (it) running.box.sleep() else running.box.wake()
+                    }.onFailure { Logs.w(it) }
+                },
+                resetConnections = { Libcore.resetAllConnections(true) },
+            )
+        }
+
         fun changeState(s: State, msg: String? = null) {
             if (state == s && msg == null) return
+            if (s == State.Connected) dozePolicy = DozeCorePolicy()
             state = s
+            trafficUpdates.trySend(Unit)
             DataStore.serviceState = s
             binder.stateChanged(s, msg)
         }
@@ -90,10 +121,21 @@ class BaseService {
         private val callbacks = object : RemoteCallbackList<ISagerNetServiceCallback>() {
             override fun onCallbackDied(callback: ISagerNetServiceCallback?, cookie: Any?) {
                 super.onCallbackDied(callback, cookie)
+                if (callback != null) callbackRemoved(callback)
             }
         }
 
-        val callbackIdMap = ConcurrentHashMap<ISagerNetServiceCallback, Int>()
+        val callbackIdMap = ConcurrentHashMap<IBinder, Int>()
+
+        private fun trafficListenerChanged(previous: Int?, current: Int?) {
+            val foreground = SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND
+            if ((previous == foreground) != (current == foreground)) data?.trafficUpdates?.trySend(Unit)
+        }
+
+        @Synchronized
+        private fun callbackRemoved(cb: ISagerNetServiceCallback) {
+            trafficListenerChanged(callbackIdMap.remove(cb.asBinder()), null)
+        }
 
         override val coroutineContext = Dispatchers.Main.immediate + Job()
 
@@ -110,15 +152,15 @@ class BaseService {
             return proxy.box.refreshMetaRules()
         }
 
+        @Synchronized
         override fun registerCallback(cb: ISagerNetServiceCallback, id: Int) {
             if (id == SagerConnection.CONNECTION_ID_RESTART_BG) {
                 Runtime.getRuntime().exit(0)
                 return
             }
-            if (!callbackIdMap.contains(cb)) {
-                callbacks.register(cb)
-            }
-            callbackIdMap[cb] = id
+            val key = cb.asBinder()
+            if (!callbackIdMap.containsKey(key) && !callbacks.register(cb)) return
+            trafficListenerChanged(callbackIdMap.put(key, id), id)
         }
 
         private val broadcastMutex = Mutex()
@@ -140,9 +182,10 @@ class BaseService {
             }
         }
 
+        @Synchronized
         override fun unregisterCallback(cb: ISagerNetServiceCallback) {
-            callbackIdMap.remove(cb)
             callbacks.unregister(cb)
+            callbackRemoved(cb)
         }
 
         override fun urlTest(): Int {
@@ -170,6 +213,8 @@ class BaseService {
 
         override fun close() {
             callbacks.kill()
+            callbackIdMap.clear()
+            data?.trafficUpdates?.trySend(Unit)
             cancel()
             data = null
         }
@@ -367,6 +412,9 @@ class BaseService {
 
                     startProcesses()
                     data.changeState(State.Connected)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && SagerNet.power.isDeviceIdleMode) {
+                        data.updateDoze(true)
+                    }
 
                     lateInit()
                 } catch (_: CancellationException) { // if the job was cancelled, it is canceller's responsibility to call stopRunner
