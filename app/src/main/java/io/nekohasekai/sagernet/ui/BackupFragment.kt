@@ -238,6 +238,9 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
             MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_import)
                 .setView(import.root)
                 .setPositiveButton(R.string.backup_import) { _, _ ->
+                    val restoreProfiles = import.backupConfigurations.isChecked
+                    val restoreRules = import.backupRules.isChecked
+                    val restoreSettings = import.backupSettings.isChecked
                     SagerNet.stopService()
 
                     val binding = LayoutProgressBinding.inflate(layoutInflater)
@@ -248,12 +251,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                         .showLiquid()
                     runOnDefaultDispatcher {
                         runCatching {
-                            finishImport(
-                                content,
-                                import.backupConfigurations.isChecked,
-                                import.backupRules.isChecked,
-                                import.backupSettings.isChecked
-                            )
+                            finishImport(content, restoreProfiles, restoreRules, restoreSettings)
                             triggerFullRestart(requireContext())
                         }.onFailure {
                             Logs.w(it)
@@ -275,60 +273,48 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     fun finishImport(
         content: JSONObject, profile: Boolean, rule: Boolean, setting: Boolean
     ) {
-        if (profile && content.has("profiles")) {
-            val profiles = mutableListOf<ProxyEntity>()
-            val jsonProfiles = content.getJSONArray("profiles")
-            for (i in 0 until jsonProfiles.length()) {
-                val data = Util.b64Decode(jsonProfiles[i] as String)
+        fun <T> readTable(name: String, decode: (Parcel) -> T): List<T> {
+            val rows = content.getJSONArray(name)
+            return List(rows.length()) { index ->
+                val data = Util.b64Decode(rows.getString(index))
                 val parcel = Parcel.obtain()
-                parcel.unmarshall(data, 0, data.size)
-                parcel.setDataPosition(0)
-                profiles.add(ProxyEntity.CREATOR.createFromParcel(parcel))
-                parcel.recycle()
+                try {
+                    parcel.unmarshall(data, 0, data.size)
+                    parcel.setDataPosition(0)
+                    decode(parcel)
+                } finally {
+                    parcel.recycle()
+                }
             }
-            SagerDatabase.proxyDao.reset()
-            SagerDatabase.proxyDao.insert(profiles)
+        }
 
-            val groups = mutableListOf<ProxyGroup>()
-            val jsonGroups = content.getJSONArray("groups")
-            for (i in 0 until jsonGroups.length()) {
-                val data = Util.b64Decode(jsonGroups[i] as String)
-                val parcel = Parcel.obtain()
-                parcel.unmarshall(data, 0, data.size)
-                parcel.setDataPosition(0)
-                groups.add(ProxyGroup.CREATOR.createFromParcel(parcel))
-                parcel.recycle()
-            }
-            SagerDatabase.groupDao.reset()
-            SagerDatabase.groupDao.insert(groups)
+        val profiles = if (profile && content.has("profiles")) readTable("profiles", ProxyEntity.CREATOR::createFromParcel) else null
+        val groups = profiles?.let { readTable("groups", ProxyGroup.CREATOR::createFromParcel) }
+        val rules = if (rule && content.has("rules")) readTable("rules", ParcelizeBridge::createRule) else null
+        val settings = if (setting && content.has("settings")) readTable("settings", KeyValuePair.CREATOR::createFromParcel) else null
+        settings?.firstOrNull { it.key == io.nekohasekai.sagernet.Key.VPN_APP_ROUTING }?.let {
+            VpnAppRouting.decode(requireNotNull(it.string))
         }
-        if (rule && content.has("rules")) {
-            val rules = mutableListOf<RuleEntity>()
-            val jsonRules = content.getJSONArray("rules")
-            for (i in 0 until jsonRules.length()) {
-                val data = Util.b64Decode(jsonRules[i] as String)
-                val parcel = Parcel.obtain()
-                parcel.unmarshall(data, 0, data.size)
-                parcel.setDataPosition(0)
-                rules.add(ParcelizeBridge.createRule(parcel))
-                parcel.recycle()
+
+        fun replaceSettings() {
+            if (settings != null) PublicDatabase.instance.runInTransaction {
+                PublicDatabase.kvPairDao.reset()
+                PublicDatabase.kvPairDao.insert(settings)
             }
-            SagerDatabase.rulesDao.reset()
-            SagerDatabase.rulesDao.insert(rules)
         }
-        if (setting && content.has("settings")) {
-            val settings = mutableListOf<KeyValuePair>()
-            val jsonSettings = content.getJSONArray("settings")
-            for (i in 0 until jsonSettings.length()) {
-                val data = Util.b64Decode(jsonSettings[i] as String)
-                val parcel = Parcel.obtain()
-                parcel.unmarshall(data, 0, data.size)
-                parcel.setDataPosition(0)
-                settings.add(KeyValuePair.CREATOR.createFromParcel(parcel))
-                parcel.recycle()
+        if (profiles == null && rules == null) return replaceSettings()
+        SagerDatabase.instance.runInTransaction {
+            if (profiles != null && groups != null) {
+                SagerDatabase.proxyDao.reset()
+                SagerDatabase.groupDao.reset()
+                SagerDatabase.groupDao.insert(groups)
+                SagerDatabase.proxyDao.insert(profiles)
             }
-            PublicDatabase.kvPairDao.reset()
-            PublicDatabase.kvPairDao.insert(settings)
+            if (rules != null) {
+                SagerDatabase.rulesDao.reset()
+                SagerDatabase.rulesDao.insert(rules)
+            }
+            replaceSettings()
         }
     }
 

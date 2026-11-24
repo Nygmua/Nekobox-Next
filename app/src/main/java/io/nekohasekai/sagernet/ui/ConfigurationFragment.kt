@@ -1633,7 +1633,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 ProfileManager.postUpdate(lastSelected)
                                 if (DataStore.serviceState.canStop && reloadAccess.tryLock()) {
                                     try {
-                                        SagerNet.reloadService()
+                                        SagerNet.reloadService(switchProfile = true)
                                     } finally {
                                         reloadAccess.unlock()
                                     }

@@ -1,7 +1,9 @@
 package io.nekohasekai.sagernet.ui
 
 import io.nekohasekai.sagernet.ui.theme.LiquidPreferenceFragment
+import android.app.Activity
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -16,6 +18,7 @@ import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.VpnAppScope
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
 import android.graphics.Color
@@ -35,7 +38,9 @@ import moe.matsuri.nb4a.ui.*
 
 class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
-    private lateinit var isProxyApps: SwitchPreference
+    private val chooseApps = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) needReload()
+    }
     private lateinit var metaAutoRouting: SwitchPreference
     private lateinit var metaRoutingStatus: Preference
     private lateinit var editProxyApps: Preference
@@ -260,7 +265,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     override fun onResume() {
         super.onResume()
 
-        if (::isProxyApps.isInitialized) {
+        if (::editProxyApps.isInitialized) {
             refreshAppRouting()
         }
         if (::globalCustomConfig.isInitialized) {
@@ -275,23 +280,13 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     }
 
     private fun bindAppRouting() {
-        isProxyApps = findPreference(Key.PROXY_APPS)!!
         metaAutoRouting = findPreference(Key.META_AUTO_ROUTING)!!
         metaRoutingStatus = findPreference("metaRoutingStatus")!!
-        editProxyApps = findPreference("editProxyApps")!!
-        isProxyApps.setOnPreferenceChangeListener { _, value ->
-            val enable = value as Boolean
-            DataStore.proxyApps = enable
-            if (enable) {
-                DataStore.dirty = true
-                openAppList()
-            }
-            refreshAppRouting()
-            false
-        }
+        editProxyApps = findPreference(Key.VPN_APP_ROUTING)!!
         metaAutoRouting.setOnPreferenceChangeListener { _, value ->
             DataStore.metaAutoRouting = value as Boolean
             refreshAppRouting()
+            needReload()
             false
         }
         metaRoutingStatus.setOnPreferenceClickListener {
@@ -299,35 +294,24 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
             true
         }
         editProxyApps.setOnPreferenceClickListener {
-            openAppList()
+            chooseApps.launch(Intent(requireContext(), AppManagerActivity::class.java))
             true
         }
         refreshAppRouting()
     }
 
     private fun refreshAppRouting(vpn: Boolean = DataStore.serviceMode == Key.MODE_VPN) {
-        val proxyAppsEnabled = DataStore.proxyApps
+        val routing = DataStore.vpnAppRouting
         val metaEnabled = DataStore.metaAutoRouting
-        isProxyApps.isChecked = proxyAppsEnabled
         metaAutoRouting.isChecked = metaEnabled
-        isProxyApps.isEnabled = vpn
+        editProxyApps.isEnabled = vpn
         metaAutoRouting.isEnabled = vpn
         metaRoutingStatus.isVisible = vpn && metaEnabled
-        editProxyApps.isVisible = vpn && proxyAppsEnabled
-        val selectedCount = DataStore.individual.lineSequence().count { it.isNotBlank() }
-        editProxyApps.summary = if (selectedCount > 0) {
-            getString(
-                if (DataStore.bypass) R.string.edit_proxy_apps_summary_bypass
-                else R.string.edit_proxy_apps_summary_proxy,
-                selectedCount
-            )
-        } else {
-            getString(if (DataStore.bypass) R.string.bypass_apps else R.string.route_proxy)
+        editProxyApps.summary = when (routing.scope) {
+            VpnAppScope.ALL -> getString(R.string.app_scope_all_hint)
+            VpnAppScope.BYPASS -> getString(R.string.edit_proxy_apps_summary_bypass, routing.selected.size)
+            VpnAppScope.INCLUDE -> getString(R.string.edit_proxy_apps_summary_proxy, routing.selected.size)
         }
-    }
-
-    private fun openAppList() {
-        startActivity(Intent(requireContext(), AppManagerActivity::class.java))
     }
 
     private fun showMetaRoutingStatus() {

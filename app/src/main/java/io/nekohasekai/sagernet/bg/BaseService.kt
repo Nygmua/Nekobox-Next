@@ -50,7 +50,7 @@ class BaseService {
         val receiver = broadcastReceiver { ctx, intent ->
             when (intent.action) {
                 Intent.ACTION_SHUTDOWN -> service.persistStats()
-                Action.RELOAD -> service.reload()
+                Action.RELOAD -> service.reload(intent.getBooleanExtra(Action.EXTRA_SWITCH_PROFILE, false))
                 // Action.SWITCH_WAKE_LOCK -> runOnDefaultDispatcher { service.switchWakeLock() }
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
@@ -177,20 +177,20 @@ class BaseService {
         fun onBind(intent: Intent): IBinder? =
             if (intent.action == Action.SERVICE) data.binder else null
 
-        fun reload() {
-            if (DataStore.selectedProxy == 0L) {
-                stopRunner(false, (this as Context).getString(R.string.profile_empty))
+        fun reload(switchProfile: Boolean = false) {
+            val selected = DataStore.selectedProxy
+            if (selected == 0L) {
+                return stopRunner(false, (this as Context).getString(R.string.profile_empty))
             }
-            if (canReloadSelector()) {
-                val ent = SagerDatabase.proxyDao.getById(DataStore.selectedProxy)
-                val tag = data.proxy!!.config.profileTagMap[ent?.id] ?: ""
-                if (tag.isNotBlank() && ent != null) {
-                    // select from GUI
-                    data.proxy!!.box.selectOutbound(tag)
-                    // or select from webui
-                    // => selector_OnProxySelected
+            val running = data.proxy
+            if (switchProfile && running != null && running.isInitialized() &&
+                running.config.selectorGroupId >= 0 && !running.hasChangedAppRouting()) {
+                val tag = running.config.profileTagMap[selected]
+                if (!tag.isNullOrBlank() &&
+                    SagerDatabase.proxyDao.getById(selected)?.groupId == running.config.selectorGroupId) {
+                    running.box.selectOutbound(tag)
+                    return
                 }
-                return
             }
             val s = data.state
             when {
@@ -198,18 +198,6 @@ class BaseService {
                 s.canStop -> stopRunner(true)
                 else -> Logs.w("Illegal state $s when invoking use")
             }
-        }
-
-        fun canReloadSelector(): Boolean {
-            val running = data.proxy ?: return false
-            if (!running.isInitialized() || running.config.selectorGroupId < 0 || running.hasChangedAppRouting()) return false
-            val ent = SagerDatabase.proxyDao.getById(DataStore.selectedProxy) ?: return false
-            val tmpBox = ProxyInstance(ent)
-            tmpBox.buildConfigTmp()
-            if (tmpBox.lastSelectorGroupId == running.lastSelectorGroupId) {
-                return true
-            }
-            return false
         }
 
         suspend fun startProcesses() {

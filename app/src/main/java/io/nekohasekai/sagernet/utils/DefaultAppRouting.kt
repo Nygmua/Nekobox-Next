@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.utils
 import android.content.pm.ApplicationInfo
 import android.os.Process
 import io.nekohasekai.sagernet.database.DataStore
+import org.json.JSONObject
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 
@@ -56,27 +57,24 @@ internal object DefaultAppRouting {
         }.toMap()
     }
 
-    fun autoSelectPackages(bypass: Boolean): Set<String> {
-        val installed = installedWithUid()
-        return if (bypass) {
-            selectBypassChinaPackages(installed, Process.myUid(), directPackages, proxyPackages)
-        } else {
-            selectProxyPackages(installed, Process.myUid(), proxyPackages)
-        }
+    private fun legacyFeed(name: String): Set<String>? {
+        val cache = DataStore.configurationStore.getString("automaticAppRules.$name") ?: return null
+        return runCatching { parsePackageAsset(JSONObject(cache).getString("packages")) }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
-    @Synchronized
-    fun ensureDefaultBypassInitialized(): Boolean {
-        if (DataStore.proxyAppsInitialized) return false
-        if (!DataStore.proxyApps || !DataStore.bypass || DataStore.individual.isNotBlank()) {
-            DataStore.proxyAppsInitialized = true
-            return false
-        }
-        val selected = autoSelectPackages(bypass = true)
-        if (selected.isNotEmpty()) {
-            DataStore.individual = selected.sorted().joinToString("\n")
-        }
-        DataStore.proxyAppsInitialized = true
-        return selected.isNotEmpty()
+    fun autoSelectPackages(bypass: Boolean, legacyFeeds: Boolean = false): Set<String> {
+        val installed = installedWithUid()
+        val proxy = if (legacyFeeds) (legacyFeed("PROXY") ?: proxyPackages) +
+            setOf("com.openai.chatgpt", "com.anthropic.claude") else proxyPackages
+        if (!bypass) return selectProxyPackages(installed, Process.myUid(), proxy)
+        val direct = if (legacyFeeds) {
+            val oldBundled = setOf("com.tencent.mm", "com.tencent.mobileqq", "com.eg.android.AlipayGphone",
+                "com.taobao.taobao", "com.jingdong.app.mall", "com.xingin.xhs", "com.sina.weibo",
+                "com.ss.android.ugc.aweme", "com.bilibili.app.in", "com.autonavi.minimap",
+                "com.baidu.BaiduMap", "com.xunmeng.pinduoduo", "com.sankuai.meituan")
+            (legacyFeed("APPS") ?: oldBundled) + legacyFeed("GAMES").orEmpty()
+        } else directPackages
+        return selectBypassChinaPackages(installed, Process.myUid(), direct, proxy)
     }
 }

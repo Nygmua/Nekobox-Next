@@ -19,6 +19,7 @@ import io.nekohasekai.sagernet.ktx.parsePort
 import io.nekohasekai.sagernet.ktx.string
 import io.nekohasekai.sagernet.ktx.stringToInt
 import io.nekohasekai.sagernet.ktx.stringToIntIfExists
+import io.nekohasekai.sagernet.utils.DefaultAppRouting
 import moe.matsuri.nb4a.TempDatabase
 
 object DataStore : OnPreferenceDataStoreChangeListener {
@@ -155,24 +156,16 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         set(value) {
             configurationStore.putBoolean(Key.META_AUTO_ROUTING, value)
         }
-    var proxyApps: Boolean
-        get() = resolveProxyApps(
-            saved = configurationStore.getBoolean(Key.PROXY_APPS),
-            legacyMode = configurationStore.getString(Key.APP_ROUTING_MODE)
-        )
-        set(value) {
-            configurationStore.putBoolean(Key.PROXY_APPS, value)
+    internal var vpnAppRouting: VpnAppRouting
+        get() {
+            configurationStore.getString(Key.VPN_APP_ROUTING)?.let { return VpnAppRouting.decode(it) }
+            return VpnAppRouting.fromLegacy(
+                configurationStore.getBoolean(Key.PROXY_APPS), configurationStore.getBoolean(Key.BYPASS_MODE),
+                configurationStore.getString(Key.INDIVIDUAL), configurationStore.getBoolean(Key.PROXY_APPS_INITIALIZED) == true,
+                configurationStore.getString(Key.APP_ROUTING_MODE), DefaultAppRouting::autoSelectPackages
+            )
         }
-    var proxyAppsInitialized by configurationStore.boolean(Key.PROXY_APPS_INITIALIZED)
-    var bypass: Boolean
-        get() = resolveBypassMode(
-            saved = configurationStore.getBoolean(Key.BYPASS_MODE),
-            legacyMode = configurationStore.getString(Key.APP_ROUTING_MODE)
-        )
-        set(value) {
-            configurationStore.putBoolean(Key.BYPASS_MODE, value)
-        }
-    var individual by configurationStore.string(Key.INDIVIDUAL)
+        set(value) = configurationStore.putString(Key.VPN_APP_ROUTING, value.encode())
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
 
     val persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }
@@ -292,22 +285,6 @@ internal fun resolveMetaAutoRouting(saved: Boolean?, legacyMode: String?): Boole
     if (saved != null) return saved
     return when (legacyMode) {
         "OFF" -> false
-        else -> true
-    }
-}
-
-internal fun resolveProxyApps(saved: Boolean?, legacyMode: String?): Boolean {
-    if (saved != null) return saved
-    return when (legacyMode) {
-        "OFF" -> false
-        else -> true
-    }
-}
-
-internal fun resolveBypassMode(saved: Boolean?, legacyMode: String?): Boolean {
-    if (saved != null) return saved
-    return when (legacyMode) {
-        "AUTO_PROXY" -> false
         else -> true
     }
 }

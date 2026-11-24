@@ -26,6 +26,7 @@ object Key {
     const val IPV6_MODE = "ipv6Mode"
 
     const val PROXY_APPS = "proxyApps"
+    const val VPN_APP_ROUTING = "vpnAppRouting"
     const val PROXY_APPS_INITIALIZED = "proxyAppsInitialized"
     const val APP_ROUTING_MODE = "appRoutingMode"
     const val META_AUTO_ROUTING = "metaAutoRouting"
@@ -195,6 +196,7 @@ object Action {
     const val SERVICE = "io.nekohasekai.sagernet.SERVICE"
     const val CLOSE = "io.nekohasekai.sagernet.CLOSE"
     const val RELOAD = "io.nekohasekai.sagernet.RELOAD"
+    const val EXTRA_SWITCH_PROFILE = "switchProfile"
 
     // const val SWITCH_WAKE_LOCK = "io.nekohasekai.sagernet.SWITCH_WAKELOCK"
     const val RESET_UPSTREAM_CONNECTIONS = "moe.nb4a.RESET_UPSTREAM_CONNECTIONS"

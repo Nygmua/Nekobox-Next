@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.bg
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Intent
@@ -15,7 +14,9 @@ import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.VpnRequestActivity
-import io.nekohasekai.sagernet.utils.DefaultAppRouting
+import io.nekohasekai.sagernet.database.VpnAppScope
+import io.nekohasekai.sagernet.database.androidFilter
+import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.utils.Subnet
 import android.net.VpnService as BaseVpnService
 
@@ -27,6 +28,7 @@ class VpnService : BaseVpnService(),
         const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
         const val PRIVATE_VLAN4_ROUTER = "172.19.0.2"
         const val FAKEDNS_VLAN4_CLIENT = "198.18.0.0"
+        const val FAKEDNS_VLAN6_RANGE = "fc00::/18"
         const val PRIVATE_VLAN6_CLIENT = "fdfe:dcba:9876::1"
         const val PRIVATE_VLAN6_ROUTER = "fdfe:dcba:9876::2"
 
@@ -34,7 +36,6 @@ class VpnService : BaseVpnService(),
 
     var conn: ParcelFileDescriptor? = null
 
-    private var metered = false
 
     override var upstreamInterfaceName: String? = null
 
@@ -116,6 +117,10 @@ class VpnService : BaseVpnService(),
             // https://issuetracker.google.com/issues/149636790
             if (ipv6Mode != IPv6Mode.DISABLE) {
                 builder.addRoute("2000::", 3)
+                if (DataStore.enableFakeDns) {
+                    val fakeRange = requireNotNull(Subnet.fromString(FAKEDNS_VLAN6_RANGE))
+                    builder.addRoute(fakeRange.address.hostAddress!!, fakeRange.prefixSize)
+                }
             }
         } else {
             builder.addRoute("0.0.0.0", 0)
@@ -125,70 +130,20 @@ class VpnService : BaseVpnService(),
         }
 
         updateUnderlyingNetwork(builder)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(metered)
-
-        // app route
-        val packageName = packageName
-        val proxyApps = DataStore.proxyApps
-        var bypass = DataStore.bypass
-        if (proxyApps && bypass) {
-            DefaultAppRouting.ensureDefaultBypassInitialized()
+        val instance = requireNotNull(data.proxy)
+        val bypassRoot = instance.config.trafficMap.values.any { profiles ->
+            profiles.any { it.hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP }
         }
-        val workaroundSYSTEM = false /* DataStore.tunImplementation == TunImplementation.SYSTEM */
-        val needBypassRootUid = workaroundSYSTEM || data.proxy!!.config.trafficMap.values.any {
-            it[0].hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP
+        val filter = instance.vpnApps.androidFilter(packageName, bypassRoot) {
+            PackageCache.awaitLoadSync()
+            PackageCache.packageMap
         }
-
-        if (proxyApps || needBypassRootUid) {
-            val individual = mutableSetOf<String>()
-            val allApps by lazy {
-                packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS).filter {
-                    when (it.packageName) {
-                        packageName -> false
-                        "android" -> true
-                        else -> it.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
-                    }
-                }.map {
-                    it.packageName
-                }
-            }
-            if (proxyApps) {
-                individual.addAll(DataStore.individual.lineSequence().filter { it.isNotBlank() }.toList())
-                if (bypass && needBypassRootUid) {
-                    val individualNew = allApps.toMutableList()
-                    individualNew.removeAll(individual)
-                    individual.clear()
-                    individual.addAll(individualNew)
-                    bypass = false
-                }
-            } else {
-                individual.addAll(allApps)
-                bypass = false
-            }
-
-            val added = mutableListOf<String>()
-
-            individual.apply {
-                // Allow Matsuri itself using VPN.
-                remove(packageName)
-                if (!bypass) add(packageName)
-            }.forEach {
-                try {
-                    if (bypass) {
-                        builder.addDisallowedApplication(it)
-                    } else {
-                        builder.addAllowedApplication(it)
-                    }
-                    added.add(it)
-                } catch (ex: PackageManager.NameNotFoundException) {
-                    Logs.w(ex)
-                }
-            }
-
-            if (bypass) {
-                Logs.d("Add bypass: ${added.joinToString(", ")}")
-            } else {
-                Logs.d("Add allow: ${added.joinToString(", ")}")
+        for (name in filter.packages) {
+            try {
+                if (filter.scope == VpnAppScope.BYPASS) builder.addDisallowedApplication(name)
+                else builder.addAllowedApplication(name)
+            } catch (ex: PackageManager.NameNotFoundException) {
+                Logs.w(ex)
             }
         }
 
@@ -196,8 +151,7 @@ class VpnService : BaseVpnService(),
             builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOCALHOST, DataStore.mixedPort))
         }
 
-        metered = DataStore.meteredNetwork
-        if (Build.VERSION.SDK_INT >= 29) builder.setMetered(metered)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(DataStore.meteredNetwork)
         conn = builder.establish() ?: throw NullConnectionException()
 
         return conn!!.fd

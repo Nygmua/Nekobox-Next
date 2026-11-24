@@ -3,8 +3,8 @@
     <string name="classic_ui">Classic appearance</string>
     <string name="classic_ui_summary">Restore the original NekoBox interface while keeping current features</string>
     <string name="meta_auto_routing">Meta automatic routing</string>
-    <string name="meta_auto_routing_summary">Route LAN and mainland China domains/IPs directly with local DNS, and proxy all other traffic via the selected node.</string>
-    <string name="edit_proxy_apps">Choose apps</string>
+    <string name="meta_auto_routing_summary">For traffic in the VPN, LAN and mainland China destinations connect directly. Other destinations use the current node.</string>
+
     <string name="core_updates">Core updates</string>
     <string name="core_updates_summary">Check sing-box, Xray and Mihomo versions and download a compatible update</string>
     <string name="core_updates_checking">Checking core versions…</string>
@@ -19,17 +19,24 @@
     <string name="meta_rules_last_update">Last successful rule update · %1$s</string>
     <string name="meta_rules_bundled">Using bundled rules</string>
     <string name="meta_rules_revision">Rule revision · %1$s</string>
-    <string name="meta_rules_no_match">Connect the VPN and use an app to see its latest automatic route.</string>
+    <string name="meta_rules_no_match">Connect the VPN and use an app within its scope to see a Meta rule match.</string>
     <string name="meta_rules_direct">Direct</string>
     <string name="meta_rules_proxy">Proxy</string>
     <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
     <string name="meta_rules_refresh_view">Refresh status</string>
     <string name="app_rules_auto_select">Auto-select apps</string>
-    <string name="app_proxy_subtitle_bypass">Bypassed %1$d · Proxied %2$d</string>
-    <string name="app_proxy_subtitle_proxy">Proxied %1$d apps</string>
-    <string name="app_proxy_hint_bypass">Checked apps bypass VPN directly (mainland China apps are auto-selected by default; tap any app to customize).</string>
-    <string name="app_proxy_hint_proxy">Checked apps go through VPN proxy; unchecked apps connect directly (tap any app to customize).</string>
-    <string name="auto_select_bypass_china_message">Auto-check installed mainland China apps to bypass VPN directly, letting other apps use Meta proxy routing? You can freely edit the list afterward.</string>
-    <string name="edit_proxy_apps_summary_bypass">Bypass mode · %1$d apps bypassed directly</string>
-    <string name="edit_proxy_apps_summary_proxy">Proxy mode · %1$d apps proxied</string>
+    <string name="app_proxy_subtitle_bypass">Outside VPN %1$d · In VPN %2$d</string>
+
+    <string name="app_proxy_hint_bypass">Checked apps connect outside the VPN. Other apps use the VPN.</string>
+    <string name="app_proxy_hint_proxy">Only checked apps use the VPN. Other apps connect outside it.</string>
+    <string name="auto_select_bypass_china_message">Replace this bypass list with installed mainland China apps?</string>
+    <string name="edit_proxy_apps_summary_bypass">%1$d selected to bypass the VPN</string>
+    <string name="edit_proxy_apps_summary_proxy">%1$d selected to use the VPN</string>
+    <string name="vpn_app_scope">VPN app scope</string>
+    <string name="app_scope_all">All apps</string>
+    <string name="app_scope_include">Selected only</string>
+    <string name="app_scope_bypass">Bypass selected</string>
+    <string name="app_scope_all_hint">All apps use the VPN.</string>
+    <string name="app_scope_meta_on">VPN traffic follows custom rules first, then Meta routes by destination.</string>
+    <string name="app_scope_meta_off">VPN traffic follows your routing rules and defaults to the current node.</string>
 </resources>

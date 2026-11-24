@@ -3,8 +3,8 @@
     <string name="classic_ui">怀旧界面</string>
     <string name="classic_ui_summary">还原原版 NekoBox 配色与经典样式，保留全部新功能</string>
     <string name="meta_auto_routing">Meta 自动分流</string>
-    <string name="meta_auto_routing_summary">局域网和中国大陆域名/IP 走本地 DNS 直连，其余流量走当前节点，连接 VPN 后自动更新规则。</string>
-    <string name="edit_proxy_apps">选择应用</string>
+    <string name="meta_auto_routing_summary">对进入 VPN 的流量，局域网和中国大陆目的地址直连，其余走当前节点。</string>
+
     <string name="core_updates">内核更新</string>
     <string name="core_updates_summary">检查 sing-box、Xray 和 Mihomo 版本并下载兼容更新</string>
     <string name="core_updates_checking">正在检查内核版本…</string>
@@ -19,17 +19,24 @@
     <string name="meta_rules_last_update">上次成功更新规则 · %1$s</string>
     <string name="meta_rules_bundled">使用内置规则</string>
     <string name="meta_rules_revision">规则版本 · %1$s</string>
-    <string name="meta_rules_no_match">连接 VPN 并打开一个应用后，可看到最近一次自动分流。</string>
+    <string name="meta_rules_no_match">连接 VPN 后，使用进入 VPN 的应用可查看最近命中的 Meta 规则。</string>
     <string name="meta_rules_direct">直连</string>
     <string name="meta_rules_proxy">代理</string>
     <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
     <string name="meta_rules_refresh_view">刷新状态</string>
     <string name="app_rules_auto_select">自动选择应用</string>
-    <string name="app_proxy_subtitle_bypass">已绕过 %1$d 个 · 代理 %2$d 个</string>
-    <string name="app_proxy_subtitle_proxy">已勾选 %1$d 个应用走代理</string>
-    <string name="app_proxy_hint_bypass">已勾选的应用将绕过 VPN 直连（默认自动绕过中国大陆应用，点击任意应用可自由增删）。</string>
-    <string name="app_proxy_hint_proxy">已勾选的应用将通过 VPN 代理，未勾选直连（点击任意应用可自由增删）。</string>
-    <string name="auto_select_bypass_china_message">自动勾选已安装的中国大陆应用为绕过直连，其余应用（含海外应用）走 Meta 代理分流？勾选后仍可随时手动修改。</string>
-    <string name="edit_proxy_apps_summary_bypass">绕过模式 · 已绕过 %1$d 个应用</string>
-    <string name="edit_proxy_apps_summary_proxy">代理模式 · 已代理 %1$d 个应用</string>
+    <string name="app_proxy_subtitle_bypass">绕过 VPN %1$d 个 · 进入 VPN %2$d 个</string>
+
+    <string name="app_proxy_hint_bypass">勾选的应用绕过 VPN，其余应用进入 VPN。</string>
+    <string name="app_proxy_hint_proxy">仅勾选的应用进入 VPN，其余应用绕过 VPN。</string>
+    <string name="auto_select_bypass_china_message">用已安装的中国大陆应用替换当前绕过名单？</string>
+    <string name="edit_proxy_apps_summary_bypass">已选 %1$d 个应用绕过 VPN</string>
+    <string name="edit_proxy_apps_summary_proxy">仅选中的 %1$d 个应用进入 VPN</string>
+    <string name="vpn_app_scope">分应用代理 · VPN 应用范围</string>
+    <string name="app_scope_all">全部应用</string>
+    <string name="app_scope_include">仅选中</string>
+    <string name="app_scope_bypass">绕过选中</string>
+    <string name="app_scope_all_hint">全部应用进入 VPN。</string>
+    <string name="app_scope_meta_on">进入 VPN 后，先匹配自定义规则，再由 Meta 按目的地址分流。</string>
+    <string name="app_scope_meta_off">进入 VPN 后，按自定义规则路由，默认走当前节点。</string>
 </resources>

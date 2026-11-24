@@ -7,35 +7,33 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+
 import moe.matsuri.nb4a.plugin.Plugins
-import java.util.concurrent.atomic.AtomicBoolean
+
 
 object PackageCache {
 
-    @Volatile
-    lateinit var installedPackages: Map<String, PackageInfo>
-    lateinit var installedPluginPackages: Map<String, PackageInfo>
-    @Volatile
-    lateinit var installedApps: Map<String, ApplicationInfo>
-    lateinit var packageMap: Map<String, Int>
-    val uidMap = HashMap<Int, HashSet<String>>()
-    val loaded = Mutex(true)
-    var registerd = AtomicBoolean(false)
+    @Volatile var installedPackages: Map<String, PackageInfo> = emptyMap()
+        private set
+    @Volatile var installedPluginPackages: Map<String, PackageInfo> = emptyMap()
+        private set
+    @Volatile var installedApps: Map<String, ApplicationInfo> = emptyMap()
+        private set
+    @Volatile var packageMap: Map<String, Int> = emptyMap()
+        private set
+    @Volatile var uidMap: Map<Int, List<String>> = emptyMap()
+        private set
+    @Volatile private var registered = false
 
-    // called from init (suspend)
+    @Synchronized
     fun register() {
-        if (registerd.getAndSet(true)) return
+        if (registered) return
         reload()
-        app.listenForPackageChanges(false) {
-            reload()
-            labelMap.clear()
-        }
-        loaded.unlock()
+        app.listenForPackageChanges(false) { reload() }
+        registered = true
     }
 
+    @Synchronized
     @SuppressLint("InlinedApi")
     fun reload() {
         val rawPackageInfo = app.packageManager.getInstalledPackages(
@@ -46,6 +44,7 @@ object PackageCache {
         )
 
         installedPackages = rawPackageInfo.filter {
+            if (it.applicationInfo?.flags?.and(ApplicationInfo.FLAG_INSTALLED) != ApplicationInfo.FLAG_INSTALLED) return@filter false
             when (it.packageName) {
                 "android" -> true
                 else -> it.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
@@ -59,32 +58,19 @@ object PackageCache {
         val installed = app.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
         installedApps = installed.associateBy { it.packageName }
         packageMap = installed.associate { it.packageName to it.uid }
-        uidMap.clear()
-        for (info in installed) {
-            val uid = info.uid
-            uidMap.getOrPut(uid) { HashSet() }.add(info.packageName)
-        }
+        uidMap = installed.groupBy({ it.uid }, { it.packageName })
+        labelMap.clear()
     }
 
     operator fun get(uid: Int) = uidMap[uid]
     operator fun get(packageName: String) = packageMap[packageName]
 
     fun awaitLoadSync() {
-        if (::packageMap.isInitialized) {
-            return
-        }
-        if (!registerd.get()) {
-            register()
-            return
-        }
-        runBlocking {
-            loaded.withLock {
-                // just await
-            }
-        }
+        if (!registered) register()
     }
 
     private val labelMap = mutableMapOf<String, String>()
+    @Synchronized
     fun loadLabel(packageName: String): String {
         var label = labelMap[packageName]
         if (label != null) return label

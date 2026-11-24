@@ -1,66 +1,32 @@
 package io.nekohasekai.sagernet.bg.proto
 
-import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.ServiceNotification
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
-import io.nekohasekai.sagernet.ktx.Logs
+import io.nekohasekai.sagernet.database.VpnAppRouting
+import io.nekohasekai.sagernet.fmt.buildConfig
 import kotlinx.coroutines.runBlocking
-import moe.matsuri.nb4a.utils.JavaUtil
 
 class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = null) :
     BoxInstance(profile) {
 
-    var notTmp = true
-
-    var lastSelectorGroupId = -1L
+    internal lateinit var vpnApps: VpnAppRouting
+        private set
+    private var metaRouting = false
     var displayProfileName = ServiceNotification.genTitle(profile)
-    private data class RoutingSnapshot(
-        val metaAutoRouting: Boolean,
-        val proxyApps: Boolean,
-        val bypass: Boolean,
-        val individual: String,
-    )
-    private var lastAppRouting: RoutingSnapshot? = null
-
-    // for TrafficLooper
     var looper: TrafficLooper? = null
 
     override fun buildConfig() {
-        lastAppRouting = appRouting()
-        super.buildConfig()
-        lastSelectorGroupId = super.config.selectorGroupId
-        //
-        if (notTmp) Logs.d(config.config)
-        if (notTmp && BuildConfig.DEBUG) Logs.d(JavaUtil.gson.toJson(config.trafficMap))
+        vpnApps = DataStore.vpnAppRouting
+        metaRouting = DataStore.metaAutoRouting
+        config = buildConfig(profile, metaAutoRouting = metaRouting)
     }
 
-    fun hasChangedAppRouting() = lastAppRouting != appRouting()
-
-    private fun appRouting(): RoutingSnapshot = RoutingSnapshot(
-        metaAutoRouting = DataStore.metaAutoRouting,
-        proxyApps = DataStore.proxyApps,
-        bypass = if (DataStore.proxyApps) DataStore.bypass else false,
-        individual = if (DataStore.proxyApps) DataStore.individual else "",
-    )
-
-    // only use this in temporary instance
-    fun buildConfigTmp() {
-        notTmp = false
-        buildConfig()
-    }
-
-    override suspend fun init() {
-        super.init()
-        pluginConfigs.forEach { (_, plugin) ->
-            val (_, content) = plugin
-            Logs.d(content)
-        }
-    }
-
-    override suspend fun loadConfig() {
-        super.loadConfig()
+    fun hasChangedAppRouting(): Boolean {
+        val current = DataStore.vpnAppRouting
+        return metaRouting != DataStore.metaAutoRouting || vpnApps.scope != current.scope ||
+            vpnApps.selected != current.selected
     }
 
     override fun launch() {

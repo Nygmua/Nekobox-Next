@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.fmt
 
+import android.os.Build
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.VpnService
@@ -45,12 +46,60 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 const val TAG_MIXED = "mixed-in"
 
+internal fun resolveRuleUids(packages: Collection<String>, vpn: Boolean, lookup: (String) -> Int?): List<Int>? {
+    if (packages.isEmpty()) return emptyList()
+    if (!vpn) return null
+    return packages.mapNotNull(lookup).filter { it >= 1000 }.distinct().ifEmpty { null }
+}
+
 const val TAG_PROXY = "proxy"
 const val TAG_DIRECT = "direct"
 const val TAG_BYPASS = "bypass"
 const val TAG_BLOCK = "block"
 
 const val LOCALHOST = "127.0.0.1"
+
+internal fun MyOptions.addMetaRouting(defaultProxyTag: String, useHttpProxy: Boolean, useFakeDns: Boolean) {
+    val metaTag = "meta-auto"
+    val inboundsWithMeta = if (useHttpProxy) listOf("tun-in", TAG_MIXED) else listOf("tun-in")
+    outbounds.add(Outbound_MihomoRoutingOptions().apply {
+        type = "mihomo-routing"
+        tag = metaTag
+        this.proxy = defaultProxyTag
+        direct = TAG_BYPASS
+    })
+    route.rules.add(Rule_DefaultOptions().apply {
+        inbound = inboundsWithMeta
+        outbound = metaTag
+    })
+    dns.servers.add(DNSServer_MihomoOptions().apply {
+        type = "mihomo-dns"
+        tag = "dns-meta"
+        direct = "dns-direct"
+        remote = "dns-remote"
+        routing = metaTag
+    })
+
+    if (useFakeDns) {
+        dns.servers.add(DNSServer_MihomoOptions().apply {
+            type = "mihomo-dns"
+            tag = "dns-meta-tun"
+            direct = "dns-direct"
+            remote = "dns-fake"
+            routing = metaTag
+        })
+        dns.rules.add(DNSRule_DefaultOptions().apply {
+            inbound = listOf("tun-in")
+            query_type = listOf("A", "AAAA")
+            server = "dns-meta-tun"
+            disable_cache = true
+        })
+    }
+    dns.rules.add(DNSRule_DefaultOptions().apply {
+        inbound = inboundsWithMeta
+        server = "dns-meta"
+    })
+}
 
 class ConfigBuildResult(
     var config: String,
@@ -64,7 +113,7 @@ class ConfigBuildResult(
 }
 
 fun buildConfig(
-    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false
+    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false, metaAutoRouting: Boolean? = null
 ): ConfigBuildResult {
 
     if (proxy.type == TYPE_CONFIG) {
@@ -137,7 +186,7 @@ fun buildConfig(
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
     val isVPN = DataStore.serviceMode == Key.MODE_VPN
-    val useMetaRouting = isVPN && !forTest && !forExport && DataStore.metaAutoRouting
+    val useMetaRouting = isVPN && !forTest && !forExport && (metaAutoRouting ?: DataStore.metaAutoRouting)
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
     val remoteDns = DataStore.remoteDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
@@ -496,21 +545,11 @@ fun buildConfig(
             if (rule.packages.isNotEmpty()) {
                 PackageCache.awaitLoadSync()
             }
-            val uidList = rule.packages.map {
-                if (!isVPN) {
-                    Toast.makeText(
-                        SagerNet.application,
-                        SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-                PackageCache[it]?.takeIf { uid -> uid >= 1000 }
-            }.toHashSet().filterNotNull()
+            val uidList = resolveRuleUids(rule.packages, isVPN) { PackageCache[it] } ?: continue
             val ruleSets = mutableListOf<RuleSet>()
 
             val ruleObj = Rule_DefaultOptions().apply {
                 if (uidList.isNotEmpty()) {
-                    PackageCache.awaitLoadSync()
                     user_id = uidList
                 }
                 var domainList: List<String>? = null
@@ -571,6 +610,7 @@ fun buildConfig(
                     0L -> {
                         if (useFakeDns) userDNSRuleList += makeDnsRuleObj().apply {
                             server = "dns-fake"
+                            query_type = listOf("A", "AAAA")
                             inbound = listOf("tun-in")
                         }
                         userDNSRuleList += makeDnsRuleObj().apply {
@@ -694,6 +734,7 @@ fun buildConfig(
             if (!forTest) dns.servers.add(DNSServerOptions().apply {
                 address = it ?: throw Exception("No remote DNS, check your settings!")
                 tag = "dns-remote"
+                detour = defaultProxyTag
                 address_resolver = "dns-direct"
                 strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
             })
@@ -737,7 +778,7 @@ fun buildConfig(
                 dns.fakeip = DNSFakeIPOptions().apply {
                     enabled = true
                     inet4_range = "198.18.0.0/15"
-                    inet6_range = "fc00::/18"
+                    inet6_range = VpnService.FAKEDNS_VLAN6_RANGE
                 }
                 dns.servers.add(DNSServerOptions().apply {
                     address = "fakeip"
@@ -747,6 +788,7 @@ fun buildConfig(
                 if (!useMetaRouting) {
                     dns.rules.add(DNSRule_DefaultOptions().apply {
                         inbound = listOf("tun-in")
+                        query_type = listOf("A", "AAAA")
                         server = "dns-fake"
                         disable_cache = true
                     })
@@ -767,42 +809,9 @@ fun buildConfig(
         }
 
         if (useMetaRouting) {
-            val metaTag = "meta-auto"
-            outbounds.add(Outbound_MihomoRoutingOptions().apply {
-                type = "mihomo-routing"
-                tag = metaTag
-                this.proxy = defaultProxyTag
-                direct = TAG_BYPASS
-            })
-            route.rules.add(Rule_DefaultOptions().apply {
-                inbound = listOf("tun-in")
-                outbound = metaTag
-            })
-            dns.servers.add(DNSServer_MihomoOptions().apply {
-                type = "mihomo-dns"
-                tag = "dns-meta"
-                direct = "dns-direct"
-                remote = "dns-remote"
-                routing = metaTag
-            })
-            dns.final_ = "dns-meta"
-            autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { dns.strategy = it }
-            if (useFakeDns) {
-                dns.servers.add(DNSServer_MihomoOptions().apply {
-                    type = "mihomo-dns"
-                    tag = "dns-meta-tun"
-                    direct = "dns-direct"
-                    remote = "dns-fake"
-                    routing = metaTag
-                })
-                dns.rules.add(DNSRule_DefaultOptions().apply {
-                    inbound = listOf("tun-in")
-                    server = "dns-meta-tun"
-                    disable_cache = true
-                })
-            }
+            val useHttpProxy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && DataStore.appendHttpProxy
+            addMetaRouting(defaultProxyTag, useHttpProxy, useFakeDns)
+            dns.strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
         }
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {
