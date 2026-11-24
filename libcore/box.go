@@ -2,6 +2,7 @@ package libcore
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/experimental/v2rayapi"
+	sblog "github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/group"
 	SJSON "github.com/sagernet/sing/common/json"
@@ -77,9 +79,22 @@ type BoxInstance struct {
 	v2api        *v2rayapi.StatsService
 	selector     *group.Selector
 	pauseManager pause.Manager
+	certStore    adapter.CertificateStore
 }
 
-func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *BoxInstance, err error) {
+func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (*BoxInstance, error) {
+	return newSingBoxInstance(config, localTransport, !isBgProcess)
+}
+
+// NewSingBoxTestInstance creates an isolated sing-box instance for foreground
+// URL/latency tests. It disables PlatformLogWriter and CacheFile so test boxes
+// never contend on the shared bbolt cache.db held by the :bg VPN service or by
+// concurrent test workers.
+func NewSingBoxTestInstance(config string, localTransport LocalDNSTransport) (*BoxInstance, error) {
+	return newSingBoxInstance(config, localTransport, true)
+}
+
+func newSingBoxInstance(config string, localTransport LocalDNSTransport, forTest bool) (b *BoxInstance, err error) {
 	defer device.DeferPanicToError("NewSingBoxInstance", func(err_ error) { err = err_ })
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -91,7 +106,7 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 	ctx = boxContext(ctx, localTransport)
 	service.MustRegister[adapter.PlatformInterface](ctx, boxPlatformInterfaceInstance)
 
-	if isBgProcess {
+	if isBgProcess && !forTest {
 		loadAssets.Do(extractAssets)
 	}
 	upgraded, err := NormalizeSingBoxConfig(config)
@@ -103,11 +118,23 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 		return nil, fmt.Errorf("decode sing-box config: %w", err)
 	}
 
+	var platformLogWriter sblog.PlatformWriter = boxPlatformLogWriter
+	if forTest {
+		// sing-box 1.14 enables CacheFile whenever PlatformLogWriter != nil;
+		// stripping it prevents bbolt flock deadlocks against :bg and sibling tests.
+		platformLogWriter = nil
+		if options.Experimental != nil {
+			options.Experimental.CacheFile = nil
+			options.Experimental.ClashAPI = nil
+			options.Experimental.V2RayAPI = nil
+		}
+	}
+
 	// create box
 	instance, err := box.New(box.Options{
 		Options:           options,
 		Context:           ctx,
-		PlatformLogWriter: boxPlatformLogWriter,
+		PlatformLogWriter: platformLogWriter,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create sing-box service: %w", err)
@@ -117,6 +144,7 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 		Box:          instance,
 		cancel:       cancel,
 		pauseManager: service.FromContext[pause.Manager](ctx),
+		certStore:    service.FromContext[adapter.CertificateStore](ctx),
 	}
 
 	// selector
@@ -266,14 +294,21 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 		i = mainInstance.Load()
 	}
 	var dialer N.Dialer
+	var rootCAs *x509.CertPool
 	if i != nil {
 		out, pickErr := urltest.PickOutbound(i.Box.Outbound())
 		if pickErr != nil {
 			return 0, pickErr
 		}
 		dialer = out
+		if i.certStore != nil {
+			rootCAs = i.certStore.Pool()
+		}
 	}
-	return urltest.Test(dialer, link, timeout, nil)
+	if rootCAs == nil {
+		rootCAs = defaultRootCAs()
+	}
+	return urltest.Test(dialer, link, timeout, rootCAs)
 }
 
 var protectCloser io.Closer
@@ -284,7 +319,7 @@ func goServeProtect(start bool) {
 		protectCloser = nil
 	}
 	if start {
-		protectCloser = serveProtect("protect_path", func(fd int) error {
+		protectCloser = serveProtect(getProtectSocketPath(), func(fd int) error {
 			if intfBox == nil {
 				return nil
 			}

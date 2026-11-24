@@ -75,6 +75,7 @@ class SagerNet : Application(),
             runOnDefaultDispatcher {
                 PackageCache.register()
                 cleanWebview()
+                AppUpdater.cleanupCachedUpdates(this@SagerNet)
                 runCatching {
                     androidx.work.multiprocess.RemoteWorkManager.getInstance(this@SagerNet)
                         .cancelUniqueWork("AutomaticAppRuleUpdater")

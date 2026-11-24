@@ -17,7 +17,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-var loadAssets sync.Once
+var (
+	loadAssets        sync.Once
+	protectSocketPath string
+)
+
+func getProtectSocketPath() string {
+	if protectSocketPath != "" {
+		return protectSocketPath
+	}
+	return "protect_path"
+}
 
 func NekoLogPrintln(s string) {
 	log.Println(s)
@@ -45,9 +55,10 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 	gLocalDNSTransport = newPlatformTransport(if3, "", option.LocalDNSServerOptions{})
 
 	// Working dir
-	tmp := filepath.Join(cachePath, "../no_backup")
+	tmp := filepath.Clean(filepath.Join(cachePath, "../no_backup"))
 	os.MkdirAll(tmp, 0755)
 	os.Chdir(tmp)
+	protectSocketPath = filepath.Join(tmp, "protect_path")
 
 	externalAssetsPath = externalAssets
 	internalAssetsPath = internalAssets

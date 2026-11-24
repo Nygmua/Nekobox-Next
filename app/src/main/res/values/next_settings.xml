@@ -48,4 +48,21 @@
     <string name="routing_check_open_failed">Could not open ip.net.coffee</string>
     <string name="routing_notice_title">Split-Tunneling &amp; Routing Notice</string>
     <string name="routing_notice_summary">If you notice that routing rules do not behave as expected for certain apps or websites, you can manually select or bypass the target apps in Per-App Proxy. To customize routing for specific websites, please open the Route page from the sidebar and add the corresponding domain or address rules.</string>
+
+    <string name="subscription_doh_url_error">This link is a DNS-over-HTTPS (DoH) endpoint rather than a proxy subscription URL. Please check and replace it in Group settings.</string>
+
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_download_and_install">Download &amp; install</string>
+    <string name="update_open_in_browser">Open in browser</string>
+    <string name="update_downloading_title">Downloading update</string>
+    <string name="update_downloading_connecting">Connecting to GitHub…</string>
+    <string name="update_downloading_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="update_verifying_package">Verifying package integrity…</string>
+    <string name="update_download_failed_title">Update download failed</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_install_permission_title">Allow app installation</string>
+    <string name="update_install_permission_message">To update directly inside the app, please enable \"Allow from this source\" for Nekobox-Next. Installation will continue automatically once you return.</string>
+    <string name="update_go_to_settings">Open settings</string>
+    <string name="update_install_permission_denied">Install permission was not granted. You can try again after enabling it in system settings.</string>
+    <string name="update_install_launch_failed">Could not start the system package installer.</string>
 </resources>

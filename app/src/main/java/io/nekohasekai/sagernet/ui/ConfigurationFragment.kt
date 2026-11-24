@@ -1011,6 +1011,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 profile.status = 2
                                 profile.error = e.readableMessage
                             } catch (e: Exception) {
+                                Logs.w("URL test failed [${profile.displayName()}]: ${e.readableMessage}")
                                 profile.status = 3
                                 profile.error = e.readableMessage
                             }

@@ -177,7 +177,7 @@ func newOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 }
 
 func (o *mihomoOutbound) Start(stage adapter.StartStage, _ *adapter.Scope) error {
-	if stage == adapter.StartStateStart && o.dnsRouter != nil {
+	if stage == adapter.StartStateStart && o.dnsRouter != nil && o.dnsHolder == nil {
 		o.dnsHolder = setActiveDNSRouter(o.dnsRouter)
 	}
 	return nil

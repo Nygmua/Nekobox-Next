@@ -23,6 +23,7 @@ import moe.matsuri.nb4a.proxy.anytls.parseAnytls
 import moe.matsuri.nb4a.utils.JavaUtil.gson
 import moe.matsuri.nb4a.utils.Util
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -154,6 +155,13 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
                 entities.add(parseHttp(this))
             }.onFailure {
                 Logs.w(it)
+                val parsedUrl = runCatching { this@parseLink.toHttpUrlOrNull() }.getOrNull()
+                val normalizedPath = parsedUrl?.encodedPath.orEmpty().trimEnd('/')
+                if (normalizedPath.equals("/dns-query", ignoreCase = true) ||
+                    normalizedPath.endsWith("/dns-query", ignoreCase = true)
+                ) {
+                    return
+                }
                 val clashUrl = HttpUrl.Builder()
                     .scheme("https")
                     .host("install-config")

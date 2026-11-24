@@ -35,6 +35,8 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
     private lateinit var connectionTestConcurrentMenu: SimpleMenuPreference
 
+    private val updateController = AppUpdateController(this)
+
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -281,7 +283,16 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
                     .setMessage(message)
                     .setNegativeButton(android.R.string.cancel, null)
                     .apply {
-                        report.apkUrl?.let { url ->
+                        val releaseInfo = report.releaseInfo
+                        if (releaseInfo != null && !releaseInfo.apkUrl.isNullOrBlank()) {
+                            setPositiveButton(R.string.update_download_and_install) { _, _ ->
+                                updateController.startInAppDownload(releaseInfo, listView)
+                            }
+                            setNeutralButton(R.string.update_open_in_browser) { _, _ ->
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, releaseInfo.htmlUrl.toUri())) }
+                                    .onFailure { snackbar(R.string.core_updates_open_failed).show() }
+                            }
+                        } else report.apkUrl?.let { url ->
                             setPositiveButton(R.string.core_updates_download) { _, _ ->
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                                     .onFailure { snackbar(R.string.core_updates_open_failed).show() }

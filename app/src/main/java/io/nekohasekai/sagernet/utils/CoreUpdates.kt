@@ -33,7 +33,7 @@ internal object CoreUpdates {
     }
 
     data class CoreVersion(val name: String, val installed: String?, val upstream: String?, val release: String?)
-    data class Report(val cores: List<CoreVersion>, val apkUrl: String?)
+    data class Report(val cores: List<CoreVersion>, val apkUrl: String?, val releaseInfo: AppReleaseInfo? = null)
 
     suspend fun check(): Report = coroutineScope {
         val runtime = Libcore.versionBox()
@@ -62,11 +62,15 @@ internal object CoreUpdates {
         }
         val comparisons = rows.map { row -> compareVersions(row.release, row.installed) }
         val abiOrder = (listOfNotNull(runtimeAbi(runtime)) + Build.SUPPORTED_ABIS).distinct()
-        val apk = if (release != null && comparisons.all { it != null && it >= 0 } &&
-            comparisons.any { it != null && it > 0 }) {
-            findApk(release, abiOrder)
+        val hasCoreUpdate = release != null && comparisons.all { it != null && it >= 0 } &&
+            comparisons.any { it != null && it > 0 }
+        val releaseInfo = if (hasCoreUpdate && release != null) {
+            AppUpdater.buildReleaseInfoFromJson(release, abiOrder, includePrerelease = false)
         } else null
-        Report(rows, apk)
+        val apk = if (hasCoreUpdate && release != null) {
+            releaseInfo?.apkUrl ?: findApk(release, abiOrder)
+        } else null
+        Report(rows, apk, releaseInfo)
     }
 
     private fun latest(repo: String): JSONObject = JSONObject(get("https://api.github.com/repos/$repo/releases/latest"))

@@ -56,7 +56,10 @@ object RawUpdater : GroupUpdater() {
         byUser: Boolean
     ) {
 
-        val link = subscription.link
+        val link = subscription.link.trim()
+        if (link.isBlank()) {
+            error(app.getString(R.string.no_proxies_found))
+        }
         var proxies: List<AbstractBean>
         if (link.startsWith("content://")) {
             val contentText = app.contentResolver.openInputStream(link.toUri())
@@ -66,20 +69,34 @@ object RawUpdater : GroupUpdater() {
             proxies = contentText?.let { parseRaw(contentText) }
                 ?: error(app.getString(R.string.no_proxies_found_in_subscription))
         } else {
+            val parsedPath = runCatching { link.toUri().path.orEmpty().trimEnd('/') }.getOrDefault("")
+            if (parsedPath.equals("/dns-query", ignoreCase = true) ||
+                parsedPath.endsWith("/dns-query", ignoreCase = true)
+            ) {
+                error(app.getString(R.string.subscription_doh_url_error))
+            }
 
-            val response = Libcore.newHttpClient().apply {
-                trySocks5(DataStore.mixedPort)
-                tryH3Direct()
-                when (DataStore.appTLSVersion) {
-                    "1.3" -> restrictedTLS()
+            val response = try {
+                Libcore.newHttpClient().apply {
+                    trySocks5(DataStore.mixedPort)
+                    tryH3Direct()
+                    when (DataStore.appTLSVersion) {
+                        "1.3" -> restrictedTLS()
+                    }
+                }.newRequest().apply {
+                    if (DataStore.allowInsecureOnRequest) {
+                        allowInsecure()
+                    }
+                    setURL(link)
+                    setUserAgent(subscription.customUserAgent.takeIf { it.isNotBlank() } ?: USER_AGENT)
+                }.execute()
+            } catch (e: Exception) {
+                val msg = e.readableMessage
+                if (msg.contains("no 'dns' query parameter", ignoreCase = true)) {
+                    error(app.getString(R.string.subscription_doh_url_error))
                 }
-            }.newRequest().apply {
-                if (DataStore.allowInsecureOnRequest) {
-                    allowInsecure()
-                }
-                setURL(subscription.link)
-                setUserAgent(subscription.customUserAgent.takeIf { it.isNotBlank() } ?: USER_AGENT)
-            }.execute()
+                throw e
+            }
             proxies = parseRaw(Util.getStringBox(response.contentString))
                 ?: error(app.getString(R.string.no_proxies_found))
 

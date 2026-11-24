@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_ui">懷舊介面</string>
+    <string name="classic_ui_summary">還原原版 NekoBox 配色與經典樣式，保留全部新功能</string>
+    <string name="meta_auto_routing">Meta 自動分流</string>
+    <string name="meta_auto_routing_summary">對進入 VPN 的流量，區域網路與中國大陸目的位址直連，其餘走目前節點。</string>
+
+    <string name="core_updates">核心更新</string>
+    <string name="core_updates_summary">檢查 sing-box、Xray 與 Mihomo 版本並下載相容更新</string>
+    <string name="core_updates_checking">正在檢查核心版本…</string>
+    <string name="core_updates_unavailable">暫不可用</string>
+    <string name="core_updates_version_line">%1$s · 已安裝 %2$s · 上游 %3$s · 正式版 %4$s</string>
+    <string name="core_updates_install_note">安裝相容的 APK 時會一併更新三個核心，Android 會驗證 APK 簽章。</string>
+    <string name="core_updates_no_compatible_package">目前沒有包含更新核心的相容 APK。</string>
+    <string name="core_updates_download">下載更新</string>
+    <string name="core_updates_open_failed">無法開啟更新下載連結</string>
+    <string name="meta_rules_status">Meta 分流診斷</string>
+    <string name="meta_rules_status_summary">檢視最近命中的規則與規則更新時間</string>
+    <string name="meta_rules_last_update">上次成功更新規則 · %1$s</string>
+    <string name="meta_rules_bundled">使用內建規則</string>
+    <string name="meta_rules_revision">規則版本 · %1$s</string>
+    <string name="meta_rules_no_match">連線 VPN 後，使用進入 VPN 的應用程式即可檢視最近命中的 Meta 規則。</string>
+    <string name="meta_rules_direct">直連</string>
+    <string name="meta_rules_proxy">代理</string>
+    <string name="meta_rules_match">%1$s\n%2$s → %3$s\n%4$s</string>
+    <string name="meta_rules_refresh_view">重新整理狀態</string>
+    <string name="app_rules_auto_select">自動選擇應用程式</string>
+    <string name="app_proxy_subtitle_bypass">繞過 VPN %1$d 個 · 進入 VPN %2$d 個</string>
+
+    <string name="app_proxy_hint_bypass">勾選的應用程式繞過 VPN，其餘應用程式進入 VPN。</string>
+    <string name="app_proxy_hint_proxy">僅勾選的應用程式進入 VPN，其餘應用程式繞過 VPN。</string>
+    <string name="auto_select_bypass_china_message">以已安裝的中國大陸應用程式取代目前的繞過名單？</string>
+    <string name="edit_proxy_apps_summary_bypass">已選 %1$d 個應用程式繞過 VPN</string>
+    <string name="edit_proxy_apps_summary_proxy">僅選取的 %1$d 個應用程式進入 VPN</string>
+    <string name="vpn_app_scope">分應用代理 · VPN 應用範圍</string>
+    <string name="app_scope_all">全部應用程式</string>
+    <string name="app_scope_include">僅選取</string>
+    <string name="app_scope_bypass">繞過選取</string>
+    <string name="app_scope_all_hint">全部應用程式進入 VPN。</string>
+    <string name="app_scope_meta_on">進入 VPN 後，先比對自訂規則，再由 Meta 依目的位址分流。</string>
+    <string name="app_scope_meta_off">進入 VPN 後，依自訂規則路由，預設走目前節點。</string>
+    <string name="menu_app_proxy">分應用代理</string>
+    <string name="cag_app_proxy">分應用代理與智慧分流</string>
+    <string name="cag_routing_check">路由檢測與說明</string>
+    <string name="app_proxy_vpn_only_hint">僅在 VPN 服務模式下生效，請在設定中將服務模式切換為 VPN 後使用。</string>
+    <string name="routing_check_site_title">路由與出口 IP 檢測（ip.net.coffee）</string>
+    <string name="routing_check_site_summary">點擊造訪 ip.net.coffee，快速檢查國內外分流與目前出口 IP 是否正常。</string>
+    <string name="routing_check_open_failed">無法開啟 ip.net.coffee</string>
+    <string name="routing_notice_title">分流與路由規則說明</string>
+    <string name="routing_notice_summary">如果您在使用過程中發現部分應用程式或網站的分流規則未按預期生效，可在「分應用代理」中手動勾選或排除對應應用；如需針對特定網站單獨設定分流規則，請前往側邊欄「路由」頁面自行新增對應的網站網域或位址。</string>
+
+    <string name="subscription_doh_url_error">此連結是 DoH 加密 DNS 位址，並非節點訂閱連結，請在群組設定中檢查並替換為正確的訂閱網址。</string>
+
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_download_and_install">立即下載並安裝</string>
+    <string name="update_open_in_browser">在瀏覽器開啟</string>
+    <string name="update_downloading_title">正在下載更新</string>
+    <string name="update_downloading_connecting">正在連線下載伺服器…</string>
+    <string name="update_downloading_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="update_verifying_package">正在驗證安裝包完整性…</string>
+    <string name="update_download_failed_title">更新下載失敗</string>
+    <string name="update_retry">重試</string>
+    <string name="update_install_permission_title">需要安裝應用程式權限</string>
+    <string name="update_install_permission_message">為了在應用內直接完成覆蓋更新，請在系統設定中開啟「允許安裝來自此來源的應用程式」，返回後將自動啟動安裝。</string>
+    <string name="update_go_to_settings">前往開啟</string>
+    <string name="update_install_permission_denied">未授予安裝未知應用程式權限，請在系統設定開啟後重試。</string>
+    <string name="update_install_launch_failed">無法啟動系統安裝程式。</string>
+</resources>

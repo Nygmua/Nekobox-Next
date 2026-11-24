@@ -680,7 +680,11 @@ fun buildConfig(
                     val obj = org.json.JSONObject(it.config)
                     val extracted = obj.optString("server").ifBlank {
                         when (obj.optString("type")) {
-                            "mihomo" -> obj.optJSONObject("proxy")?.optString("server").orEmpty()
+                            "mihomo" -> obj.optJSONObject("proxy")?.let { p ->
+                                p.optString("server").ifBlank { p.optString("endpoint") }
+                            }.orEmpty()
+                            "wireguard" -> obj.optJSONArray("peers")?.optJSONObject(0)
+                                ?.optString("address").orEmpty()
                             "xray" -> {
                                 val settings = obj.optJSONObject("outbound")?.optJSONObject("settings")
                                 val node = settings?.optJSONArray("vnext")?.optJSONObject(0)
@@ -738,19 +742,21 @@ fun buildConfig(
             throw Exception("No direct DNS, check your settings!")
         }
 
-        remoteDns.firstOrNull().let {
-            // Always use direct DNS for urlTest
-            if (!forTest) dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No remote DNS, check your settings!")
+        val effectiveRemoteDns = remoteDns.firstOrNull()
+        if (effectiveRemoteDns != null) {
+            dns.servers.add(DNSServerOptions().apply {
+                address = effectiveRemoteDns
                 tag = "dns-remote"
                 detour = defaultProxyTag
-                address_resolver = "dns-direct"
+                address_resolver = if (effectiveDirectDns != null) "dns-direct" else "dns-local"
                 strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
             })
+        } else if (!forTest) {
+            throw Exception("No remote DNS, check your settings!")
         }
 
         dns.final_ = when {
-            !forTest -> "dns-remote"
+            effectiveRemoteDns != null -> "dns-remote"
             effectiveDirectDns != null -> "dns-direct"
             else -> "dns-local"
         }
@@ -763,7 +769,13 @@ fun buildConfig(
         }
 
         if (forTest) {
-            dns.rules = listOf()
+            dns.rules = mutableListOf()
+            if (domainListDNSDirectForce.isNotEmpty()) {
+                dns.rules.add(DNSRule_DefaultOptions().apply {
+                    makeSingBoxRule(domainListDNSDirectForce.toHashSet().toList())
+                    server = if (effectiveDirectDns != null) "dns-direct" else "dns-local"
+                })
+            }
         } else {
             // built-in DNS rules
             route.rules.add(0, Rule_DefaultOptions().apply {

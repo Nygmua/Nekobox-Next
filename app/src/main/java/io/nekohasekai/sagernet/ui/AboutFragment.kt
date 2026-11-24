@@ -45,13 +45,11 @@ import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidGlassCard
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidIconBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.applyLiquidPillBadge
 import io.nekohasekai.sagernet.ui.theme.LiquidGlass.showLiquid
+import io.nekohasekai.sagernet.utils.AppUpdater
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.ListListener
 import libcore.Libcore
 import moe.matsuri.nb4a.plugin.Plugins
-import moe.matsuri.nb4a.utils.Util
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
@@ -59,11 +57,12 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         private const val REPO_URL = "https://github.com/shixiaoheia/Nekobox-Next"
         private const val SOURCE_URL = "https://github.com/shixiaoheia/Nekobox-Next/tree/main"
         private const val RELEASES_URL = "https://github.com/shixiaoheia/Nekobox-Next/releases"
-        private const val API_RELEASES = "https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases"
-        private const val API_LATEST = "https://api.github.com/repos/shixiaoheia/Nekobox-Next/releases/latest"
     }
 
     private var bindingRef: LayoutAboutBinding? = null
+    private val updateController = AppUpdateController(this)
+    @Volatile
+    private var checkingUpdate = false
 
     private val requestIgnoreBatteryOptimizations = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -374,63 +373,16 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
     }
 
     private fun checkUpdate(checkPreview: Boolean, anchor: View) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        Toast.makeText(app, R.string.update_checking, Toast.LENGTH_SHORT).show()
         runOnIoDispatcher {
             try {
-                val client = Libcore.newHttpClient().apply {
-                    modernTLS()
-                    trySocks5(DataStore.mixedPort)
-                }
-                val response = client.newRequest().apply {
-                    setURL(if (checkPreview) API_RELEASES else API_LATEST)
-                }.execute()
-                val body = Util.getStringBox(response.contentString).trim()
-                val release = if (body.startsWith("[")) {
-                    val arr = JSONArray(body)
-                    if (arr.length() == 0) {
-                        runOnMainDispatcher {
-                            Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
-                        }
-                        return@runOnIoDispatcher
-                    }
-                    arr.getJSONObject(0)
-                } else {
-                    JSONObject(body)
-                }
-                val releaseTag = release.optString("tag_name")
-                val releaseName = release.optString("name").ifBlank { releaseTag }
-                val releaseUrl = release.optString("html_url")
-                if (releaseUrl.isBlank()) {
-                    runOnMainDispatcher {
-                        Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
-                    }
-                    return@runOnIoDispatcher
-                }
-                var haveUpdate = releaseName.isNotBlank()
-                haveUpdate = when {
-                    checkPreview -> {
-                        val currentRef = BuildConfig.PRE_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME }
-                        haveUpdate && releaseName != currentRef && releaseTag != currentRef
-                    }
-                    isPreview -> haveUpdate && releaseName != BuildConfig.VERSION_NAME
-                    else -> haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
-                }
+                val info = AppUpdater.checkUpdate(checkPreview)
                 runOnMainDispatcher {
-                    val context = context ?: return@runOnMainDispatcher
-                    if (haveUpdate) {
-                        MaterialAlertDialogBuilder(context)
-                            .setTitle(R.string.update_dialog_title)
-                            .setMessage(
-                                context.getString(
-                                    R.string.update_dialog_message,
-                                    SagerNet.appVersionNameForDisplay,
-                                    releaseName
-                                )
-                            )
-                            .setPositiveButton(R.string.yes) { _, _ ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, releaseUrl.toUri()))
-                            }
-                            .setNegativeButton(R.string.no, null)
-                            .showLiquid(anchor)
+                    if (!isAdded) return@runOnMainDispatcher
+                    if (info != null && info.hasUpdate) {
+                        updateController.presentUpdate(info, anchor)
                     } else {
                         Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
                     }
@@ -453,6 +405,8 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                         Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
                     }
                 }
+            } finally {
+                checkingUpdate = false
             }
         }
     }

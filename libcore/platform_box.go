@@ -32,7 +32,7 @@ func (*boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	}
 	if !isBgProcess {
 		// The foreground process can also test profiles when the VPN is stopped.
-		err := sendFdToProtect(fd, "protect_path")
+		err := sendFdToProtect(fd, getProtectSocketPath())
 		if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) ||
 			errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
 			return nil

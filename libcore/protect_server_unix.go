@@ -44,7 +44,7 @@ func handleProtectConn(conn *net.UnixConn, protectCtl func(fd int) error) {
 	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
 
 	buf := make([]byte, 1)
-	oob := make([]byte, unix.CmsgSpace(4))
+	oob := make([]byte, unix.CmsgSpace(4*4))
 	_, oobn, _, _, err := conn.ReadMsgUnix(buf, oob)
 	if err != nil {
 		return

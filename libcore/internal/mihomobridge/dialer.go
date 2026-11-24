@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
-	"sync/atomic"
+	"sync"
 	"syscall"
 
 	mihomodialer "github.com/metacubex/mihomo/component/dialer"
@@ -22,7 +22,10 @@ import (
 
 type dnsRouterKey struct{}
 
-var activeDNSRouter atomic.Pointer[dnsRouterHolder]
+var (
+	activeDNSRoutersMu sync.RWMutex
+	activeDNSRouters   []*dnsRouterHolder
+)
 
 type dnsRouterHolder struct {
 	router adapter.DNSRouter
@@ -52,14 +55,24 @@ func setActiveDNSRouter(router adapter.DNSRouter) *dnsRouterHolder {
 		return nil
 	}
 	holder := &dnsRouterHolder{router: router}
-	activeDNSRouter.Store(holder)
+	activeDNSRoutersMu.Lock()
+	activeDNSRouters = append(activeDNSRouters, holder)
+	activeDNSRoutersMu.Unlock()
 	return holder
 }
 
 func clearActiveDNSRouter(holder *dnsRouterHolder) {
-	if holder != nil {
-		activeDNSRouter.CompareAndSwap(holder, nil)
+	if holder == nil {
+		return
 	}
+	activeDNSRoutersMu.Lock()
+	for i := len(activeDNSRouters) - 1; i >= 0; i-- {
+		if activeDNSRouters[i] == holder {
+			activeDNSRouters = append(activeDNSRouters[:i], activeDNSRouters[i+1:]...)
+			break
+		}
+	}
+	activeDNSRoutersMu.Unlock()
 }
 
 func withDNSRouter(ctx context.Context, router adapter.DNSRouter) context.Context {
@@ -73,10 +86,13 @@ func dnsRouterFromContext(ctx context.Context) adapter.DNSRouter {
 	if router, ok := ctx.Value(dnsRouterKey{}).(adapter.DNSRouter); ok && router != nil {
 		return router
 	}
-	if holder := activeDNSRouter.Load(); holder != nil {
-		return holder.router
+	activeDNSRoutersMu.RLock()
+	var router adapter.DNSRouter
+	if n := len(activeDNSRouters); n > 0 {
+		router = activeDNSRouters[n-1].router
 	}
-	return nil
+	activeDNSRoutersMu.RUnlock()
+	return router
 }
 
 type singBoxResolver struct{}

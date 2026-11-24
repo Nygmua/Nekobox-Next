@@ -10,6 +10,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -175,6 +178,123 @@ func TestPickOutboundAndProxyURLTest(t *testing.T) {
 	}
 	if latency < 1 {
 		t.Fatalf("expected latency >= 1ms, got %d", latency)
+	}
+}
+
+func TestConcurrentTestBoxesWhileCacheDBLocked(t *testing.T) {
+	mihomobridge.Install(nil)
+
+	// Switch to an isolated temp dir so the simulated :bg box creates cache.db here.
+	tmpDir := t.TempDir()
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+	defer func() { _ = os.Chdir(origWD) }()
+
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer target.Close()
+
+	// Start a simulated :bg box holding cache.db open with bbolt exclusive lock + SOCKS5 server.
+	socksPort := freeTCPPort(t)
+	bgCtx := box.Context(context.Background(), include.InboundRegistry(), include.OutboundRegistry(),
+		include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
+	bgRaw, _ := json.Marshal(map[string]any{
+		"log": map[string]any{"level": "error"},
+		"experimental": map[string]any{
+			"cache_file": map[string]any{
+				"enabled": true,
+				"path":    filepath.Join(tmpDir, "cache.db"),
+			},
+		},
+		"inbounds": []any{map[string]any{
+			"type": "socks", "tag": "socks-in", "listen": "127.0.0.1", "listen_port": socksPort,
+		}},
+		"outbounds": []any{map[string]any{"type": "direct", "tag": "direct"}},
+	})
+	bgOpts, err := SJSON.UnmarshalExtendedContext[option.Options](bgCtx, bgRaw)
+	if err != nil {
+		t.Fatalf("decode bg options: %v", err)
+	}
+	bgBox, err := box.New(box.Options{Context: bgCtx, Options: bgOpts})
+	if err != nil {
+		t.Fatalf("create bg box: %v", err)
+	}
+	if err := bgBox.Start(); err != nil {
+		t.Fatalf("start bg box: %v", err)
+	}
+	defer bgBox.Close()
+
+	// Launch 5 concurrent test boxes in the same directory WITHOUT PlatformLogWriter/CacheFile.
+	// Before the v1.5.2 fix, passing PlatformLogWriter != nil triggered CacheFile on every test
+	// box, causing bbolt flock timeouts/failures against :bg and sibling workers.
+	const workers = 5
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			outbounds := include.OutboundRegistry()
+			mihomobridge.Register(outbounds)
+			ctx := box.Context(context.Background(), include.InboundRegistry(), outbounds,
+				include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
+			raw, _ := json.Marshal(map[string]any{
+				"log": map[string]any{"level": "error"},
+				"outbounds": []any{
+					map[string]any{
+						"type": "mihomo",
+						"tag":  "proxy",
+						"proxy": map[string]any{
+							"name":   "socks-proxy",
+							"type":   "socks5",
+							"server": "127.0.0.1",
+							"port":   socksPort,
+						},
+					},
+					map[string]any{"type": "direct", "tag": "direct"},
+				},
+			})
+			opts, err := SJSON.UnmarshalExtendedContext[option.Options](ctx, raw)
+			if err != nil {
+				errs <- err
+				return
+			}
+			instance, err := box.New(box.Options{Context: ctx, Options: opts, PlatformLogWriter: nil})
+			if err != nil {
+				errs <- err
+				return
+			}
+			if err := instance.Start(); err != nil {
+				_ = instance.Close()
+				errs <- err
+				return
+			}
+			defer instance.Close()
+			out, err := urltest.PickOutbound(instance.Outbound())
+			if err != nil {
+				errs <- err
+				return
+			}
+			latency, err := urltest.Test(out, target.URL, 5000, nil)
+			if err != nil {
+				errs <- err
+				return
+			}
+			if latency < 1 {
+				errs <- os.ErrInvalid
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent test box failed while cache.db was locked: %v", err)
 	}
 }
 
