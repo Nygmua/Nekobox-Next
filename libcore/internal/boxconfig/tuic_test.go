@@ -45,7 +45,7 @@ func TestTUICV5Transports(t *testing.T) {
 	port := socket.LocalAddr().(*net.UDPAddr).Port
 	socket.Close()
 	startBox(t, object{
-		"log": object{"disabled": true},
+		"log": object{"level": "warn"},
 		"inbounds": []object{{
 			"type": "tuic", "listen": "127.0.0.1", "listen_port": port,
 			"congestion_control": "new_reno", "zero_rtt_handshake": true, "heartbeat": "250ms",
@@ -76,7 +76,7 @@ func TestTUICV5Transports(t *testing.T) {
 			} else {
 				outbound["udp_relay_mode"] = mode
 			}
-			instance := startBox(t, object{"log": object{"disabled": true}, "outbounds": []object{outbound}})
+			instance := startBox(t, object{"log": object{"level": "warn"}, "outbounds": []object{outbound}})
 			dialer := instance.Outbound().Default()
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
