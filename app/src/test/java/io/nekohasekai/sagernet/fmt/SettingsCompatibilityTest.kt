@@ -66,7 +66,7 @@ class SettingsCompatibilityTest {
 
     @Test
     fun androidFilterUsesOneListAndNeverExpandsAnEmptyInclusionToAllApps() {
-        val own = "moe.nb4a.debug"
+        val own = "shixiaoheia.nekobox.next"
         val all = VpnAppRouting()
         val include = all.copy(scope = VpnAppScope.INCLUDE, included = setOf("app.one"))
         val bypass = all.copy(scope = VpnAppScope.BYPASS, bypassed = setOf("app.one"))

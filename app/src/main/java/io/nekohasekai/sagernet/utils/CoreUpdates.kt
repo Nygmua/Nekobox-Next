@@ -63,7 +63,7 @@ internal object CoreUpdates {
         Report(rows, apk, releaseInfo)
     }
 
-    private fun latest(repo: String): JSONObject =
+    private suspend fun latest(repo: String): JSONObject =
         JSONObject(AppUpdater.getText("https://api.github.com/repos/$repo/releases/latest"))
 
     internal fun moduleVersions(moduleFile: String): Map<String, String> =

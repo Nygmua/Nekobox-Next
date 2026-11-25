@@ -24,10 +24,10 @@ class DefaultAppRoutingTest {
             "com.example.shared.cn" to 1004,
             "com.example.shared.proxy" to 1004,
             "com.example.unknown" to 1005,
-            "moe.nb4a.debug" to 1006,
+            "shixiaoheia.nekobox.next" to 1006,
         )
-        val direct = setOf("com.tencent.mm", "tv.danmaku.bili", "com.example.shared.cn", "moe.nb4a.debug")
-        val proxy = setOf("com.openai.chatgpt", "com.example.shared.proxy", "moe.nb4a.debug")
+        val direct = setOf("com.tencent.mm", "tv.danmaku.bili", "com.example.shared.cn", "shixiaoheia.nekobox.next")
+        val proxy = setOf("com.openai.chatgpt", "com.example.shared.proxy", "shixiaoheia.nekobox.next")
 
         assertEquals(
             setOf("com.tencent.mm", "tv.danmaku.bili"),

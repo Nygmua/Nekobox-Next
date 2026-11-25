@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jakewharton.processphoenix.ProcessPhoenix
 import io.nekohasekai.sagernet.BuildConfig
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.Executable
@@ -172,7 +173,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
             if (setting) {
                 put("settings", JSONArray().apply {
                     PublicDatabase.kvPairDao.all().forEach {
-                        put(it.toBase64Str())
+                        if (it.key != Key.LAST_AUTO_UPDATE_CHECK) put(it.toBase64Str())
                     }
                 })
             }
@@ -293,7 +294,9 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
         val profiles = if (profile && content.has("profiles")) readTable("profiles", ProxyEntity.CREATOR::createFromParcel) else null
         val groups = profiles?.let { readTable("groups", ProxyGroup.CREATOR::createFromParcel) }
         val rules = if (rule && content.has("rules")) readTable("rules", ParcelizeBridge::createRule) else null
-        val settings = if (setting && content.has("settings")) readTable("settings", KeyValuePair.CREATOR::createFromParcel) else null
+        val settings = if (setting && content.has("settings")) {
+            readTable("settings", KeyValuePair.CREATOR::createFromParcel).filterNot { it.key == Key.LAST_AUTO_UPDATE_CHECK }
+        } else null
         settings?.firstOrNull { it.key == io.nekohasekai.sagernet.Key.VPN_APP_ROUTING }?.let {
             VpnAppRouting.decode(requireNotNull(it.string))
         }

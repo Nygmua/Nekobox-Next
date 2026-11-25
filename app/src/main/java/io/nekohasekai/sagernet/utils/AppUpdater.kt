@@ -13,9 +13,14 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isPreview
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import libcore.Libcore
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,6 +33,8 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class AppReleaseInfo(
     val tagName: String,
@@ -47,13 +54,21 @@ data class AppReleaseInfo(
         get() = apkUrl != null && expectedSha256 != null
 }
 
+internal const val AUTO_UPDATE_INTERVAL_MS = 24L * 60 * 60 * 1000
+
+internal fun shouldAutoCheckUpdate(enabled: Boolean, lastCheck: Long, now: Long): Boolean =
+    enabled && now > 0 && (lastCheck <= 0 || now - lastCheck > AUTO_UPDATE_INTERVAL_MS)
+
+internal fun shouldPromptAutoUpdate(info: AppReleaseInfo, ignoredTag: String): Boolean =
+    info.hasUpdate && !info.isPrerelease && info.tagName.isNotBlank() && info.tagName != ignoredTag
+
 internal object AppUpdater {
 
     const val APP_REPO = "shixiaoheia/Nekobox-Next"
     private const val API_LATEST = "https://api.github.com/repos/$APP_REPO/releases/latest"
     private const val API_RELEASES = "https://api.github.com/repos/$APP_REPO/releases?per_page=10"
     private const val MANIFEST_NAME = "release-manifest.json"
-    private const val UPDATES_DIR = "updates"
+    internal const val UPDATES_DIR = "updates"
 
     private val tagPattern = Regex("[A-Za-z0-9._-]{1,100}")
     private val semverPattern = Regex("v?(\\d+)\\.(\\d+)\\.(\\d+)")
@@ -95,7 +110,7 @@ internal object AppUpdater {
         val assets: List<ManifestAsset>,
     )
 
-    fun checkUpdate(includePrerelease: Boolean): AppReleaseInfo? {
+    suspend fun checkUpdate(includePrerelease: Boolean): AppReleaseInfo? {
         val raw = getText(if (includePrerelease) API_RELEASES else API_LATEST).trim()
         val release = selectReleaseObject(raw, includePrerelease) ?: return null
         val manifest = fetchManifest(release)
@@ -113,7 +128,7 @@ internal object AppUpdater {
         )
     }
 
-    internal fun buildReleaseInfoFromJson(
+    internal suspend fun buildReleaseInfoFromJson(
         release: JSONObject,
         abis: List<String>,
         includePrerelease: Boolean = false,
@@ -145,7 +160,7 @@ internal object AppUpdater {
             null
         } else {
             val obj = JSONObject(trimmed)
-            if (obj.optBoolean("draft")) null else obj
+            obj.takeUnless { it.optBoolean("draft") || (!includePrerelease && it.optBoolean("prerelease")) }
         }
     }
 
@@ -384,7 +399,7 @@ internal object AppUpdater {
         return digest.joinToString("") { "%02x".format(it) }
     }
 
-    private fun fetchManifest(release: JSONObject): ReleaseManifest? {
+    private suspend fun fetchManifest(release: JSONObject): ReleaseManifest? {
         val tag = release.optString("tag_name").takeIf(tagPattern::matches) ?: return null
         val assets = release.optJSONArray("assets") ?: return null
         for (i in 0 until assets.length()) {
@@ -393,7 +408,13 @@ internal object AppUpdater {
             if (asset.optString("state") != "uploaded") continue
             val url = validateRepoAssetUrl(asset.optString("browser_download_url"), tag, MANIFEST_NAME)
                 ?: continue
-            return runCatching { parseManifest(getText(url)) }.getOrNull()
+            return try {
+                parseManifest(getText(url))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                null
+            }
         }
         return null
     }
@@ -584,7 +605,7 @@ internal object AppUpdater {
         }
     }
 
-    internal fun getText(url: String, accept: String = "application/vnd.github+json"): String {
+    internal suspend fun getText(url: String, accept: String = "application/vnd.github+json"): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Nekobox-Next")
@@ -593,19 +614,38 @@ internal object AppUpdater {
         val clients = buildClientOrder(metadataClient)
         var lastError: IOException? = null
         for (httpClient in clients) {
+            currentCoroutineContext().ensureActive()
             try {
-                return httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val body = requireNotNull(response.body)
-                    val source = body.source()
-                    if (source.request(1_048_577)) throw IOException("GitHub response exceeds size limit")
-                    source.readUtf8()
-                }
+                return httpClient.newCall(request).readUpdateText()
             } catch (e: IOException) {
                 lastError = e
             }
         }
         throw lastError ?: IOException("Request failed")
+    }
+
+    private suspend fun Call.readUpdateText(): String = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val text = try {
+                    response.use {
+                        if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                        val source = it.body?.source() ?: throw IOException("Empty response body")
+                        if (source.request(1_048_577)) throw IOException("GitHub response exceeds size limit")
+                        source.readUtf8()
+                    }
+                } catch (e: Exception) {
+                    continuation.resumeWithException(e)
+                    return
+                }
+                continuation.resume(text)
+            }
+        })
     }
 
     private fun buildClientOrder(baseClient: OkHttpClient): List<OkHttpClient> {

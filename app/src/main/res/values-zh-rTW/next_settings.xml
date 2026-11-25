@@ -150,4 +150,7 @@
     <string name="power_builtin_domain_cache_summary">高頻重複網域 O(1) 命中分流結果，規則熱更新後自動隨新策略失效。</string>
     <string name="power_builtin_ipc_title">通知文案去重與增量推送</string>
     <string name="power_builtin_ipc_summary">顯示文字未變更時略過系統通知重繪，主畫面僅推送流量有變動的節點。</string>
+    <string name="auto_check_updates_title">自動檢查更新</string>
+    <string name="auto_check_updates_summary">開啟應用程式時檢查正式版更新，每 24 小時最多檢查一次。</string>
+    <string name="update_ignore_version">略過此版本</string>
 </resources>

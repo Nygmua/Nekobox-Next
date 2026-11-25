@@ -150,4 +150,7 @@
     <string name="power_builtin_domain_cache_summary">高频重复域名 O(1) 命中分流结果，规则热更新后自动随新策略失效。</string>
     <string name="power_builtin_ipc_title">通知栏文案去重与增量推送</string>
     <string name="power_builtin_ipc_summary">显示文案无变化时跳过系统通知重绘，主界面仅推送流量发生变化的节点。</string>
+    <string name="auto_check_updates_title">自动检查更新</string>
+    <string name="auto_check_updates_summary">打开应用时检查正式版更新，每 24 小时最多检查一次。</string>
+    <string name="update_ignore_version">忽略此版本</string>
 </resources>

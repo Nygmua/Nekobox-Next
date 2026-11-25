@@ -21,6 +21,7 @@ import io.nekohasekai.sagernet.ktx.string
 import io.nekohasekai.sagernet.ktx.stringToInt
 import io.nekohasekai.sagernet.ktx.stringToIntIfExists
 import io.nekohasekai.sagernet.utils.DefaultAppRouting
+import io.nekohasekai.sagernet.utils.shouldAutoCheckUpdate
 import moe.matsuri.nb4a.TempDatabase
 
 object DataStore : OnPreferenceDataStoreChangeListener {
@@ -163,6 +164,19 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var ipv6Mode by configurationStore.stringToInt(Key.IPV6_MODE) { IPv6Mode.ENABLE }
     var appLanguage by configurationStore.string(Key.APP_LANGUAGE) { "" }
+    var autoCheckUpdates by configurationStore.boolean(Key.AUTO_CHECK_UPDATES) { true }
+    var lastAutoUpdateCheck by configurationStore.long(Key.LAST_AUTO_UPDATE_CHECK) { 0L }
+    var ignoredUpdateTag by configurationStore.string(Key.IGNORED_UPDATE_TAG) { "" }
+
+    @Synchronized
+    internal fun claimAutoUpdateCheck(now: Long): Boolean {
+        val enabled = autoCheckUpdates
+        val last = lastAutoUpdateCheck
+        val due = shouldAutoCheckUpdate(enabled, last, now)
+        // Count failed attempts too. If the device clock moved back, restart the cooldown.
+        if (due || (enabled && now > 0 && last > now)) lastAutoUpdateCheck = now
+        return due
+    }
 
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
     var metaAutoRouting: Boolean

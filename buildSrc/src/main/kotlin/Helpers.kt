@@ -95,7 +95,7 @@ fun Project.setupCommon() {
                     }
                 }
                 getByName("debug") {
-                    applicationIdSuffix = "debug"
+                    applicationIdSuffix = ".debug"
                     debuggable(true)
                     jniDebuggable(true)
                 }
@@ -185,8 +185,6 @@ fun Project.setupApp() {
         buildTypes.create("distribution") {
             initWith(buildTypes.getByName("release"))
             matchingFallbacks += listOf("release")
-            // The existing public r4 APKs use this application ID suffix.
-            applicationIdSuffix = "debug"
             signingConfig = githubSigning
         }
 

@@ -17,8 +17,8 @@ class AppUpdaterTest {
             {
               "version_name": "1.5.2",
               "version_code": 280,
-              "package": "moe.nb4a.debug",
-              "signer_sha256": "1ceb5edeb82dd3e7517bf2b1da696f96110f23e66ade410200c76b5389ef82c2",
+              "package": "shixiaoheia.nekobox.next",
+              "signer_sha256": "ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def",
               "apks": {
                 "arm64-v8a": {
                   "name": "NekoBox-1.5.2-arm64-v8a.apk",
@@ -32,6 +32,7 @@ class AppUpdaterTest {
         assertNotNull(manifest)
         assertEquals(280L, manifest!!.versionCode)
         assertEquals("1.5.2", manifest.versionName)
+        assertEquals("shixiaoheia.nekobox.next", manifest.packageName)
 
         val releaseJson = JSONObject(
             """
@@ -146,6 +147,30 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun autoCheckRequiresEnabledSettingAndMoreThanOneDaySinceTheLastAttempt() {
+        val last = 1_000_000_000L
+        assertTrue(shouldAutoCheckUpdate(true, 0L, last))
+        assertFalse(shouldAutoCheckUpdate(false, 0L, last))
+        assertFalse(shouldAutoCheckUpdate(true, last, last - 1))
+        assertFalse(shouldAutoCheckUpdate(true, last, last + AUTO_UPDATE_INTERVAL_MS - 1))
+        assertFalse(shouldAutoCheckUpdate(true, last, last + AUTO_UPDATE_INTERVAL_MS))
+        assertTrue(shouldAutoCheckUpdate(true, last, last + AUTO_UPDATE_INTERVAL_MS + 1))
+        assertFalse(shouldAutoCheckUpdate(false, last, last + AUTO_UPDATE_INTERVAL_MS + 1))
+    }
+
+    @Test
+    fun automaticPromptSkipsOnlyTheIgnoredStableUpdate() {
+        val release = JSONObject().put("tag_name", "v1.6.1")
+            .put("html_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/tag/v1.6.1")
+        val info = AppUpdater.parseRelease(release, null, emptyList(), "1.6.0", "", 300L, false, false)!!
+        assertTrue(shouldPromptAutoUpdate(info, ""))
+        assertFalse(shouldPromptAutoUpdate(info, "v1.6.1"))
+        assertTrue(shouldPromptAutoUpdate(info.copy(tagName = "v1.6.2"), "v1.6.1"))
+        assertFalse(shouldPromptAutoUpdate(info.copy(hasUpdate = false), ""))
+        assertFalse(shouldPromptAutoUpdate(info.copy(isPrerelease = true), ""))
+    }
+
+    @Test
     fun selectReleaseSkipsDraftsAndPrereleasesOnStableChannel() {
         val arr = """
             [
@@ -156,5 +181,6 @@ class AppUpdaterTest {
         """.trimIndent()
         assertEquals("v1.5.2", AppUpdater.selectReleaseObject(arr, includePrerelease = false)?.getString("tag_name"))
         assertEquals("v1.5.3-beta1", AppUpdater.selectReleaseObject(arr, includePrerelease = true)?.getString("tag_name"))
+        assertNull(AppUpdater.selectReleaseObject("""{"tag_name":"pre-1.6.1","prerelease":true}""", false))
     }
 }

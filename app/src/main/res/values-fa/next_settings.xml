@@ -150,4 +150,7 @@
     <string name="power_builtin_domain_cache_summary">نتیجه مسیریابی دامنه‌های تکراری را با سرعت O(1) برمی‌گرداند و با به‌روزرسانی قوانین به‌طور خودکار تازه می‌شود.</string>
     <string name="power_builtin_ipc_title">به‌روزرسانی هوشمند اعلان و رابط کاربری</string>
     <string name="power_builtin_ipc_summary">در صورت تغییر نکردن متن اعلان از بازترسیم بی‌مورد جلوگیری می‌کند و فقط شمارنده‌های تغییریافته را به صفحه اصلی می‌فرستد.</string>
+    <string name="auto_check_updates_title">بررسی خودکار به‌روزرسانی‌ها</string>
+    <string name="auto_check_updates_summary">هنگام باز کردن برنامه، حداکثر یک‌بار در هر ۲۴ ساعت وجود نسخهٔ پایدار جدید بررسی می‌شود.</string>
+    <string name="update_ignore_version">نادیده گرفتن این نسخه</string>
 </resources>

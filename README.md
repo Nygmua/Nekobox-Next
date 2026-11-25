@@ -12,9 +12,16 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
 
+> [!IMPORTANT]
+> **📣 重要通知（`v1.6.0` 起启用独立正式包名与专属正式签名证书）**
+> - 自 **`v1.6.0`** 起，Nekobox-Next 正式启用独立专属包名 **`shixiaoheia.nekobox.next`** 与全新正式发布签名证书（SHA-256：`ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`），彻底告别历史测试包名 `moe.nb4a.debug` 与默认调试证书，与原版 NekoBox 正式版/测试版 **100% 共存零冲突**。
+> - **对老版本的影响**：`v1.5.5` 及更早版本（包名 `moe.nb4a.debug`）**无法直接覆盖安装**（老版本在应用内点击「下载并安装」会安全拦截并提示包名不一致），但新旧两版可在手机上**同时共存**，绝不会删除或损坏你的旧配置。
+> - **老用户 3 步无痛迁移**：① 在旧版 **「工具 → 备份」** 导出备份文件 → ② 前往 [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 手动下载安装 **`v1.6.0`** → ③ 打开新版导入备份，确认节点与设置正常后再卸载旧版。
+> - **后续版本恢复一键覆盖更新**：装好 `v1.6.0` 后，从 `v1.6.0` 起的所有后续正式版本均恢复**应用内一键下载、SHA-256 校验与原地覆盖安装**，并支持启动静默检查更新提醒！
+
 **Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 旧版配置迁移**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
 
-> **`v1.5.5` 更新**上线**全链路无感省电架构**与侧边栏独立 **🔋「省电开关」** 一级页面（零功能阉割、不限制 CPU 核数保 1000M/2000M 满速，理论可降 **50%–75% 息屏待机唤醒耗电** 与 **25%–40% 亮屏代理 CPU 耗电**），并完成 **🌍 5 国语言全量地道适配（简体中文 / 繁體中文 / English / Русский / فارسی）**，默认自动跟随系统语言且支持应用内自由切换。
+> **`v1.6.0` 更新**：正式切换独立专属包名 **`shixiaoheia.nekobox.next`** 与全新正式发布签名证书（与原版正式版/测试版 100% 共存、修复桌面长按快捷方式），并新增**轻量启动自动静默检查更新**（每 24 小时前台静默检查一次、零后台轮询耗电、支持「忽略此版本」与设置开关）。
 
 ## 📦 下载与安装
 
@@ -23,13 +30,24 @@
   - `arm64-v8a`：绝大多数现代安卓手机（⭐ **推荐**）
   - `armeabi-v7a`：较老的 32 位 ARM 设备
   - `x86_64` / `x86`：安卓模拟器、WSA 或 x86 平板
-- ⬆️ **无痛覆盖 & 应用内一键更新**：正式发布包保持统一包名（`moe.nb4a.debug`）与固定签名证书（且关闭调试标记），可直接覆盖升级 `v1.4.x` 及后续版本，保留原有节点与设置；**从 `v1.5.2` 起支持应用内直接下载、自动匹配架构、SHA-256 完整性校验并一键调起系统安装器完成覆盖更新**，无需再跳转外部浏览器手动寻找安装包。
+- ⬆️ **独立包名 & 应用内一键更新**：自 **`v1.6.0`** 起正式发布包统一使用独立包名 **`shixiaoheia.nekobox.next`** 与固定专属正式签名证书（关闭调试标记），可与原版 NekoBox 正式版及测试版完全共存；**从 `v1.6.0` 起的后续所有版本均可直接在应用内自动检查、匹配架构、下载、SHA-256 校验并一键原地覆盖升级**（`v1.5.5` 及更早老用户请按顶部「重要通知」先导出备份再安装 `v1.6.0`）。
 
 ---
 
 ## 📝 最近版本更新（Changelog）
 
-### 🚀 `v1.5.5`（最新正式版）
+### 🚀 `v1.6.0`（最新正式版）
+
+- 🏷️ **独立正式包名与专属正式发布签名证书（一次性彻底规范化）**：
+  - 正式发布包名切换为 **`shixiaoheia.nekobox.next`**（彻底移除历史 `.debug` 后缀，关闭调试标记），本地调试版使用 `shixiaoheia.nekobox.next.debug`，与原版正式版及测试版均 100% 共存零冲突；
+  - 启用全新 27 年有效期 RSA-4096 专属正式发布签名证书（`CN=Nekobox-Next, OU=Release, O=shixiaoheia, C=CN`，指纹 `ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`），正式告别默认 `debug.keystore`；
+  - 修复正式版与调试版全部 4 项桌面长按快捷方式（`shortcuts.xml`）的 `targetPackage` 指向；更新 `verify_github_apks.py` 校验逻辑，严格核验 4 架构 ABI、新正式包名与新正式签名。
+- 🔔 **新增启动时轻量静默自动检查更新（零后台耗电）**：
+  - 在 **「设置 → 通用设置」** 新增默认开启的 **「自动检查更新」** 开关（完整适配 Liquid Glass 3.0 液态玻璃、1:1 怀旧双界面及 5 国语言）；
+  - 仅在主界面进入前台约 2 秒后异步检查稳定版更新，两次请求严格间隔 **24 小时以上**（失败亦计入冷却且全程静默不打扰）；离开前台立即取消在途请求，**绝不新增任何后台轮询、定时闹钟或常驻服务**；
+  - 发现新版本时直接复用内置更新控制器（实时进度条 + SHA-256 校验 + 权限引导 + 一键安装），并在自动弹窗提供 **「忽略此版本」**（不影响手动检查更新）；开关与忽略版本随设置备份，检查冷却时间戳仅保存在本机。
+
+### 🚀 `v1.5.5`
 
 - 🔋 **全链路无感省电调度架构 & 侧边栏新增「省电开关」（不限核、保千兆/两千兆满速）**：
   - 在左侧抽屉菜单 **「路由」下方、「设置」上方** 新增 **「省电开关」** 独立一级页面（完整适配 Liquid Glass 3.0 液态玻璃与 1:1 怀旧双界面），顶部展示总开关与实时状态胶囊，下方清晰分区管理 **4 项可控开关（默认全开）** 与 **4 项底层无感引擎优化**；
@@ -170,7 +188,7 @@
 
 ### GitHub 发布构建
 
-GitHub 发布变体使用历史安装包名 `moe.nb4a.debug`、固定证书和关闭调试的构建类型（支持从旧版直接覆盖升级）。版本号来自 `nb4a.properties`。构建时通过 `NEKOBOX_SIGNING_STORE`、`NEKOBOX_SIGNING_STORE_PASSWORD`、`NEKOBOX_SIGNING_KEY_ALIAS`、`NEKOBOX_SIGNING_KEY_PASSWORD` 指定签名文件与凭据，再运行 `:app:assembleOssDistribution`。GitHub Actions 读取 `APK_SIGNING_STORE_BASE64` 和对应的三个签名凭据 secrets。
+GitHub 发布变体使用独立正式包名 `shixiaoheia.nekobox.next`、固定专属正式发布证书和关闭调试的构建类型（`v1.6.0` 及后续版本支持直接原地覆盖升级）。版本号来自 `nb4a.properties`。构建时通过 `NEKOBOX_SIGNING_STORE`、`NEKOBOX_SIGNING_STORE_PASSWORD`、`NEKOBOX_SIGNING_KEY_ALIAS`、`NEKOBOX_SIGNING_KEY_PASSWORD` 指定签名文件与凭据，再运行 `:app:assembleOssDistribution`。GitHub Actions 读取 `APK_SIGNING_STORE_BASE64` 和对应的三个签名凭据 secrets。
 
 发布脚本 `buildScript/verify_github_apks.py` 自动核验四个 ABI、签名、包名、非调试标记与递增的 `versionCode`，并生成包含 APK SHA-256 的 `release-manifest.json`。
 

@@ -174,4 +174,7 @@
     <string name="power_builtin_domain_cache_summary">Serves repeated domain lookups in O(1) and refreshes automatically whenever Meta rule sets update.</string>
     <string name="power_builtin_ipc_title">Smart notification &amp; UI delta updates</string>
     <string name="power_builtin_ipc_summary">Skips redundant notification redraws when displayed text is unchanged and pushes only modified traffic counters.</string>
+    <string name="auto_check_updates_title">Automatically check for updates</string>
+    <string name="auto_check_updates_summary">Check for a stable release when the app opens, at most once every 24 hours.</string>
+    <string name="update_ignore_version">Ignore this version</string>
 </resources>

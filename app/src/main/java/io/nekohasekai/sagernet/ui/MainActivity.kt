@@ -14,6 +14,8 @@ import androidx.activity.addCallback
 import androidx.annotation.IdRes
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceDataStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.navigation.NavigationView
@@ -58,6 +60,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import android.view.ViewGroup
+import io.nekohasekai.sagernet.utils.AppUpdater
+import io.nekohasekai.sagernet.utils.shouldPromptAutoUpdate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
@@ -67,9 +77,14 @@ class MainActivity : ThemedActivity(),
 
     lateinit var binding: LayoutMainBinding
     lateinit var navigation: NavigationView
+    internal lateinit var updateController: AppUpdateController
+        private set
+    private var startupUpdateJob: Job? = null
+    private var startupUpdateChecked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateController = AppUpdateController(this)
 
         val classic = LiquidGlass.isClassic()
         binding = if (classic) {
@@ -487,12 +502,50 @@ class MainActivity : ThemedActivity(),
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         when (key) {
             Key.SERVICE_MODE -> onBinderDied()
+            Key.AUTO_CHECK_UPDATES -> if (!DataStore.autoCheckUpdates) {
+                lifecycleScope.launch { startupUpdateJob?.cancel() }
+            }
         }
     }
 
     override fun onStart() {
+        startupUpdateChecked = false
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         super.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (startupUpdateChecked) return
+        startupUpdateJob = lifecycleScope.launch {
+            delay(2_000)
+            if (!canShowStartupUpdate()) return@launch
+            startupUpdateChecked = true
+            try {
+                val info = withContext(Dispatchers.IO) {
+                    if (!DataStore.claimAutoUpdateCheck(System.currentTimeMillis())) return@withContext null
+                    AppUpdater.checkUpdate(includePrerelease = false)
+                } ?: return@launch
+                if (canShowStartupUpdate() && DataStore.autoCheckUpdates &&
+                    shouldPromptAutoUpdate(info, DataStore.ignoredUpdateTag)
+                ) {
+                    updateController.presentUpdate(info) { DataStore.ignoredUpdateTag = info.tagName }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Automatic checks are best effort; manual checks provide error feedback.
+            }
+        }
+    }
+
+    private fun canShowStartupUpdate() = !isFinishing && !isDestroyed &&
+        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+
+    override fun onPause() {
+        startupUpdateJob?.cancel()
+        startupUpdateJob = null
+        super.onPause()
     }
 
     override fun onStop() {
@@ -501,6 +554,7 @@ class MainActivity : ThemedActivity(),
     }
 
     override fun onDestroy() {
+        updateController.dismissDialogs()
         super.onDestroy()
         GroupManager.userInterface = null
         DataStore.configurationStore.unregisterChangeListener(this)

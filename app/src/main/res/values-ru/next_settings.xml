@@ -150,4 +150,7 @@
     <string name="power_builtin_domain_cache_summary">Повторные запросы к доменам обрабатываются за O(1); кэш автоматически обновляется при смене правил.</string>
     <string name="power_builtin_ipc_title">Умное обновление уведомлений и интерфейса</string>
     <string name="power_builtin_ipc_summary">Пропускает перерисовку уведомления при неизменном тексте и отправляет в интерфейс только изменившиеся счётчики трафика.</string>
+    <string name="auto_check_updates_title">Автоматически проверять обновления</string>
+    <string name="auto_check_updates_summary">Проверять наличие стабильной версии при открытии приложения, не чаще одного раза в 24 часа.</string>
+    <string name="update_ignore_version">Пропустить эту версию</string>
 </resources>

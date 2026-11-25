@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.ui
 
 import android.content.Intent
+import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.Formatter
 import android.view.View
@@ -12,7 +13,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
-import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
@@ -31,25 +32,22 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Fragment-scoped in-app APK update presenter supporting both Liquid Glass 3.0
- * and Classic UI dialogs, with live download progress, SHA-256 verification,
- * and automatic installer resume after granting unknown-sources permission.
+ * Shared by startup and manual checks so they use the same download and installer.
  */
-class AppUpdateController(private val fragment: Fragment) {
+class AppUpdateController(private val activity: FragmentActivity) {
+    private val liveActivity get() = activity.takeUnless { it.isFinishing || it.isDestroyed }
+    private var activeDialog: AlertDialog? = null
 
     private var pendingApkFile: File? = null
     private var downloadJob: Job? = null
 
     private val requestUnknownSources: ActivityResultLauncher<Intent> =
-        fragment.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            val context = fragment.context ?: return@registerForActivityResult
+        activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val context = liveActivity ?: return@registerForActivityResult
             val apk = pendingApkFile ?: return@registerForActivityResult
-            if (!apk.exists()) {
-                pendingApkFile = null
-                return@registerForActivityResult
-            }
+            pendingApkFile = null
+            if (!apk.isFile) return@registerForActivityResult
             if (AppUpdater.canRequestPackageInstalls(context)) {
-                pendingApkFile = null
                 launchInstaller(apk)
             } else {
                 Toast.makeText(
@@ -60,8 +58,20 @@ class AppUpdateController(private val fragment: Fragment) {
             }
         }
 
-    fun presentUpdate(info: AppReleaseInfo, anchor: View? = null) {
-        val context = fragment.context ?: return
+    init {
+        val stateKey = "app-update-install"
+        val name = activity.savedStateRegistry.consumeRestoredStateForKey(stateKey)?.getString("apk")
+        if (name != null && AppUpdater.sanitizeFileName(name) == name) {
+            pendingApkFile = File(File(activity.cacheDir, AppUpdater.UPDATES_DIR), name).takeIf { it.isFile }
+        }
+        activity.savedStateRegistry.registerSavedStateProvider(stateKey) {
+            Bundle().apply { putString("apk", pendingApkFile?.name) }
+        }
+    }
+
+    fun presentUpdate(info: AppReleaseInfo, anchor: View? = null, onIgnore: (() -> Unit)? = null) {
+        val context = liveActivity ?: return
+        if (activeDialog?.isShowing == true || downloadJob != null) return
         val sizeText = if (info.apkSize > 0L) {
             Formatter.formatFileSize(context, info.apkSize)
         } else {
@@ -101,25 +111,27 @@ class AppUpdateController(private val fragment: Fragment) {
             builder.setPositiveButton(R.string.update_download_and_install) { _, _ ->
                 startInAppDownload(info, anchor)
             }
-            builder.setNeutralButton(R.string.update_open_in_browser) { _, _ ->
-                openInBrowser(info.htmlUrl)
-            }
         } else {
             builder.setPositiveButton(R.string.update_open_in_browser) { _, _ ->
                 openInBrowser(info.htmlUrl)
             }
         }
-        builder.showLiquid(anchor)
+        if (onIgnore != null) {
+            builder.setNeutralButton(R.string.update_ignore_version) { _, _ -> onIgnore() }
+        } else if (info.canInstallInApp) {
+            builder.setNeutralButton(R.string.update_open_in_browser) { _, _ -> openInBrowser(info.htmlUrl) }
+        }
+        builder.showUpdateDialog(anchor)
     }
 
     fun startInAppDownload(info: AppReleaseInfo, anchor: View? = null) {
-        val context = fragment.context ?: return
+        val context = liveActivity ?: return
         if (!info.canInstallInApp) {
             openInBrowser(info.htmlUrl)
             return
         }
 
-        downloadJob?.cancel()
+        if (downloadJob != null) return
 
         val hPad = LiquidGlass.dpPx(context, 24f)
         val vPad = LiquidGlass.dpPx(context, 14f)
@@ -165,18 +177,17 @@ class AppUpdateController(private val fragment: Fragment) {
             addView(statusText)
         }
 
-        var progressDialog: AlertDialog? = null
-        progressDialog = MaterialAlertDialogBuilder(context)
+        val progressDialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.update_downloading_title)
             .setView(container)
             .setCancelable(false)
             .setNegativeButton(android.R.string.cancel) { _, _ ->
                 downloadJob?.cancel()
             }
-            .showLiquid(anchor)
+            .showUpdateDialog(anchor)
 
         var lastUiUpdateMs = 0L
-        downloadJob = fragment.viewLifecycleOwner.lifecycleScope.launch {
+        downloadJob = activity.lifecycleScope.launch {
             try {
                 val apkFile = withContext(Dispatchers.IO) {
                     AppUpdater.downloadAndVerifyApk(
@@ -188,8 +199,8 @@ class AppUpdateController(private val fragment: Fragment) {
                                 return@downloadAndVerifyApk
                             }
                             lastUiUpdateMs = now
-                            fragment.activity?.runOnUiThread {
-                                if (!fragment.isAdded) return@runOnUiThread
+                            activity.runOnUiThread {
+                                if (liveActivity == null || !progressDialog.isShowing) return@runOnUiThread
                                 if (total > 0L) {
                                     val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                                     progressBar.isIndeterminate = false
@@ -207,8 +218,8 @@ class AppUpdateController(private val fragment: Fragment) {
                             }
                         },
                         onVerifying = {
-                            fragment.activity?.runOnUiThread {
-                                if (!fragment.isAdded) return@runOnUiThread
+                            activity.runOnUiThread {
+                                if (liveActivity == null || !progressDialog.isShowing) return@runOnUiThread
                                 progressBar.isIndeterminate = true
                                 statusText.text = context.getString(R.string.update_verifying_package)
                             }
@@ -216,15 +227,15 @@ class AppUpdateController(private val fragment: Fragment) {
                     )
                 }
 
-                runCatching { progressDialog?.dismiss() }
-                if (!fragment.isAdded) return@launch
+                runCatching { progressDialog.dismiss() }
+                if (liveActivity == null) return@launch
                 installOrRequestPermission(apkFile, anchor)
             } catch (_: CancellationException) {
-                runCatching { progressDialog?.dismiss() }
+                runCatching { progressDialog.dismiss() }
             } catch (e: Exception) {
                 Logs.w(e)
-                runCatching { progressDialog?.dismiss() }
-                val ctx = fragment.context ?: return@launch
+                runCatching { progressDialog.dismiss() }
+                val ctx = liveActivity ?: return@launch
                 MaterialAlertDialogBuilder(ctx)
                     .setTitle(R.string.update_download_failed_title)
                     .setMessage(e.readableMessage)
@@ -235,7 +246,7 @@ class AppUpdateController(private val fragment: Fragment) {
                         openInBrowser(info.htmlUrl)
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .showLiquid(anchor)
+                    .showUpdateDialog(anchor)
             } finally {
                 downloadJob = null
             }
@@ -243,19 +254,20 @@ class AppUpdateController(private val fragment: Fragment) {
     }
 
     private fun installOrRequestPermission(apkFile: File, anchor: View?) {
-        val context = fragment.context ?: return
+        val context = liveActivity ?: return
         if (AppUpdater.canRequestPackageInstalls(context)) {
             launchInstaller(apkFile)
             return
         }
-        pendingApkFile = apkFile
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.update_install_permission_title)
             .setMessage(R.string.update_install_permission_message)
             .setPositiveButton(R.string.update_go_to_settings) { _, _ ->
+                pendingApkFile = apkFile
                 runCatching {
                     requestUnknownSources.launch(AppUpdater.buildUnknownSourcesIntent(context))
                 }.onFailure {
+                    pendingApkFile = null
                     Logs.w(it)
                     Toast.makeText(
                         context,
@@ -267,11 +279,11 @@ class AppUpdateController(private val fragment: Fragment) {
             .setNegativeButton(android.R.string.cancel) { _, _ ->
                 pendingApkFile = null
             }
-            .showLiquid(anchor)
+            .showUpdateDialog(anchor)
     }
 
     private fun launchInstaller(apkFile: File) {
-        val context = fragment.context ?: return
+        val context = liveActivity ?: return
         runCatching {
             val intent = AppUpdater.buildInstallIntent(context, apkFile)
             context.startActivity(intent)
@@ -285,8 +297,21 @@ class AppUpdateController(private val fragment: Fragment) {
         }
     }
 
+    private fun MaterialAlertDialogBuilder.showUpdateDialog(anchor: View?): AlertDialog {
+        activeDialog?.dismiss()
+        return showLiquid(anchor).also { dialog ->
+            activeDialog = dialog
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        }
+    }
+
+    fun dismissDialogs() {
+        activeDialog?.dismiss()
+        activeDialog = null
+    }
+
     private fun openInBrowser(url: String) {
-        val context = fragment.context ?: return
+        val context = liveActivity ?: return
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }.onFailure {

@@ -12,9 +12,16 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
 
+> [!IMPORTANT]
+> **📣 Important Notice — Independent Package ID & Dedicated Release Signing Key Starting in `v1.6.0`**
+> - Starting with **`v1.6.0`**, Nekobox-Next adopts its own independent release package ID (**`shixiaoheia.nekobox.next`**) and a dedicated official release signing certificate (SHA-256: `ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`), retiring the legacy `moe.nb4a.debug` ID and debug keystore for **100% side-by-side coexistence** with both upstream release and debug builds.
+> - **Impact on Existing Users (`v1.5.5` and earlier)**: Because the package ID and signing key have changed, older `moe.nb4a.debug` builds **cannot upgrade in place** (tapping "Download & Install" inside an older version will safely reject the package mismatch). Both apps can be installed side by side, so none of your profiles or settings will be lost.
+> - **3-Step Migration for Existing Users**: ① Export a backup in your old version (**Tools → Backup**) → ② Download and install **`v1.6.0`** manually from [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) → ③ Import the backup into `v1.6.0`, verify everything works, and uninstall the old app.
+> - **Seamless Updates Going Forward**: Once on `v1.6.0`, all future releases (`v1.6.1+`) support **1-tap in-app download, SHA-256 verification, and direct in-place upgrades**, plus automatic silent update checks on launch!
+
 **Nekobox-Next** is a **tri-core Android proxy client** (Android 7.0+ / API 24–35) deeply evolved from [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid). While staying lightweight and fast, it integrates the latest stable **sing-box + Xray-core + Mihomo (Clash.Meta)** engines with the **MetaCubeXD** dashboard, offering **🔄 legacy sing-box config migration**, **🌐 IPv6 enabled by default (toggleable)**, **🧭 Meta smart routing + 3-state Per-App Proxy**, and instant switching between **✨ Liquid Glass 3.0** and a **🎨 1:1 Classic UI**.
 
-> **`v1.5.5` Highlights**: Introduces a **zero-compromise battery & scheduling architecture** with a new top-level **🔋 Power Saver** drawer page (keeps all CPU cores uncapped for 1G/2G+ speeds while cutting theoretical **standby wakeups/power by 50%–75%** and **active proxy CPU draw by 25%–40%**), plus **🌍 full idiomatic 5-language localization** (Simplified Chinese, Traditional Chinese, English, Russian, Persian RTL) defaulting to **Follow System** with an in-app language switcher.
+> **`v1.6.0` Highlights**: Migrates to the dedicated release package ID **`shixiaoheia.nekobox.next`** with a new official release signing key (100% side-by-side coexistence with upstream + fixed launcher shortcuts), and adds **lightweight silent startup update checks** (foreground-only, 24-hour cooldown, zero background polling, "Ignore this version", and toggleable in Settings).
 
 ## 📦 Download & Installation
 
@@ -23,13 +30,24 @@
   - `arm64-v8a`: Almost all modern Android phones (⭐ **Recommended**)
   - `armeabi-v7a`: Older 32-bit ARM devices
   - `x86_64` / `x86`: Android emulators, WSA, or x86 tablets
-- ⬆️ **In-Place Upgrades & Built-In Updater**: Official builds keep a consistent package ID (`moe.nb4a.debug`) and fixed signing certificate (non-debuggable), allowing direct in-place upgrades from `v1.4.x`+ while preserving all profiles and settings. **Starting from `v1.5.2`, Nekobox-Next supports in-app ABI matching, download progress, mandatory SHA-256 verification, and 1-tap system installation.**
+- ⬆️ **Independent Package ID & Built-In Updater**: Starting with **`v1.6.0`**, official builds use the independent package ID **`shixiaoheia.nekobox.next`** and a dedicated release signing certificate (non-debuggable), coexisting cleanly with upstream NekoBox builds. **All releases from `v1.6.0` onward support automatic silent checks, in-app ABI matching, download progress, mandatory SHA-256 verification, and 1-tap in-place upgrades** (users upgrading from `v1.5.5` or earlier should follow the 3-step backup migration notice at the top).
 
 ---
 
 ## 📝 Changelog
 
-### 🚀 `v1.5.5` (Latest Stable)
+### 🚀 `v1.6.0` (Latest Stable)
+
+- 🏷️ **Independent Release Package ID & Dedicated Release Signing Certificate**:
+  - Switched the official distribution package ID to **`shixiaoheia.nekobox.next`** (non-debuggable, no `.debug` suffix), while debug builds use `shixiaoheia.nekobox.next.debug`, enabling zero-conflict coexistence with both upstream release and debug APKs.
+  - Issued a dedicated 27-year RSA-4096 release signing certificate (`CN=Nekobox-Next, OU=Release, O=shixiaoheia, C=CN`, SHA-256 `ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`), retiring the legacy `debug.keystore`.
+  - Fixed all 4 launcher shortcuts (`shortcuts.xml`) for both release and debug builds and updated `verify_github_apks.py` for strict 4-ABI release identity validation.
+- 🔔 **Lightweight Silent Startup Update Checks (Zero Background Battery Drain)**:
+  - Added an **Automatically check for updates** toggle under **Settings → General** (enabled by default; styled for both Liquid Glass 3.0 & Classic UI across all 5 languages).
+  - Runs asynchronously ~2 seconds after the main screen enters the foreground at most once every **24 hours** (failed attempts also respect the cooldown silently); cancels in-flight HTTP requests immediately on leaving the foreground with **no background services, alarms, or periodic polling**.
+  - Reuses the built-in update controller (live progress, SHA-256 verification, unknown-sources resume, 1-tap installer) and adds an **Ignore this version** option on automatic prompts while keeping manual checks unaffected.
+
+### 🚀 `v1.5.5`
 
 - 🔋 **Zero-Compromise Power-Saving Engine & New "Power Saver" Drawer Page (Uncapped Multi-Gigabit Speed)**:
   - Added a dedicated **Power Saver** page in the navigation drawer right between **Route** and **Settings** (styled for both Liquid Glass 3.0 & Classic UI), featuring a master toggle, live efficiency status pill, **4 default-on controllable switches**, and an overview of the **4 always-on built-in engine optimizations**.

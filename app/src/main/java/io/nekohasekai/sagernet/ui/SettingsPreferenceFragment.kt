@@ -39,7 +39,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
     private lateinit var connectionTestConcurrentMenu: SimpleMenuPreference
     private lateinit var appLanguageMenu: SimpleMenuPreference
 
-    private val updateController = AppUpdateController(this)
+    private val updateController get() = (requireActivity() as MainActivity).updateController
 
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -354,6 +354,7 @@ class SettingsPreferenceFragment : LiquidPreferenceFragment() {
 
     override fun onResume() {
         super.onResume()
+        findPreference<SwitchPreference>(Key.AUTO_CHECK_UPDATES)?.isChecked = DataStore.autoCheckUpdates
 
         if (::globalCustomConfig.isInitialized) {
             globalCustomConfig.notifyChanged()

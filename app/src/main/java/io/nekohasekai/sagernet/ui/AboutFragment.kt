@@ -60,7 +60,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
     }
 
     private var bindingRef: LayoutAboutBinding? = null
-    private val updateController = AppUpdateController(this)
+    private val updateController get() = (requireActivity() as MainActivity).updateController
     @Volatile
     private var checkingUpdate = false
 
