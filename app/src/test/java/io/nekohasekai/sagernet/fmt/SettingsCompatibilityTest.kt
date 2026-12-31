@@ -199,7 +199,7 @@ class SettingsCompatibilityTest {
     @Test
     fun releaseDownloadMatchesTheRequestedAbiAndRepository() {
         val asset = "NekoBox-1.4.7-arm64-v8a.apk"
-        val url = "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.4.7/$asset"
+        val url = "https://github.com/Nygmua/Nekobox-Next/releases/download/v1.4.7/$asset"
         val json = JSONObject(
             """{"tag_name":"v1.4.7","assets":[{"name":"$asset","browser_download_url":"$url","size":500,"state":"uploaded"}]}"""
         )

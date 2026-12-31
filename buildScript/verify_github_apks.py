@@ -10,7 +10,6 @@ import re
 import subprocess
 
 ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64", "x86"}
-LEGACY_SIGNER = "1ceb5edeb82dd3e7517bf2b1da696f96110f23e66ade410200c76b5389ef82c2"
 
 
 def command(tool, *args):
@@ -74,9 +73,6 @@ def main():
     expected_name = metadata["VERSION_NAME"]
     floor = int(metadata["GITHUB_VERSION_FLOOR"])
     previous_identities = {(expected_package, expected_signer)}
-    # Only the first independent release may use the old signed app as its version floor.
-    if (expected_package, expected_name, expected_code) == ("shixiaoheia.nekobox.next", "1.6.0", 300):
-        previous_identities.add(("moe.nb4a.debug", LEGACY_SIGNER))
     for apk in args.previous_apk:
         previous = inspect_apk(apk.resolve(), args.build_tools)
         if (previous["package"], previous["signer_sha256"]) not in previous_identities:

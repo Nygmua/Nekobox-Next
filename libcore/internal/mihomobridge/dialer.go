@@ -109,10 +109,7 @@ func (r *singBoxResolver) lookup(ctx context.Context, host string, strategy SBC.
 		return []netip.Addr{ip}, nil
 	}
 	if router := dnsRouterFromContext(ctx); router != nil {
-		addrs, err := router.Lookup(ctx, host, adapter.DNSQueryOptions{Strategy: strategy})
-		if err == nil && len(addrs) > 0 {
-			return addrs, nil
-		}
+		return router.Lookup(ctx, host, adapter.DNSQueryOptions{Strategy: strategy})
 	}
 	return net.DefaultResolver.LookupNetIP(ctx, netNetwork, host)
 }

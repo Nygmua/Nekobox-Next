@@ -14,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val mihomoShareSchemes = setOf(
-    "trusttunnel", "tt", "sudoku", "shadowquic", "masque", "snell",
+    "tsubasa", "trusttunnel", "tt", "sudoku", "shadowquic", "masque", "snell",
     "amneziawg", "awg", "ssr"
 )
 
@@ -48,6 +48,7 @@ fun parseMihomoShareLink(link: String): ConfigBean? {
     val scheme = link.substringBefore("://", "").lowercase()
     if (scheme !in mihomoShareSchemes) return null
     return when (scheme) {
+        "tsubasa" -> parseTsubasaLink(link)
         "trusttunnel", "tt" -> parseTrustTunnelLink(link)
         "sudoku" -> parseSudokuLink(link)
         "shadowquic" -> parseShadowQuicLink(link)
@@ -64,10 +65,16 @@ fun parseClashMihomoProxy(proxy: Map<String, Any?>, globalFingerprint: String = 
     val hasAwgOption = proxy["amnezia-wg-option"] != null || proxy["amnezia_wg_option"] != null
     val isAwg = (rawType == "wireguard" && hasAwgOption) || rawType == "amneziawg" || rawType == "awg"
     val supported = setOf(
-        "trusttunnel", "sudoku", "shadowquic", "masque", "snell",
+        "tsubasa", "trusttunnel", "sudoku", "shadowquic", "masque", "snell",
         "ssr", "gost-relay", "openvpn", "ssh", "tailscale", "zerotier", "easytier"
     )
     if (!isAwg && rawType !in supported) return null
+    if (rawType == "tsubasa" || rawType == "sudoku") {
+        val credential = if (rawType == "tsubasa") "password" else "key"
+        val port = proxy["port"]?.toString()?.toIntOrNull()
+        if (proxy["server"]?.toString().isNullOrBlank() || port == null || port !in 1..65535 ||
+            proxy[credential]?.toString().isNullOrBlank()) return null
+    }
 
     val proxyType = if (isAwg) "wireguard" else rawType
     val json = mapToJsonObject(proxy)
@@ -84,6 +91,51 @@ fun parseClashMihomoProxy(proxy: Map<String, Any?>, globalFingerprint: String = 
         json.put("client-fingerprint", globalFingerprint)
     }
     return mihomoProfile(json, proxy["name"]?.toString())
+}
+
+private fun parseTsubasaLink(link: String): ConfigBean {
+    val url = ("https://" + link.substringAfter("://")).toHttpUrlOrNull()
+        ?: error("Invalid Tsubasa link")
+    val authority = link.substringAfter("://").substringBefore('?').substringBefore('#').removeSuffix("/")
+    require('/' !in authority && '\\' !in authority) { "Unsupported Tsubasa path" }
+    val hostPort = authority.substringAfterLast('@')
+    val explicitPort = hostPort.substringAfterLast(':', "").toIntOrNull()
+    require(explicitPort == url.port && url.port in 1..65535) {
+        "Tsubasa link requires an explicit port"
+    }
+    val password = url.username + if (':' in authority.substringBeforeLast('@', "")) ":${url.password}" else ""
+    require(password.isNotBlank()) { "Tsubasa password is required" }
+    val allowed = setOf("ip", "transport", "obfs", "look", "sni", "hello", "also")
+    require(url.queryParameterNames.all { it in allowed }) { "Unsupported Tsubasa link option" }
+    require(url.queryParameterNames.all { url.queryParameterValues(it).distinct().size == 1 }) {
+        "Conflicting Tsubasa link options"
+    }
+    val transport = url.queryParameter("transport").orEmpty().lowercase()
+    require(transport in setOf("", "udp", "faketcp-auto", "tcp")) { "Unsupported Tsubasa transport" }
+    var look = url.queryParameter("look").orEmpty().lowercase()
+    if (transport == "tcp" && look == "tls") look = "quic"
+    require(look in setOf("", "quic")) { "Unsupported Tsubasa look" }
+    val obfs = url.queryParameter("obfs").orEmpty().lowercase()
+    require(obfs in setOf("", "none", "tls") && !(obfs == "tls" && look.isNotEmpty())) {
+        "Unsupported or conflicting Tsubasa obfuscation"
+    }
+    val hello = url.queryParameter("hello").orEmpty().lowercase()
+    require(hello.isEmpty() || (hello == "browser" && look == "quic")) { "Invalid Tsubasa hello" }
+    val proxy = JSONObject().put("type", "tsubasa").put("server", url.host)
+        .put("port", url.port).put("password", password).put("udp", true)
+    // The link's ip is a standalone TUN address; Android uses its own VPN interface.
+    if (obfs == "tls") proxy.put("obfs", true)
+    if (look.isNotEmpty()) {
+        proxy.put("look", look)
+        url.queryParameter("sni")?.takeIf(String::isNotBlank)?.let { proxy.put("look-name", it) }
+        if (hello.isNotEmpty()) proxy.put("hello", hello)
+    }
+    url.queryParameter("also")?.let {
+        val addresses = it.split(',')
+        require(addresses.all(String::isNotBlank)) { "Invalid Tsubasa additional addresses" }
+        proxy.put("also", JSONArray(addresses))
+    }
+    return mihomoProfile(proxy, url.fragment)
 }
 
 private fun parseTrustTunnelLink(link: String): ConfigBean {
@@ -120,6 +172,35 @@ private fun parseTrustTunnelLink(link: String): ConfigBean {
     return mihomoProfile(proxy, url.fragment)
 }
 
+private fun JSONObject.readSudokuOptions(option: (String) -> String?) {
+    option("padding-rate")?.let {
+        val rate = it.toDouble()
+        require(rate.isFinite() && rate in 0.0..1.0) { "Padding rate must be 0..1" }
+        put("padding-rate", rate)
+    }
+    option("server-key")?.let {
+        require(it.isNotBlank()) { "Empty Sudoku server-key" }
+        put("server-key", it)
+    }
+    option("udp-mode")?.let {
+        require(has("server-key") && it in setOf("on", "off", "force")) { "Invalid Sudoku v2 udp-mode" }
+        put("udp-mode", it)
+    }
+    option("conns")?.let {
+        val count = it.toInt()
+        require(has("server-key") && count > 0) { "Invalid Sudoku v2 conns" }
+        put("conns", count)
+    }
+    if (has("server-key") && (has("http-mask") || has("http-mask-host") || has("http-mask-tls"))) {
+        require(!has("httpmask")) { "Conflicting Sudoku HTTP mask options" }
+        val mask = JSONObject().put("disable", !optBoolean("http-mask", false))
+        remove("http-mask")
+        remove("http-mask-host")?.let { mask.put("host", it) }
+        remove("http-mask-tls")?.let { mask.put("tls", it) }
+        put("httpmask", mask)
+    }
+}
+
 private fun parseSudokuLink(link: String): ConfigBean {
     val body = link.substringAfter("://")
     val fragment = body.substringAfter("#", "").takeIf { "#" in body }?.let {
@@ -154,7 +235,7 @@ private fun parseSudokuLink(link: String): ConfigBean {
                 if (obj.has("pd") || obj.has("enable-pure-downlink")) {
                     put("enable-pure-downlink", obj.optBoolean("pd", obj.optBoolean("enable-pure-downlink", true)))
                 }
-                if (obj.has("m") || obj.has("http-mask")) {
+                if (obj.has("m") || obj.has("http-mask") || obj.optBoolean("hd")) {
                     val maskDisabled = obj.optBoolean("hd", false)
                     put("http-mask", !maskDisabled && obj.optBoolean("m", obj.optBoolean("http-mask", false)))
                 }
@@ -169,6 +250,14 @@ private fun parseSudokuLink(link: String): ConfigBean {
                     ?.let { put("path-root", it) }
                 obj.optString("mx", obj.optString("multiplex")).takeIf(String::isNotBlank)
                     ?.let { put("multiplex", it) }
+                if (obj.has("httpmask")) put("httpmask", obj.getJSONObject("httpmask"))
+                readSudokuOptions { key ->
+                    val field = if (obj.has(key)) key else key.replace('-', '_')
+                    if (obj.has(field)) {
+                        require(!obj.isNull(field)) { "Empty Sudoku $field" }
+                        obj.get(field).toString()
+                    } else null
+                }
             }
             require(proxy.optString("server").isNotBlank() && proxy.optString("key").isNotBlank()) {
                 "Sudoku link requires server and key"
@@ -209,6 +298,8 @@ private fun parseSudokuLink(link: String): ConfigBean {
             ?.let { put("path-root", it) }
         url.option("mux", "multiplex")?.takeIf(String::isNotBlank)
             ?.let { put("multiplex", it) }
+        require("httpmask" !in url.queryParameterNames) { "Use a Clash configuration for nested httpmask" }
+        readSudokuOptions { url.option(it, it.replace('-', '_')) }
     }
     return mihomoProfile(proxy, url.fragment)
 }
@@ -736,6 +827,8 @@ fun ConfigBean.mihomoShareLink(): String? {
     if (root.optString("type") != "mihomo") return null
     val proxy = root.optJSONObject("proxy") ?: return null
     val protocol = proxy.optString("type").lowercase()
+    // The legacy URI cannot represent v2 or nested HTTP mask settings losslessly.
+    if (protocol == "sudoku" && (proxy.has("server-key") || proxy.has("httpmask"))) return null
     val server = proxy.optString("server").takeIf(String::isNotBlank) ?: return null
     val port = proxy.optInt("port", 443).takeIf { it in 1..65535 } ?: return null
     val label = name?.takeIf(String::isNotBlank) ?: proxy.optString("name")
@@ -773,6 +866,7 @@ fun ConfigBean.mihomoShareLink(): String? {
 
         "sudoku" -> build("sudoku") {
             proxy.optString("key").takeIf(String::isNotBlank)?.let(::username)
+            if (proxy.has("padding-rate")) addQueryParameter("padding-rate", proxy.optString("padding-rate"))
             proxy.optString("aead-method").takeIf(String::isNotBlank)
                 ?.let { addQueryParameter("aead", it) }
             proxy.optString("table-type").takeIf(String::isNotBlank)
@@ -784,7 +878,7 @@ fun ConfigBean.mihomoShareLink(): String? {
             if (proxy.has("enable-pure-downlink")) {
                 addQueryParameter("pure_downlink", if (proxy.optBoolean("enable-pure-downlink", true)) "1" else "0")
             }
-            if (proxy.optBoolean("http-mask", false)) addQueryParameter("http_mask", "1")
+            proxy.optString("http-mask").proxyBoolean()?.let { addQueryParameter("http_mask", if (it) "1" else "0") }
             proxy.optString("http-mask-mode").takeIf(String::isNotBlank)
                 ?.let { addQueryParameter("http_mask_mode", it) }
             if (proxy.optBoolean("http-mask-tls", false)) addQueryParameter("http_mask_tls", "1")

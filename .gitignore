@@ -9,6 +9,11 @@ build/
 .externalNativeBuild
 .cxx
 local.properties
+# Private fork signing material must stay outside the repository.
+*.jks
+*.p12
+github-secrets.json
+__pycache__/
 /app/libs/
 /app/src/main/assets/sing-box
 /service_account_credentials.json

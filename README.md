@@ -1,5 +1,12 @@
 # 🐱 Nekobox-Next
 
+> **纯自用,随缘更新，本人啥也不懂，靠 Vibe Coding 同步最新上游代码。**
+
+> [!IMPORTANT]
+> **这是 [Nygmua/Nekobox-Next](https://github.com/Nygmua/Nekobox-Next) 独立维护的 Fork。** 下载与应用内更新已切换至本仓库，不再依赖旧维护者的发布地址。
+> 保留包名 `shixiaoheia.nekobox.next`，但正式签名已更换：**不能直接覆盖旧维护者签名的安装包**，请先备份配置、卸载旧版，再安装本 Fork 并导入。
+> 下方历史版本记录中的旧证书和覆盖升级承诺仅适用于原发布渠道。新签名及 CI 配置见 [发布维护说明](docs/RELEASING.md)。
+
 <p align="center">
   <strong>简体中文</strong> |
   <a href="README.zh-TW.md">繁體中文</a> |
@@ -10,33 +17,39 @@
 
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
+[![GitHub Releases](https://img.shields.io/github/v/release/Nygmua/Nekobox-Next?label=Release&style=flat)](https://github.com/Nygmua/Nekobox-Next/releases)
 
-> [!IMPORTANT]
-> **📣 重要通知（`v1.6.0` 起启用独立正式包名与专属正式签名证书）**
-> - 自 **`v1.6.0`** 起，Nekobox-Next 正式启用独立专属包名 **`shixiaoheia.nekobox.next`** 与全新正式发布签名证书（SHA-256：`ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`），彻底告别历史测试包名 `moe.nb4a.debug` 与默认调试证书，与原版 NekoBox 正式版/测试版 **100% 共存零冲突**。
-> - **对老版本的影响**：`v1.5.5` 及更早版本（包名 `moe.nb4a.debug`）**无法直接覆盖安装**（老版本在应用内点击「下载并安装」会安全拦截并提示包名不一致），但新旧两版可在手机上**同时共存**，绝不会删除或损坏你的旧配置。
-> - **老用户 3 步无痛迁移**：① 在旧版 **「工具 → 备份」** 导出备份文件 → ② 前往 [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 手动下载安装 **`v1.6.0`** → ③ 打开新版导入备份，确认节点与设置正常后再卸载旧版。
-> - **后续版本恢复一键覆盖更新**：装好 `v1.6.0` 后，从 `v1.6.0` 起的所有后续正式版本均恢复**应用内一键下载、SHA-256 校验与原地覆盖安装**，并支持启动静默检查更新提醒！
+> [!NOTE]
+> **上游历史迁移通知（v1.6.0，不适用于当前 Fork）**
+> 旧发布渠道曾从 `moe.nb4a.debug` 迁移至 `shixiaoheia.nekobox.next`。旧证书与覆盖更新说明见下方历史 Changelog；当前 Fork 使用新的签名，迁移请遵循本文顶部说明及 [发布维护说明](docs/RELEASING.md)。
 
-**Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合最新稳定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 旧版配置迁移**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
+**Nekobox-Next** 是基于原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演进的**三内核 Android 代理客户端**（支持 Android 7.0+ / API 24–35）。项目在保持原版轻量高效的基础上，整合固定版本的 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架构与 **MetaCubeXD** 面板，提供 **🔄 旧版配置迁移**、**🌐 默认开启 IPv6（可按需关闭）**、**🧭 Meta 智能分流 + 独立分应用代理**，并支持 **✨ Liquid Glass 3.0 液态玻璃界面** 与 **🎨 1:1 原版怀旧界面** 自由切换。
 
 > **`v1.6.0` 更新**：正式切换独立专属包名 **`shixiaoheia.nekobox.next`** 与全新正式发布签名证书（与原版正式版/测试版 100% 共存、修复桌面长按快捷方式），并新增**轻量启动自动静默检查更新**（每 24 小时前台静默检查一次、零后台轮询耗电、支持「忽略此版本」与设置开关）。
 
 ## 📦 下载与安装
 
-- 🔗 **官方下载**：前往右侧 [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) 或直达 [最新版本 (Latest)](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 下载 APK。
+- 🔗 **官方下载**：前往右侧 [GitHub Releases](https://github.com/Nygmua/Nekobox-Next/releases) 或直达 [最新版本 (Latest)](https://github.com/Nygmua/Nekobox-Next/releases/latest) 下载 APK。
 - 📱 **架构选择**：
   - `arm64-v8a`：绝大多数现代安卓手机（⭐ **推荐**）
   - `armeabi-v7a`：较老的 32 位 ARM 设备
   - `x86_64` / `x86`：安卓模拟器、WSA 或 x86 平板
-- ⬆️ **独立包名 & 应用内一键更新**：自 **`v1.6.0`** 起正式发布包统一使用独立包名 **`shixiaoheia.nekobox.next`** 与固定专属正式签名证书（关闭调试标记），可与原版 NekoBox 正式版及测试版完全共存；**从 `v1.6.0` 起的后续所有版本均可直接在应用内自动检查、匹配架构、下载、SHA-256 校验并一键原地覆盖升级**（`v1.5.5` 及更早老用户请按顶部「重要通知」先导出备份再安装 `v1.6.0`）。
+- ⬆️ **升级与签名**：从旧维护者版本迁移须先备份、卸载、安装后恢复。只有同包名、同签名且版本号递增的后续正式版才能覆盖更新。
 
 ---
 
 ## 📝 最近版本更新（Changelog）
 
-### 🚀 `v1.6.0`（最新正式版）
+### 🚀 `v2.0.0`
+
+- **协议与内核更新**：Mihomo 固定至 Alpha `c37e1a33471f`（`v1.19.37-0.20261230162119-c37e1a33471f`），接入 **Tsubasa v2 Streams** 的分享链接、Clash YAML/JSON 导入与基础参数编辑。服务端须启用 `tsubasa-tun -streams`；arm64 APK 构建、安装与基础 URL Test 已通过；完整 VPN/UDP、切网及其他 ABI 尚未完成验证，详见 [适配记录](docs/CORE-UPGRADE.md)。
+- **订阅兼容**：参考 Sub-Store 的 Clash 节点保留字段方式，补充单节点 JSON 和 `proxies` JSON 订阅导入，不引入 Sub-Store 服务端或复制其实现。
+- **Android 配置适配**：跟随上游 Sudoku 配置变更，将编辑页填充选项改为 `padding-rate`，补充 v2 服务端公钥；高级配置保留原字段，v2 不降级导出为旧式分享链接。
+- 本 Fork 版本升级至 `2.0.0`，下载与应用内更新源迁移至 `Nygmua/Nekobox-Next`。
+- 使用新的私有正式签名；旧签名版本需先备份、卸载，再安装并导入，不支持直接覆盖升级。
+- 新增推送 / PR 自动测试与调试 APK 构建，正式签名构建和发布保留手动触发。
+
+### 🚀 `v1.6.0`（上游历史版本）
 
 - 🏷️ **独立正式包名与专属正式发布签名证书（一次性彻底规范化）**：
   - 正式发布包名切换为 **`shixiaoheia.nekobox.next`**（彻底移除历史 `.debug` 后缀，关闭调试标记），本地调试版使用 `shixiaoheia.nekobox.next.debug`，与原版正式版及测试版均 100% 共存零冲突；

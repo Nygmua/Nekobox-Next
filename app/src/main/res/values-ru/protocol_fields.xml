@@ -117,4 +117,6 @@
         <item>Консервативный</item>
         <item>Агрессивный</item>
     </string-array>
+    <string name="protocol_sudoku_padding_rate">Доля заполнения (0–1)</string>
+    <string name="protocol_sudoku_server_key">Открытый ключ сервера Sudoku v2</string>
 </resources>

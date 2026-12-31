@@ -20,6 +20,7 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
@@ -53,7 +54,7 @@ func Version() string {
 
 func supportsType(proxyType string) bool {
 	switch strings.ToLower(strings.TrimSpace(proxyType)) {
-	case "trusttunnel", "sudoku", "shadowquic", "masque", "mieru", "snell",
+	case "tsubasa", "trusttunnel", "sudoku", "shadowquic", "masque", "mieru", "snell",
 		"ss", "ssr", "socks5", "http", "vmess", "vless", "trojan",
 		"hysteria", "hysteria2", "wireguard", "tuic", "ssh", "anytls",
 		"openvpn", "gost-relay", "tailscale", "zerotier", "easytier":
@@ -240,6 +241,22 @@ type mihomoPacketConn struct {
 	C.PacketConn
 }
 
+var _ N.NetPacketConn = (*mihomoPacketConn)(nil)
+
+func (c *mihomoPacketConn) ReadPacket(buffer *buf.Buffer) (M.Socksaddr, error) {
+	_, addr, err := buffer.ReadPacketFrom(c)
+	if err != nil {
+		return M.Socksaddr{}, err
+	}
+	return M.SocksaddrFromNet(addr), nil
+}
+
+func (c *mihomoPacketConn) WritePacket(buffer *buf.Buffer, destination M.Socksaddr) error {
+	defer buffer.Release()
+	_, err := c.WriteTo(buffer.Bytes(), destination)
+	return err
+}
+
 func (c *mihomoPacketConn) ReadFrom(p []byte) (int, net.Addr, error) {
 	n, addr, err := c.PacketConn.ReadFrom(p)
 	if err != nil || addr == nil {
@@ -264,11 +281,17 @@ func (c *mihomoPacketConn) WriteTo(p []byte, addr net.Addr) (int, error) {
 	}
 	switch typed := addr.(type) {
 	case M.Socksaddr:
+		if !typed.IsValid() || typed.Port == 0 {
+			return 0, errors.New("invalid UDP destination")
+		}
 		if typed.IsIP() {
 			return c.PacketConn.WriteTo(p, typed.UDPAddr())
 		}
 		return c.PacketConn.WriteTo(p, MM.Socksaddr{Fqdn: typed.Fqdn, Port: typed.Port})
 	case *net.UDPAddr:
+		if typed == nil || typed.IP == nil || typed.Port < 1 || typed.Port > 65535 {
+			return 0, errors.New("invalid UDP destination")
+		}
 		return c.PacketConn.WriteTo(p, typed)
 	default:
 		if ap, err := netip.ParseAddrPort(addr.String()); err == nil {

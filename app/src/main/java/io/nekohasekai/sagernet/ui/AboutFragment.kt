@@ -54,9 +54,9 @@ import moe.matsuri.nb4a.plugin.Plugins
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
     companion object {
-        private const val REPO_URL = "https://github.com/shixiaoheia/Nekobox-Next"
-        private const val SOURCE_URL = "https://github.com/shixiaoheia/Nekobox-Next/tree/main"
-        private const val RELEASES_URL = "https://github.com/shixiaoheia/Nekobox-Next/releases"
+        private const val REPO_URL = "https://github.com/Nygmua/Nekobox-Next"
+        private const val SOURCE_URL = "https://github.com/Nygmua/Nekobox-Next/tree/main"
+        private const val RELEASES_URL = "https://github.com/Nygmua/Nekobox-Next/releases"
     }
 
     private var bindingRef: LayoutAboutBinding? = null
@@ -298,7 +298,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_liquid_code_24,
             getString(R.string.about_repo_title),
-            "github.com/shixiaoheia/Nekobox-Next",
+            "github.com/Nygmua/Nekobox-Next",
             accent
         ) {
             ctx.launchCustomTab(REPO_URL)
@@ -307,7 +307,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_baseline_layers_24,
             getString(R.string.about_releases_title),
-            "github.com/shixiaoheia/Nekobox-Next/releases",
+            "github.com/Nygmua/Nekobox-Next/releases",
             accent
         ) {
             ctx.launchCustomTab(RELEASES_URL)
@@ -316,7 +316,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_release),
-            "shixiaoheia/Nekobox-Next",
+            "Nygmua/Nekobox-Next",
             accent
         ) { anchor ->
             checkUpdate(false, anchor)
@@ -325,7 +325,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         addActionRow(
             R.drawable.ic_baseline_update_24,
             getString(R.string.check_update_preview),
-            "shixiaoheia/Nekobox-Next",
+            "Nygmua/Nekobox-Next",
             accent
         ) { anchor ->
             checkUpdate(true, anchor)

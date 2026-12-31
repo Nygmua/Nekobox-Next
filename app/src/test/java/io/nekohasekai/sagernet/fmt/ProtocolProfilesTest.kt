@@ -26,6 +26,8 @@ import io.nekohasekai.sagernet.fmt.wireguard.parseClashWireGuard
 import io.nekohasekai.sagernet.fmt.xray.XrayProfileForm
 import io.nekohasekai.sagernet.fmt.xray.parseMihomoXrayProfile
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
+import io.nekohasekai.sagernet.group.RawUpdater
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -35,6 +37,198 @@ import org.junit.Test
 
 class ProtocolProfilesTest {
     private val uuid = "02d42cc5-abe3-4f76-b826-41e1663ddc8e"
+
+    @Test
+    fun mixedClashJsonUsesYamlDispatchAndRejectsEmptyUpdates() = runBlocking {
+        val entries = """[
+            {"type":"tsubasa","name":"A","server":"a.example","port":443,"password":"test"},
+            {"type":"socks5","name":"B","server":"b.example","port":1080},
+            {"type":"vless","network":"xhttp","name":"C","server":"c.example","port":443,"uuid":"$uuid","tls":true},
+            {"type":"unknown","name":"D","server":"d.example","port":443}
+        ]"""
+        val yaml = checkNotNull(RawUpdater.parseRaw("global-client-fingerprint: firefox\nproxies: $entries"))
+        val skipped = mutableSetOf<String>()
+        val json = checkNotNull(RawUpdater.parseRaw(
+            """{"global-client-fingerprint":"firefox","proxies":$entries}""", skippedNames = skipped
+        ))
+        assertEquals(setOf("D"), skipped)
+        for (nodes in listOf(yaml, json)) {
+            assertEquals(listOf("A", "B", "C"), nodes.map { it.name })
+            assertTrue(nodes[1] is io.nekohasekai.sagernet.fmt.socks.SOCKSBean)
+            val xray = nodes[2] as moe.matsuri.nb4a.proxy.config.ConfigBean
+            assertEquals("xray", JSONObject(xray.config).getString("type"))
+            assertEquals("firefox", JSONObject(xray.config).getJSONObject("outbound")
+                .getJSONObject("streamSettings").getJSONObject("tlsSettings").getString("fingerprint"))
+        }
+        assertNull(RawUpdater.parseRaw("""{"proxies":[]}"""))
+        assertNull(RawUpdater.parseRaw("proxies: [{type: socks5}]"))
+        assertNull(RawUpdater.parseRaw("""{"proxies":[{"type":"unknown"}]}"""))
+        assertNull(RawUpdater.parseRaw("""{"proxies":[{"type":"tsubasa","server":"a.example","port":443}]}"""))
+        skipped.clear()
+        val partial = """{"proxies":[{"name":"A","type":"socks5","server":"a.example","port":1080},
+            {"name":"B","type":"socks5","server":"b.example"}]}"""
+        assertEquals("A", checkNotNull(RawUpdater.parseRaw(partial, skippedNames = skipped)).single().name)
+        assertEquals(setOf("B"), skipped)
+    }
+
+    @Test
+    fun nativeOutboundsKeepPriorityOverClashFields() {
+        val native = JSONObject("""{"type":"ssh","server":"a.example","server_port":2222,"port":80,"tag":"native"}""")
+        val wrapper = JSONObject().put("outbounds", org.json.JSONArray().put(native))
+            .put("proxies", org.json.JSONArray())
+        for (input in listOf(native, wrapper)) {
+            val node = RawUpdater.parseJSON(input).single() as moe.matsuri.nb4a.proxy.config.ConfigBean
+            assertEquals("ssh", JSONObject(node.config).getString("type"))
+            assertEquals(2222, node.serverPort)
+        }
+    }
+
+    @Test
+    fun tsubasaAuthorityAndConflictingParameters() {
+        for (password in listOf("abc:", "abc%3A")) {
+            val node = checkNotNull(parseMihomoShareLink("tsubasa://$password@[2001:db8::1]:443/"))
+            assertEquals("abc:", JSONObject(node.config).getJSONObject("proxy").getString("password"))
+        }
+        for (address in listOf("a.example/path:8443", "a.example:443/path", "[2001:db8::1]",
+            "a.example:8443?obfs=none&obfs=tls", "a.example:443?transport=udp&transport=faketcp")) {
+            assertTrue(runCatching { parseMihomoShareLink("tsubasa://test@$address") }.isFailure)
+        }
+    }
+
+    @Test
+    fun sudokuMaskDefaultsAndExplicitFalseRoundTrip() {
+        val node = checkNotNull(parseMihomoShareLink("sudoku://test@a.example:443"))
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        assertEquals("true", form.fields()["httpMask"])
+        node.config = form.update(mapOf("httpMask" to "false"))
+        assertEquals(false, JSONObject(node.config).getJSONObject("proxy").getBoolean("http-mask"))
+        val imported = checkNotNull(parseMihomoShareLink(checkNotNull(node.mihomoShareLink())))
+        assertEquals("false", checkNotNull(MihomoProfileForm.open(imported.config)).fields()["httpMask"])
+        val nested = checkNotNull(parseClashMihomoProxy(mapOf("type" to "sudoku", "server" to "a.example",
+            "port" to 443, "key" to "test", "httpmask" to mapOf("disable" to true))))
+        assertNull(nested.mihomoShareLink())
+        assertEquals("false", checkNotNull(MihomoProfileForm.open(nested.config)).fields()["httpMask"])
+        val old = """{"h":"a.example","p":443,"k":"test","hd":true,"mp":5,"xp":15}"""
+        val encoded = okio.ByteString.of(*old.toByteArray()).base64Url().trimEnd('=')
+        val legacy = checkNotNull(parseMihomoShareLink("sudoku://$encoded"))
+        val legacyProxy = JSONObject(legacy.config).getJSONObject("proxy")
+        assertEquals(false, legacyProxy.getBoolean("http-mask"))
+        assertEquals(5, legacyProxy.getInt("padding-min"))
+        assertTrue(!legacyProxy.has("padding-rate"))
+    }
+
+    @Test
+    fun sudokuV2LongAndShortLinksPreserveOptions() {
+        val short = """{"h":"a.example","p":443,"k":"test","server-key":"public","padding-rate":0.25,"udp-mode":"off","conns":4}"""
+        val encoded = okio.ByteString.of(*short.toByteArray()).base64Url().trimEnd('=')
+        val long = "test@a.example:443?server-key=public&padding-rate=0.25&udp-mode=off&conns=4"
+        for (body in listOf(encoded, long)) {
+            val node = checkNotNull(parseMihomoShareLink("sudoku://$body"))
+            assertNull(node.mihomoShareLink())
+            val form = checkNotNull(MihomoProfileForm.open(node.config))
+            assertEquals("false", form.fields()["httpMask"])
+            val updated = form.update(mapOf("httpMask" to "true", "httpMaskHost" to "cdn.example"))
+            val proxy = JSONObject(updated).getJSONObject("proxy")
+            assertEquals("public", proxy.getString("server-key"))
+            assertEquals(0.25, proxy.getDouble("padding-rate"), 0.0)
+            assertEquals("off", proxy.getString("udp-mode"))
+            assertEquals(4, proxy.getInt("conns"))
+            assertEquals("cdn.example", proxy.getJSONObject("httpmask").getString("host"))
+            val disabled = checkNotNull(MihomoProfileForm.open(updated)).update(mapOf("httpMask" to "false"))
+            assertTrue(JSONObject(disabled).getJSONObject("proxy").getJSONObject("httpmask").getBoolean("disable"))
+        }
+        val masked = checkNotNull(parseMihomoShareLink("sudoku://$long&http_mask=1&http_mask_tls=1"))
+        val mask = JSONObject(masked.config).getJSONObject("proxy").getJSONObject("httpmask")
+        assertEquals(false, mask.getBoolean("disable"))
+        assertTrue(mask.getBoolean("tls"))
+        for (invalid in listOf("udp-mode=off", "server-key=x&conns=bad", "padding-rate=1.1")) {
+            assertTrue(runCatching { parseMihomoShareLink("sudoku://test@a.example:443?$invalid") }.isFailure)
+        }
+    }
+
+    @Test
+    fun subStoreClashJsonAndProxiesWrapperPreserveTsubasaOptions() {
+        val entry = JSONObject("""{
+            "name":"Sub-Store", "type":"tsubasa", "server":"streams.example", "port":15300,
+            "password":"test-secret", "udp":true, "obfs":true, "look-name":"example.org",
+            "also":["192.0.2.2:15301"], "fec":true, "max-rate":"100mbps"
+        }""")
+        val inputs = listOf(entry, JSONObject().put("proxies", org.json.JSONArray().put(entry)))
+        for (input in inputs) {
+            val node = RawUpdater.parseJSON(input).single()
+                as moe.matsuri.nb4a.proxy.config.ConfigBean
+            val proxy = JSONObject(node.config).getJSONObject("proxy")
+            assertEquals("Sub-Store", node.name)
+            assertTrue(proxy.getBoolean("obfs"))
+            assertTrue(proxy.getBoolean("fec"))
+            assertEquals("100mbps", proxy.getString("max-rate"))
+            assertEquals("192.0.2.2:15301", proxy.getJSONArray("also").getString(0))
+        }
+    }
+
+    @Test
+    fun tsubasaShareLinkDecodesCredentialsIpv6AndNameOnce() {
+        val node = checkNotNull(parseMihomoShareLink(
+            "tsubasa://test%3Apass%40word@[2001:db8::1]:15300?look=quic&sni=example.org&hello=browser#Test%20%25"
+        ))
+        val proxy = JSONObject(node.config).getJSONObject("proxy")
+        assertEquals("test:pass@word", proxy.getString("password"))
+        assertEquals("2001:db8::1", proxy.getString("server"))
+        assertEquals("browser", proxy.getString("hello"))
+        assertEquals("example.org", proxy.getString("look-name"))
+        assertEquals("Test %", node.name)
+    }
+
+    @Test
+    fun tsubasaShareLinkMapsStandaloneTunOptionsToStreams() {
+        val node = checkNotNull(parseMihomoShareLink(
+            "tsubasa://test-secret@192.0.2.1:15300?ip=10.9.0.2%2F24&obfs=tls&transport=udp#Test"
+        ))
+        val proxy = JSONObject(node.config).getJSONObject("proxy")
+        assertEquals("test-secret", proxy.getString("password"))
+        assertEquals("192.0.2.1", proxy.getString("server"))
+        assertEquals(15300, proxy.getInt("port"))
+        assertTrue(proxy.getBoolean("obfs"))
+        assertTrue(proxy.getBoolean("udp"))
+        assertTrue(!proxy.has("ip"))
+        assertEquals("Test", node.name)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun tsubasaUnsupportedTransportIsNotSilentlyImported() {
+        parseMihomoShareLink("tsubasa://secret@192.0.2.1:15300?transport=faketcp")
+    }
+
+    @Test
+    fun tsubasaClashImportAndEditingPreserveAdvancedOptions() {
+        val node = checkNotNull(parseClashMihomoProxy(mapOf(
+            "name" to "Streams", "type" to "tsubasa", "server" to "streams.example",
+            "port" to 443, "password" to "secret", "udp" to true,
+            "look" to "quic", "hello" to "browser", "fec" to true,
+            "servers" to listOf("backup.example:8443")
+        )))
+        assertEquals("Tsubasa v2 Streams (Mihomo)", node.displayType())
+        val form = checkNotNull(MihomoProfileForm.open(node.config))
+        val updated = JSONObject(form.update(mapOf("server" to "new.example", "mtu" to "1280")))
+            .getJSONObject("proxy")
+        assertEquals("new.example", updated.getString("server"))
+        assertEquals("secret", updated.getString("password"))
+        assertEquals("browser", updated.getString("hello"))
+        assertEquals("quic", updated.getString("look"))
+        assertTrue(updated.getBoolean("fec"))
+        assertEquals("backup.example:8443", updated.getJSONArray("servers").getString(0))
+        assertEquals(1280, updated.getInt("mtu"))
+        val fresh = checkNotNull(MihomoProfileForm.open(MihomoProfileForm.newConfig("tsubasa")))
+        val created = JSONObject(fresh.update(mapOf("server" to "streams.example", "password" to "secret")))
+        assertEquals("tsubasa", created.getJSONObject("proxy").getString("type"))
+        assertTrue(created.getJSONObject("proxy").getBoolean("udp"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun tsubasaRequiresPassword() {
+        checkNotNull(MihomoProfileForm.open(MihomoProfileForm.newConfig("tsubasa")))
+            .update(mapOf("server" to "streams.example"))
+    }
 
     @Test
     fun tuicShareAndStoragePreserveOptions() {
@@ -224,11 +418,11 @@ class ProtocolProfilesTest {
         assertEquals("my-secret-key", form.fields()["key"])
         assertEquals("chacha20-poly1305", form.fields()["aeadMethod"])
         assertEquals("true", form.fields()["httpMask"])
-        val updated = form.update(mapOf("paddingMax" to "25"), "Sudoku-1")
+        val updated = form.update(mapOf("paddingRate" to "0.25"), "Sudoku-1")
         node.config = updated
         val reimported = checkNotNull(parseMihomoShareLink(checkNotNull(node.mihomoShareLink())))
         val reFields = checkNotNull(MihomoProfileForm.open(reimported.config)).fields()
-        assertEquals("25", reFields["paddingMax"])
+        assertEquals("0.25", reFields["paddingRate"])
         assertEquals("auto", reFields["httpMaskMode"])
         assertEquals("on", reFields["multiplex"])
 

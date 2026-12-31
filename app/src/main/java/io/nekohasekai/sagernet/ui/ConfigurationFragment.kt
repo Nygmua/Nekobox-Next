@@ -456,6 +456,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                 onClick = { startActivity(Intent(requireActivity(), AnyTLSSettingsActivity::class.java)) }
             ),
             LiquidMenuItem(
+                title = "Tsubasa v2 Streams",
+                badge = "ALPHA",
+                dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),
+                onClick = { openMihomo("tsubasa") }
+            ),
+            LiquidMenuItem(
                 title = getString(R.string.action_trusttunnel),
                 badge = "NEW",
                 dotColor = ctx.getProtocolColor(ProxyEntity.TYPE_CONFIG),

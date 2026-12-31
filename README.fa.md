@@ -2,6 +2,11 @@
 
 # 🐱 Nekobox-Next
 
+> [!IMPORTANT]
+> This is the independently maintained [Nygmua/Nekobox-Next](https://github.com/Nygmua/Nekobox-Next) fork. Downloads and in-app updates now use this repository.
+> The package ID remains `shixiaoheia.nekobox.next`, but the release signing key has changed. **Back up your settings, uninstall the old maintainer's build, then install this fork and restore your backup.** In-place updates from old signed builds are not supported.
+> Older signing fingerprints and upgrade promises below are historical upstream notes, not guarantees for this fork. Mihomo uses a pinned Alpha commit; arm64 builds and basic node tests passed, but full VPN/UDP, network switching and other ABIs are not yet fully verified. See [validation status](docs/CORE-UPGRADE.md) and [release setup](docs/RELEASING.md).
+
 <p align="center" dir="ltr">
   <a href="README.md">简体中文</a> |
   <a href="README.zh-TW.md">繁體中文</a> |
@@ -13,28 +18,25 @@
 <p align="center" dir="ltr">
   <a href="https://developer.android.com/about/versions/nougat"><img src="https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat" alt="API"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/license-GPL--3.0-orange.svg" alt="License: GPL-3.0"></a>
-  <a href="https://github.com/shixiaoheia/Nekobox-Next/releases"><img src="https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat" alt="GitHub Releases"></a>
+  <a href="https://github.com/Nygmua/Nekobox-Next/releases"><img src="https://img.shields.io/github/v/release/Nygmua/Nekobox-Next?label=Release&style=flat" alt="GitHub Releases"></a>
 </p>
 
-> [!IMPORTANT]
-> **📣 اطلاعیه مهم — استفاده از شناسه بسته مستقل و امضای رسمی اختصاصی از نسخه `v1.6.0`**
-> - از نسخه **`v1.6.0`** به بعد، برنامه Nekobox-Next با شناسه بسته مستقل و رسمی **`shixiaoheia.nekobox.next`** و گواهی امضای رسمی اختصاصی (SHA-256: `ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`) منتشر می‌شود و شناسه قدیمی `moe.nb4a.debug` و کلید آزمایشی کنار گذاشته می‌شوند. این تغییر امکان **نصب هم‌زمان و بدون تداخل** در کنار نسخه‌های اصلی و آزمایشی NekoBox را فراهم می‌کند.
-> - **تأثیر بر کاربران نسخه‌های قبلی (`v1.5.5` و قبل‌تر)**: به دلیل تغییر شناسه بسته و امضا، امکان نصب مستقیم روی نسخه قدیمی `moe.nb4a.debug` وجود ندارد (در صورت زدن گزینه «دانلود و نصب» در نسخه قدیمی، برنامه به‌صورت امن خطای عدم تطابق بسته نمایش می‌دهد). هر دو نسخه می‌توانند کنار هم نصب شوند و هیچ‌یک از سرورها یا تنظیمات شما حذف نخواهد شد.
-> - **مهاجرت آسان در ۳ مرحله**: ۱) در نسخه قدیمی از مسیر **«ابزارها ← پشتیبان‌گیری»** یک فایل پشتیبان ذخیره کنید ← ۲) نسخه **`v1.6.0`** را به‌صورت دستی از [آخرین نسخه (Latest)](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) دانلود و نصب کنید ← ۳) فایل پشتیبان را در نسخه جدید بازیابی کرده و پس از اطمینان از عملکرد، نسخه قدیمی را حذف نمایید.
-> - **به‌روزرسانی مستقیم در نسخه‌های بعدی**: پس از نصب `v1.6.0`، تمام نسخه‌های آینده (`v1.6.1+`) دوباره از **دانلود درون‌برنامه‌ای، بررسی SHA-256 و ارتقای مستقیم با یک لمس** و همچنین بررسی خودکار و بی‌صدای به‌روزرسانی هنگام باز کردن برنامه پشتیبانی می‌کنند!
+> [!NOTE]
+> **Historical upstream migration (v1.6.0), not current fork installation instructions.**
+> The old channel migrated from `moe.nb4a.debug` to `shixiaoheia.nekobox.next`. Its signing key and upgrade promises do not apply to this fork. Follow the notice at the top and [release setup](docs/RELEASING.md).
 
-**Nekobox-Next** یک **کلاینت پروکسی سه‌هسته‌ای برای اندروید** (اندروید 7.0 به بالا / API 24–35) است که بر پایه پروژه اصلی [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) به‌صورت عمیق توسعه و ارتقا یافته است. این برنامه ضمن حفظ سبکی و سرعت نسخه اصلی، آخرین نسخه‌های پایدار سه هسته **sing-box + Xray-core + Mihomo (Clash.Meta)** و داشبورد وب **MetaCubeXD** را یکپارچه کرده و امکاناتی مانند **🔄 مهاجرت خودکار کانفیگ‌های قدیمی sing-box**، **🌐 فعال‌سازی پیش‌فرض IPv6 (قابل غیرفعال‌سازی)**، **🧭 مسیریابی هوشمند Meta + پروکسی سه‌حالته برای هر برنامه** و جابه‌جایی آنی بین **✨ رابط شیشه‌ای Liquid Glass 3.0** و **🎨 رابط کلاسیک ۱:۱** را ارائه می‌دهد.
+**Nekobox-Next** یک **کلاینت پروکسی سه‌هسته‌ای برای اندروید** (اندروید 7.0 به بالا / API 24–35) است که بر پایه پروژه اصلی [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) به‌صورت عمیق توسعه و ارتقا یافته است. این برنامه ضمن حفظ سبکی و سرعت نسخه اصلی، نسخه‌های ثابت سه هسته **sing-box + Xray-core + Mihomo (Clash.Meta)** و داشبورد وب **MetaCubeXD** را یکپارچه کرده و امکاناتی مانند **🔄 مهاجرت خودکار کانفیگ‌های قدیمی sing-box**، **🌐 فعال‌سازی پیش‌فرض IPv6 (قابل غیرفعال‌سازی)**، **🧭 مسیریابی هوشمند Meta + پروکسی سه‌حالته برای هر برنامه** و جابه‌جایی آنی بین **✨ رابط شیشه‌ای Liquid Glass 3.0** و **🎨 رابط کلاسیک ۱:۱** را ارائه می‌دهد.
 
 > **به‌روزرسانی `v1.6.0`**: مهاجرت به شناسه بسته رسمی مستقل **`shixiaoheia.nekobox.next`** و گواهی امضای رسمی اختصاصی (نصب هم‌زمان بدون تداخل در کنار نسخه اصلی + رفع مشکل میانبرهای لانچر)، همراه با افزودن **بررسی خودکار و سبک به‌روزرسانی هنگام باز کردن برنامه** (فقط در پیش‌زمینه، حداکثر هر ۲۴ ساعت یک‌بار، بدون مصرف باتری در پس‌زمینه و با گزینه «نادیده گرفتن این نسخه»).
 
 ## 📦 دانلود و نصب
 
-- 🔗 **دانلود رسمی**: فایل APK را از بخش [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) یا مستقیماً از [آخرین نسخه (Latest)](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) دریافت کنید.
+- 🔗 **دانلود رسمی**: فایل APK را از بخش [GitHub Releases](https://github.com/Nygmua/Nekobox-Next/releases) یا مستقیماً از [آخرین نسخه (Latest)](https://github.com/Nygmua/Nekobox-Next/releases/latest) دریافت کنید.
 - 📱 **انتخاب معماری دستگاه (ABI)**:
   - `arm64-v8a`: مناسب تقریباً تمام گوشی‌های اندرویدی جدید (⭐ **پیشنهادی**)
   - `armeabi-v7a`: گوشی‌های قدیمی‌تر ۳۲ بیتی ARM
   - `x86_64` / `x86`: شبیه‌سازهای اندروید، WSA یا تبلت‌های x86
-- ⬆️ **شناسه بسته مستقل و به‌روزرسانی درون‌برنامه‌ای**: از نسخه **`v1.6.0`** به بعد، نسخه‌های رسمی با شناسه بسته مستقل **`shixiaoheia.nekobox.next`** و امضای رسمی ثابت (بدون حالت Debug) منتشر می‌شوند و بدون تداخل در کنار نسخه اصلی NekoBox نصب می‌گردند. **تمام نسخه‌های `v1.6.0` و بالاتر از بررسی خودکار، تشخیص ABI، بررسی SHA-256 و ارتقای مستقیم درون‌برنامه‌ای پشتیبانی می‌کنند** (کاربران `v1.5.5` و قبل‌تر مطابق اطلاعیه مهم بالای صفحه ابتدا پشتیبان بگیرند).
+- ⬆️ **Fork upgrades**: Back up and uninstall old-maintainer builds before installing this fork. In-place updates require the same package ID and signing key, and a higher version code. See [release setup](docs/RELEASING.md).
 
 ---
 

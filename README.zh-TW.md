@@ -1,5 +1,10 @@
 # 🐱 Nekobox-Next
 
+> [!IMPORTANT]
+> This is the independently maintained [Nygmua/Nekobox-Next](https://github.com/Nygmua/Nekobox-Next) fork. Downloads and in-app updates now use this repository.
+> The package ID remains `shixiaoheia.nekobox.next`, but the release signing key has changed. **Back up your settings, uninstall the old maintainer's build, then install this fork and restore your backup.** In-place updates from old signed builds are not supported.
+> Older signing fingerprints and upgrade promises below are historical upstream notes, not guarantees for this fork. Mihomo uses a pinned Alpha commit; arm64 builds and basic node tests passed, but full VPN/UDP, network switching and other ABIs are not yet fully verified. See [validation status](docs/CORE-UPGRADE.md) and [release setup](docs/RELEASING.md).
+
 <p align="center">
   <a href="README.md">简体中文</a> |
   <strong>繁體中文</strong> |
@@ -10,27 +15,24 @@
 
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
+[![GitHub Releases](https://img.shields.io/github/v/release/Nygmua/Nekobox-Next?label=Release&style=flat)](https://github.com/Nygmua/Nekobox-Next/releases)
 
-> [!IMPORTANT]
-> **📣 重要通知（自 `v1.6.0` 起啟用獨立正式套件名稱與專屬正式簽章憑證）**
-> - 自 **`v1.6.0`** 起，Nekobox-Next 正式啟用獨立套件名稱 **`shixiaoheia.nekobox.next`** 與全新正式發佈簽章憑證（SHA-256：`ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`），徹底告別舊測試套件名稱 `moe.nb4a.debug` 與預設除錯憑證，與原版 NekoBox 正式版/測試版 **100% 共存零衝突**。
-> - **對舊版本的影響**：`v1.5.5` 及更早版本（`moe.nb4a.debug`）**無法直接覆蓋安裝**（舊版於應用程式內點擊「下載並安裝」會安全攔截並提示套件名稱不一致），但新舊兩版可於手機中**同時共存**，絕不會遺失原有節點與設定。
-> - **舊用戶 3 步無痛遷移**：① 於舊版 **「工具 → 備份」** 匯出設定檔 → ② 前往 [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 手動下載並安裝 **`v1.6.0`** → ③ 開啟新版匯入備份，確認運作正常後再解除安裝舊版。
-> - **後續版本恢復一鍵覆蓋更新**：安裝好 `v1.6.0` 後，之後所有正式版本皆恢復**應用程式內一鍵下載、SHA-256 驗證與原地覆蓋升級**，並支援啟動自動靜默檢查更新！
+> [!NOTE]
+> **Historical upstream migration (v1.6.0), not current fork installation instructions.**
+> The old channel migrated from `moe.nb4a.debug` to `shixiaoheia.nekobox.next`. Its signing key and upgrade promises do not apply to this fork. Follow the notice at the top and [release setup](docs/RELEASING.md).
 
-**Nekobox-Next** 是基於原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演進的**三核心 Android 代理用戶端**（支援 Android 7.0+ / API 24–35）。專案在維持原版輕量高效的基礎上，整合最新穩定版 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架構與 **MetaCubeXD** 面板，提供 **🔄 舊版設定遷移**、**🌐 預設開啟 IPv6（可依需求關閉）**、**🧭 Meta 智慧分流 + 獨立分應用代理**，並支援 **✨ Liquid Glass 3.0 液態玻璃介面** 與 **🎨 1:1 原版懷舊介面** 自由切換。
+**Nekobox-Next** 是基於原版 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid) 深度演進的**三核心 Android 代理用戶端**（支援 Android 7.0+ / API 24–35）。專案在維持原版輕量高效的基礎上，整合固定版本的 **sing-box + Xray-core + Mihomo (Clash.Meta)** 三核架構與 **MetaCubeXD** 面板，提供 **🔄 舊版設定遷移**、**🌐 預設開啟 IPv6（可依需求關閉）**、**🧭 Meta 智慧分流 + 獨立分應用代理**，並支援 **✨ Liquid Glass 3.0 液態玻璃介面** 與 **🎨 1:1 原版懷舊介面** 自由切換。
 
 > **`v1.6.0` 更新**：正式切換獨立專屬套件名稱 **`shixiaoheia.nekobox.next`** 與全新正式發佈簽章憑證（與原版正式版/測試版 100% 共存、修復桌面長按捷徑），並新增**輕量啟動自動靜默檢查更新**（每 24 小時前景檢查一次、零背景輪詢耗電、支援「略過此版本」與設定開關）。
 
 ## 📦 下載與安裝
 
-- 🔗 **官方下載**：前往右側 [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) 或直達 [最新版本 (Latest)](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) 下載 APK。
+- 🔗 **官方下載**：前往右側 [GitHub Releases](https://github.com/Nygmua/Nekobox-Next/releases) 或直達 [最新版本 (Latest)](https://github.com/Nygmua/Nekobox-Next/releases/latest) 下載 APK。
 - 📱 **架構選擇**：
   - `arm64-v8a`：絕大多數現代 Android 手機（⭐ **推薦**）
   - `armeabi-v7a`：較舊的 32 位元 ARM 裝置
   - `x86_64` / `x86`：Android 模擬器、WSA 或 x86 平板
-- ⬆️ **獨立套件名稱 & 應用內一鍵更新**：自 **`v1.6.0`** 起正式發佈套件統一使用獨立套件名稱 **`shixiaoheia.nekobox.next`** 與固定專屬正式簽章憑證（關閉除錯標記），可與原版 NekoBox 正式版及測試版完全共存；**自 `v1.6.0` 起的後續所有版本皆可於應用程式內自動檢查、比對架構、下載、SHA-256 驗證並一鍵原地覆蓋升級**（`v1.5.5` 及更早用戶請依頂部「重要通知」先匯出備份再安裝 `v1.6.0`）。
+- ⬆️ **Fork upgrades**: Back up and uninstall old-maintainer builds before installing this fork. In-place updates require the same package ID and signing key, and a higher version code. See [release setup](docs/RELEASING.md).
 
 ---
 

@@ -116,4 +116,6 @@
         <item>保守</item>
         <item>积极</item>
     </string-array>
+    <string name="protocol_sudoku_padding_rate">填充比例（0–1）</string>
+    <string name="protocol_sudoku_server_key">Sudoku v2 服务端公钥</string>
 </resources>

@@ -67,6 +67,9 @@ public class ConfigBean extends InternalBean {
                             String proto = proxy.get("type").getAsString();
                             String label;
                             switch (proto.toLowerCase()) {
+                                case "tsubasa":
+                                    label = "Tsubasa v2 Streams";
+                                    break;
                                 case "trusttunnel":
                                     label = "TrustTunnel";
                                     break;

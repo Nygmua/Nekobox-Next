@@ -11,7 +11,7 @@ internal class MihomoProfileForm private constructor(
 ) {
     companion object {
         val protocols = arrayOf(
-            "trusttunnel", "sudoku", "shadowquic", "masque", "snell", "wireguard", "ssr"
+            "tsubasa", "trusttunnel", "sudoku", "shadowquic", "masque", "snell", "wireguard", "ssr"
         )
         val congestionControls = arrayOf("", "bbr", "cubic", "new_reno")
         val masqueNetworks = arrayOf("", "h3", "h2", "h3-l4proxy")
@@ -39,11 +39,10 @@ internal class MihomoProfileForm private constructor(
             require(protocol in protocols)
             val proxy = JSONObject().put("type", protocol).put("port", 443)
             when (protocol) {
-                "trusttunnel" -> proxy.put("udp", true)
+                "tsubasa", "trusttunnel" -> proxy.put("udp", true)
                 "sudoku" -> proxy.put("aead-method", "aes-128-gcm")
                     .put("table-type", "prefer_ascii")
-                    .put("padding-min", 5)
-                    .put("padding-max", 15)
+                    .put("padding-rate", 0.1)
                     .put("enable-pure-downlink", true)
                 "shadowquic" -> proxy.put("alpn", JSONArray(listOf("h3")))
                 "masque" -> proxy.put("ip", "172.16.0.2/32").put("mtu", 1280).put("udp", true)
@@ -90,6 +89,8 @@ internal class MihomoProfileForm private constructor(
         val obfs = proxy.optJSONObject("obfs-opts") ?: JSONObject()
         val ech = proxy.optJSONObject("ech-opts") ?: JSONObject()
         val awg = proxy.optJSONObject("amnezia-wg-option") ?: JSONObject()
+        val mask = proxy.optJSONObject("httpmask")
+        val v2 = proxy.optString("server-key").isNotBlank()
         fun awgStr(k: String): String =
             awg.opt(k)?.takeUnless { it == JSONObject.NULL }?.toString().orEmpty()
         return mapOf(
@@ -123,13 +124,14 @@ internal class MihomoProfileForm private constructor(
             "aeadMethod" to proxy.optString("aead-method", "aes-128-gcm").ifBlank { "aes-128-gcm" },
             "tableType" to proxy.optString("table-type", "prefer_ascii").ifBlank { "prefer_ascii" },
             "customTable" to proxy.optString("custom-table"),
-            "paddingMin" to if (proxy.has("padding-min")) proxy.optInt("padding-min", 5).toString() else "5",
-            "paddingMax" to if (proxy.has("padding-max")) proxy.optInt("padding-max", 15).toString() else "15",
+            "paddingRate" to proxy.optString("padding-rate"),
+            "serverKey" to proxy.optString("server-key"),
             "pureDownlink" to proxy.optBoolean("enable-pure-downlink", true).toString(),
-            "httpMask" to proxy.optBoolean("http-mask", false).toString(),
+            "httpMask" to (mask?.let { !it.optBoolean("disable") }
+                ?: (!v2 && proxy.optBoolean("http-mask", true))).toString(),
             "httpMaskMode" to proxy.optString("http-mask-mode", "legacy").ifBlank { "legacy" },
-            "httpMaskTls" to proxy.optBoolean("http-mask-tls", false).toString(),
-            "httpMaskHost" to proxy.optString("http-mask-host"),
+            "httpMaskTls" to (mask?.optBoolean("tls") ?: proxy.optBoolean("http-mask-tls")).toString(),
+            "httpMaskHost" to (mask?.optString("host") ?: proxy.optString("http-mask-host")),
             "pathRoot" to proxy.optString("path-root"),
             "multiplex" to proxy.optString("multiplex", "off").ifBlank { "off" },
             "ip" to proxy.optString("ip"),
@@ -211,6 +213,13 @@ internal class MihomoProfileForm private constructor(
         }
 
         when (nextProtocol) {
+            "tsubasa" -> {
+                require(value("password").isNotBlank()) { "Tsubasa password is required" }
+                writeStr("password", "password")
+                writeBool("udp", "udp", keepFalse = true)
+                writeInt("mtu", "mtu")
+            }
+
             "trusttunnel" -> {
                 writeStr("username", "username")
                 writeStr("password", "password")
@@ -241,13 +250,34 @@ internal class MihomoProfileForm private constructor(
                 writeStr("aead-method", "aeadMethod")
                 writeStr("table-type", "tableType")
                 writeStr("custom-table", "customTable")
-                writeInt("padding-min", "paddingMin", allowZero = true)
-                writeInt("padding-max", "paddingMax", allowZero = true)
+                val paddingRate = value("paddingRate").trim()
+                if (paddingRate.isNotEmpty()) {
+                    val rate = paddingRate.toDouble()
+                    require(rate.isFinite() && rate in 0.0..1.0) { "Padding rate must be 0..1" }
+                    proxy.put("padding-rate", rate)
+                } else {
+                    proxy.remove("padding-rate")
+                }
+                proxy.remove("padding-min")
+                proxy.remove("padding-max")
+                writeStr("server-key", "serverKey")
                 writeBool("enable-pure-downlink", "pureDownlink", keepFalse = true)
-                writeBool("http-mask", "httpMask")
+                val v2 = proxy.optString("server-key").isNotBlank()
+                val mask = proxy.optJSONObject("httpmask")
+                if (v2 || mask != null) {
+                    if (listOf("httpMask", "httpMaskTls", "httpMaskHost").any { value(it) != old[it] }) {
+                        val nested = mask ?: JSONObject()
+                        nested.put("disable", !boolValue("httpMask"))
+                        nested.put("tls", boolValue("httpMaskTls"))
+                        nested.put("host", value("httpMaskHost").trim())
+                        proxy.put("httpmask", nested)
+                    }
+                } else {
+                    writeBool("http-mask", "httpMask", keepFalse = true)
+                    writeBool("http-mask-tls", "httpMaskTls")
+                    writeStr("http-mask-host", "httpMaskHost")
+                }
                 writeStr("http-mask-mode", "httpMaskMode")
-                writeBool("http-mask-tls", "httpMaskTls")
-                writeStr("http-mask-host", "httpMaskHost")
                 writeStr("path-root", "pathRoot")
                 writeStr("multiplex", "multiplex")
             }

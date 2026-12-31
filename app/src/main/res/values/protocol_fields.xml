@@ -132,4 +132,6 @@
         <item>tcp</item>
         <item>udp</item>
     </string-array>
+    <string name="protocol_sudoku_padding_rate">Padding rate (0–1)</string>
+    <string name="protocol_sudoku_server_key">Sudoku v2 server public key</string>
 </resources>

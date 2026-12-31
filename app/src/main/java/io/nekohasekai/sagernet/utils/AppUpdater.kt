@@ -64,7 +64,7 @@ internal fun shouldPromptAutoUpdate(info: AppReleaseInfo, ignoredTag: String): B
 
 internal object AppUpdater {
 
-    const val APP_REPO = "shixiaoheia/Nekobox-Next"
+    const val APP_REPO = "Nygmua/Nekobox-Next"
     private const val API_LATEST = "https://api.github.com/repos/$APP_REPO/releases/latest"
     private const val API_RELEASES = "https://api.github.com/repos/$APP_REPO/releases?per_page=10"
     private const val MANIFEST_NAME = "release-manifest.json"

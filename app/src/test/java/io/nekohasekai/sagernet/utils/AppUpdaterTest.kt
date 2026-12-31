@@ -39,20 +39,20 @@ class AppUpdaterTest {
             {
               "tag_name": "v1.5.2",
               "name": "Nekobox-Next v1.5.2",
-              "html_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/tag/v1.5.2",
+              "html_url": "https://github.com/Nygmua/Nekobox-Next/releases/tag/v1.5.2",
               "body": "## Highlights\n- Fixed URL test\n- Added in-app updater",
               "draft": false,
               "prerelease": false,
               "assets": [
                 {
                   "name": "NekoBox-1.5.2-arm64-v8a.apk",
-                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
+                  "browser_download_url": "https://github.com/Nygmua/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
                   "size": 58123456,
                   "state": "uploaded"
                 },
                 {
                   "name": "NekoBox-1.5.2-armeabi-v7a.apk",
-                  "browser_download_url": "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-armeabi-v7a.apk",
+                  "browser_download_url": "https://github.com/Nygmua/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-armeabi-v7a.apk",
                   "size": 54123456,
                   "state": "uploaded"
                 }
@@ -75,7 +75,7 @@ class AppUpdaterTest {
         assertTrue(info!!.hasUpdate)
         assertEquals("NekoBox-1.5.2-arm64-v8a.apk", info.apkName)
         assertEquals(
-            "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
+            "https://github.com/Nygmua/Nekobox-Next/releases/download/v1.5.2/NekoBox-1.5.2-arm64-v8a.apk",
             info.apkUrl
         )
         assertEquals(sha, info.expectedSha256)
@@ -101,9 +101,9 @@ class AppUpdaterTest {
     fun inAppInstallationNeedsAMatchingManifestOrGitHubDigest() {
         val name = "NekoBox-1.5.2-arm64-v8a.apk"
         val asset = JSONObject().put("name", name).put("size", 123).put("state", "uploaded")
-            .put("browser_download_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/$name")
+            .put("browser_download_url", "https://github.com/Nygmua/Nekobox-Next/releases/download/v1.5.2/$name")
         val release = JSONObject().put("tag_name", "v1.5.2")
-            .put("html_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/tag/v1.5.2")
+            .put("html_url", "https://github.com/Nygmua/Nekobox-Next/releases/tag/v1.5.2")
             .put("assets", org.json.JSONArray().put(asset))
         val hash = "b".repeat(64)
         val manifest = AppUpdater.parseManifest(
@@ -130,7 +130,7 @@ class AppUpdaterTest {
     @Test
     fun rejectsForeignDownloadHostsAndSelectsFallbackVersionComparison() {
         val badUrl = AppUpdater.validateRepoAssetUrl(
-            "https://evil.example.com/shixiaoheia/Nekobox-Next/releases/download/v1.5.2/app.apk",
+            "https://evil.example.com/Nygmua/Nekobox-Next/releases/download/v1.5.2/app.apk",
             "v1.5.2",
             "app.apk"
         )
@@ -161,7 +161,7 @@ class AppUpdaterTest {
     @Test
     fun automaticPromptSkipsOnlyTheIgnoredStableUpdate() {
         val release = JSONObject().put("tag_name", "v1.6.1")
-            .put("html_url", "https://github.com/shixiaoheia/Nekobox-Next/releases/tag/v1.6.1")
+            .put("html_url", "https://github.com/Nygmua/Nekobox-Next/releases/tag/v1.6.1")
         val info = AppUpdater.parseRelease(release, null, emptyList(), "1.6.0", "", 300L, false, false)!!
         assertTrue(shouldPromptAutoUpdate(info, ""))
         assertFalse(shouldPromptAutoUpdate(info, "v1.6.1"))

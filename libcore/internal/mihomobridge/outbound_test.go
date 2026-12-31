@@ -72,6 +72,17 @@ func TestValidateNewMihomoProtocols(t *testing.T) {
 		proxy map[string]any
 	}{
 		{
+			name: "tsubasa_streams",
+			proxy: map[string]any{
+				"name":     "tsubasa-node",
+				"type":     "tsubasa",
+				"server":   "127.0.0.1",
+				"port":     443,
+				"password": "test-password",
+				"udp":      true,
+			},
+		},
+		{
 			name: "trusttunnel_h2",
 			proxy: map[string]any{
 				"name":             "tt-h2",

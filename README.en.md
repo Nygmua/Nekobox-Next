@@ -1,5 +1,10 @@
 # 🐱 Nekobox-Next
 
+> [!IMPORTANT]
+> This is the independently maintained [Nygmua/Nekobox-Next](https://github.com/Nygmua/Nekobox-Next) fork. Downloads and in-app updates now use this repository.
+> The package ID remains `shixiaoheia.nekobox.next`, but the release signing key has changed. **Back up your settings, uninstall the old maintainer's build, then install this fork and restore your backup.** In-place updates from old signed builds are not supported.
+> Older signing fingerprints and upgrade promises below are historical upstream notes, not guarantees for this fork. Mihomo uses a pinned Alpha commit; arm64 builds and basic node tests passed, but full VPN/UDP, network switching and other ABIs are not yet fully verified. See [validation status](docs/CORE-UPGRADE.md) and [release setup](docs/RELEASING.md).
+
 <p align="center">
   <a href="README.md">简体中文</a> |
   <a href="README.zh-TW.md">繁體中文</a> |
@@ -10,27 +15,24 @@
 
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-orange.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![GitHub Releases](https://img.shields.io/github/v/release/shixiaoheia/Nekobox-Next?label=Release&style=flat)](https://github.com/shixiaoheia/Nekobox-Next/releases)
+[![GitHub Releases](https://img.shields.io/github/v/release/Nygmua/Nekobox-Next?label=Release&style=flat)](https://github.com/Nygmua/Nekobox-Next/releases)
 
-> [!IMPORTANT]
-> **📣 Important Notice — Independent Package ID & Dedicated Release Signing Key Starting in `v1.6.0`**
-> - Starting with **`v1.6.0`**, Nekobox-Next adopts its own independent release package ID (**`shixiaoheia.nekobox.next`**) and a dedicated official release signing certificate (SHA-256: `ef071e82f27cc7ed1aa47dd3b3708ef5af5cb7bd917af88ef0a5d2c3d2719def`), retiring the legacy `moe.nb4a.debug` ID and debug keystore for **100% side-by-side coexistence** with both upstream release and debug builds.
-> - **Impact on Existing Users (`v1.5.5` and earlier)**: Because the package ID and signing key have changed, older `moe.nb4a.debug` builds **cannot upgrade in place** (tapping "Download & Install" inside an older version will safely reject the package mismatch). Both apps can be installed side by side, so none of your profiles or settings will be lost.
-> - **3-Step Migration for Existing Users**: ① Export a backup in your old version (**Tools → Backup**) → ② Download and install **`v1.6.0`** manually from [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest) → ③ Import the backup into `v1.6.0`, verify everything works, and uninstall the old app.
-> - **Seamless Updates Going Forward**: Once on `v1.6.0`, all future releases (`v1.6.1+`) support **1-tap in-app download, SHA-256 verification, and direct in-place upgrades**, plus automatic silent update checks on launch!
+> [!NOTE]
+> **Historical upstream migration (v1.6.0), not current fork installation instructions.**
+> The old channel migrated from `moe.nb4a.debug` to `shixiaoheia.nekobox.next`. Its signing key and upgrade promises do not apply to this fork. Follow the notice at the top and [release setup](docs/RELEASING.md).
 
-**Nekobox-Next** is a **tri-core Android proxy client** (Android 7.0+ / API 24–35) deeply evolved from [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid). While staying lightweight and fast, it integrates the latest stable **sing-box + Xray-core + Mihomo (Clash.Meta)** engines with the **MetaCubeXD** dashboard, offering **🔄 legacy sing-box config migration**, **🌐 IPv6 enabled by default (toggleable)**, **🧭 Meta smart routing + 3-state Per-App Proxy**, and instant switching between **✨ Liquid Glass 3.0** and a **🎨 1:1 Classic UI**.
+**Nekobox-Next** is a **tri-core Android proxy client** (Android 7.0+ / API 24–35) deeply evolved from [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid). While staying lightweight and fast, it integrates pinned versions of the **sing-box + Xray-core + Mihomo (Clash.Meta)** engines with the **MetaCubeXD** dashboard, offering **🔄 legacy sing-box config migration**, **🌐 IPv6 enabled by default (toggleable)**, **🧭 Meta smart routing + 3-state Per-App Proxy**, and instant switching between **✨ Liquid Glass 3.0** and a **🎨 1:1 Classic UI**.
 
 > **`v1.6.0` Highlights**: Migrates to the dedicated release package ID **`shixiaoheia.nekobox.next`** with a new official release signing key (100% side-by-side coexistence with upstream + fixed launcher shortcuts), and adds **lightweight silent startup update checks** (foreground-only, 24-hour cooldown, zero background polling, "Ignore this version", and toggleable in Settings).
 
 ## 📦 Download & Installation
 
-- 🔗 **Official Releases**: Download APKs from [GitHub Releases](https://github.com/shixiaoheia/Nekobox-Next/releases) or go directly to the [Latest Release](https://github.com/shixiaoheia/Nekobox-Next/releases/latest).
+- 🔗 **Official Releases**: Download APKs from [GitHub Releases](https://github.com/Nygmua/Nekobox-Next/releases) or go directly to the [Latest Release](https://github.com/Nygmua/Nekobox-Next/releases/latest).
 - 📱 **Choose Your ABI**:
   - `arm64-v8a`: Almost all modern Android phones (⭐ **Recommended**)
   - `armeabi-v7a`: Older 32-bit ARM devices
   - `x86_64` / `x86`: Android emulators, WSA, or x86 tablets
-- ⬆️ **Independent Package ID & Built-In Updater**: Starting with **`v1.6.0`**, official builds use the independent package ID **`shixiaoheia.nekobox.next`** and a dedicated release signing certificate (non-debuggable), coexisting cleanly with upstream NekoBox builds. **All releases from `v1.6.0` onward support automatic silent checks, in-app ABI matching, download progress, mandatory SHA-256 verification, and 1-tap in-place upgrades** (users upgrading from `v1.5.5` or earlier should follow the 3-step backup migration notice at the top).
+- ⬆️ **Fork upgrades**: Back up and uninstall old-maintainer builds before installing this fork. In-place updates require the same package ID and signing key, and a higher version code. See [release setup](docs/RELEASING.md).
 
 ---
 

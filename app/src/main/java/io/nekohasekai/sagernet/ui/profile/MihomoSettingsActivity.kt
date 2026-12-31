@@ -139,6 +139,7 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val protocol = serverCat.menu("protocol", R.string.protocol, MihomoProfileForm.protocols).apply {
             entries = MihomoProfileForm.protocols.map { proto ->
                 when (proto) {
+                    "tsubasa" -> "Tsubasa v2 Streams (Alpha)"
                     "trusttunnel" -> "TrustTunnel"
                     "sudoku" -> "Sudoku"
                     "shadowquic" -> "ShadowQUIC"
@@ -191,12 +192,8 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val aeadMethod = protoCat.menu("aeadMethod", R.string.protocol_sudoku_aead, MihomoProfileForm.sudokuAeadMethods)
         val tableType = protoCat.menu("tableType", R.string.protocol_sudoku_table, MihomoProfileForm.sudokuTableTypes)
         val customTable = protoCat.text("customTable", R.string.protocol_sudoku_custom_table)
-        val paddingMin = protoCat.text("paddingMin", R.string.protocol_sudoku_padding_min).apply {
-            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
-        }
-        val paddingMax = protoCat.text("paddingMax", R.string.protocol_sudoku_padding_max).apply {
-            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
-        }
+        val paddingRate = protoCat.text("paddingRate", R.string.protocol_sudoku_padding_rate)
+        val serverKey = protoCat.text("serverKey", R.string.protocol_sudoku_server_key)
         val pureDownlink = protoCat.toggle("pureDownlink", R.string.protocol_sudoku_pure_downlink)
         val httpMask = protoCat.toggle("httpMask", R.string.protocol_sudoku_http_mask)
         val httpMaskMode = protoCat.menu("httpMaskMode", R.string.protocol_sudoku_http_mask_mode, MihomoProfileForm.sudokuMaskModes)
@@ -264,6 +261,7 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
         val skipCertVerify = tlsCat.toggle("skipCertVerify", R.string.allow_insecure)
 
         fun updateProtocol(proto: String) {
+            val isTsubasa = proto == "tsubasa"
             val isTT = proto == "trusttunnel"
             val isSudoku = proto == "sudoku"
             val isSQ = proto == "shadowquic"
@@ -273,14 +271,14 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             val isSsr = proto == "ssr"
 
             username.isVisible = isTT || isSQ
-            password.isVisible = isTT || isSQ || isSsr
+            password.isVisible = isTT || isSQ || isSsr || isTsubasa
             sudokuKey.isVisible = isSudoku
             snellPsk.isVisible = isSnell
             privateKey.isVisible = isMasque || isAwg
             publicKey.isVisible = isMasque || isAwg
             awgPsk.isVisible = isAwg
 
-            udp.isVisible = isTT || isMasque || isSnell || isAwg || isSsr
+            udp.isVisible = isTT || isMasque || isSnell || isAwg || isSsr || isTsubasa
             quic.isVisible = isTT
             healthCheck.isVisible = isTT
             cc.isVisible = isTT || isSQ || isMasque
@@ -291,11 +289,12 @@ class MihomoSettingsActivity : ProfileSettingsActivity<ConfigBean>() {
             disableMtu.isVisible = isSQ
 
             listOf(
-                aeadMethod, tableType, customTable, paddingMin, paddingMax, pureDownlink,
+                aeadMethod, tableType, customTable, paddingRate, serverKey, pureDownlink,
                 httpMask, httpMaskMode, httpMaskTls, httpMaskHost, pathRoot, multiplex
             ).forEach { it.isVisible = isSudoku }
 
-            listOf(ip, ipv6, mtu, remoteDns, dns).forEach { it.isVisible = isMasque || isAwg }
+            listOf(ip, ipv6, remoteDns, dns).forEach { it.isVisible = isMasque || isAwg }
+            mtu.isVisible = isMasque || isAwg || isTsubasa
             masqueNetwork.isVisible = isMasque
             uri.isVisible = isMasque
 

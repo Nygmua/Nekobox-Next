@@ -1,7 +1,15 @@
-name: Preview Build
+name: Test Build
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
-    inputs:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   libcore:
     name: Native Build (LibCore)
@@ -9,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Release verifier tests
+        run: python3 -m unittest discover -s buildScript -p 'test_*.py'
       - name: Golang Status
         run: git ls-files -s buildScript 'libcore/*.sh' | sha1sum > golang_status
       - name: Libcore Status
@@ -21,13 +31,11 @@ jobs:
             app/libs/libcore.aar
           key: libcore-ndk28-${{ hashFiles('golang_status', 'libcore_status') }}
       - name: Install Golang
-        if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
           go-version-file: libcore/go.mod
           cache-dependency-path: libcore/go.sum
       - name: Go core tests
-        if: steps.cache.outputs.cache-hit != 'true'
         working-directory: libcore
         env:
           GODEBUG: http2client=0
@@ -77,6 +85,8 @@ jobs:
         with:
           name: libcore-aar
           path: app/libs
+      - name: Install Android build tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1"'
       - name: Gradle cache
         uses: actions/cache@v4
         with:
@@ -87,15 +97,13 @@ jobs:
           BUILD_PLUGIN: none
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           test -s app/libs/libcore.aar
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
-          export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           ./run init action gradle
-          ./gradlew --no-daemon :app:testOssDebugUnitTest :app:assemblePreviewRelease
-          APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -n 1)
-          APK=$(dirname "$APK")
-          echo "APK=$APK" >> $GITHUB_ENV
+          ./gradlew --no-daemon :app:testOssDebugUnitTest :app:assembleOssDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: APKs
-          path: ${{ env.APK }}
+          name: Debug-APKs
+          path: app/build/outputs/apk/oss/debug/*.apk
+          if-no-files-found: error
