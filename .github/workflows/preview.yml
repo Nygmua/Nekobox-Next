@@ -37,8 +37,6 @@ jobs:
           cache-dependency-path: libcore/go.sum
       - name: Go core tests
         working-directory: libcore
-        env:
-          GODEBUG: http2client=0
         run: go test -tags with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_v2ray_api -ldflags=-checklinkname=0 ./...
       - name: Set up JDK 17
         if: steps.cache.outputs.cache-hit != 'true'
